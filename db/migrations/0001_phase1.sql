@@ -4,7 +4,7 @@
 create table if not exists users (
   id text primary key, -- Neon Auth user id
   name text,
-  timezone text not null default 'Australia/Sydney',
+  timezone text not null default 'Asia/Kuala_Lumpur',
   hide_scores boolean not null default false
 );
 
