@@ -25,3 +25,10 @@ export async function finishSession(session: {
     ${s.startedAt}, ${s.score}, ${s.cleared}, ${JSON.stringify(s.attempts)}::jsonb
   )`;
 }
+
+// A null time zone keeps the stored one, or the default for a new row.
+export async function saveUser(userId: string, timezone: string | null): Promise<void> {
+  await db()`insert into users (id, timezone)
+    values (${userId}, coalesce(${timezone}, 'Asia/Kuala_Lumpur'))
+    on conflict (id) do update set timezone = coalesce(${timezone}, users.timezone)`;
+}
