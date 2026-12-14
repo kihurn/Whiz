@@ -91,3 +91,9 @@ test('tests split across topics can still draw hard questions', () => {
   const pools = ['a', 'b', 'c', 'd'].map(topic);
   assert.ok(mix(selectAcross(pools, 20, [], () => 0))[2] > 0);
 });
+
+test('tests split across topics draw unseen questions first', () => {
+  const pools = ['a', 'b', 'c', 'd'].map(name => make(name, 20));
+  const seen = pools.flatMap(pool => ids(pool.slice(0, 15)));
+  assert.ok(selectAcross(pools, 20, seen).every(question => !seen.includes(question.id)));
+});
