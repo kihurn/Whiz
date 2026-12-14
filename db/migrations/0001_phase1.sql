@@ -50,12 +50,13 @@ create table if not exists quiz_sessions (
   subject_id uuid not null references subjects (id) on delete cascade,
   kind text not null check (kind in ('stage', 'test', 'final')),
   chapter_id uuid references chapters (id) on delete cascade,
-  block int, -- tests only, counts from 0
+  block int check (block >= 0), -- tests only, counts from 0
   started_at timestamptz not null,
   finished_at timestamptz,
   score numeric,
   cleared boolean not null default false,
-  check (kind <> 'stage' or chapter_id is not null)
+  check (kind <> 'stage' or chapter_id is not null),
+  check ((kind = 'test') = (block is not null))
 );
 
 create table if not exists attempts (
@@ -97,6 +98,11 @@ as $$
 declare
   v_inserted uuid;
 begin
+  -- A retry must succeed even if a re-seed has since changed the content.
+  if exists (select 1 from quiz_sessions s where s.id = p_session and s.user_id = p_user) then
+    return;
+  end if;
+
   if not exists (select 1 from subjects s where s.id = p_subject and s.user_id = p_user) then
     raise exception 'subject not found';
   end if;
@@ -106,8 +112,8 @@ begin
     raise exception 'chapter not found';
   end if;
 
-  if jsonb_typeof(p_attempts) is distinct from 'array' then
-    raise exception 'attempts must be an array';
+  if jsonb_typeof(p_attempts) is distinct from 'array' or p_attempts = '[]'::jsonb then
+    raise exception 'attempts must be a non-empty array';
   end if;
 
   if exists (
@@ -129,7 +135,7 @@ begin
   returning id into v_inserted;
 
   if v_inserted is null then
-    -- Only the owner's replay is quiet.
+    -- A concurrent call got there first. Only the owner's replay is quiet.
     if not exists (select 1 from quiz_sessions s where s.id = p_session and s.user_id = p_user) then
       raise exception 'session not found';
     end if;
