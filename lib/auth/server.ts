@@ -26,7 +26,8 @@ export async function requireUser() {
 // Server actions and route handlers only. Works even if Neon cannot be reached.
 export async function endSession() {
   try {
-    await auth().signOut();
+    const { error } = await auth().signOut();
+    if (error) console.error('signOut', error.status, error.code, error.message);
   } catch (error) {
     console.error(error);
   }

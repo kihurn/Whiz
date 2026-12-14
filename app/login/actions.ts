@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { isAllowedEmail, validTimeZone } from '@/lib/allow';
-import { auth } from '@/lib/auth/server';
+import { auth, endSession } from '@/lib/auth/server';
 import { saveUser } from '@/lib/db';
 
 export type LoginState = { email: string; error?: string };
@@ -25,7 +25,9 @@ export async function signIn(_: LoginState, form: FormData): Promise<LoginState>
   try {
     await saveUser(data.user.id, validTimeZone(form.get('timezone')));
   } catch (cause) {
-    console.error(cause); // the session is already set; the time zone has a default
+    console.error(cause);
+    await endSession(); // later writes need the users row
+    return { email, error: UNAVAILABLE };
   }
   redirect('/');
 }
