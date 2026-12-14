@@ -1,0 +1,38 @@
+export type Node =
+  | { kind: 'stage'; chapterId: string }
+  // `block` counts from 0.
+  | { kind: 'test'; block: number; chapterIds: string[] }
+  | { kind: 'final'; chapterIds: string[] };
+
+export function blockSizes(n: number): number[] {
+  if (n < 4) return [n];
+  const blocks = Math.max(2, Math.ceil(n / 5));
+  return Array.from({ length: blocks }, (_, index) => Math.floor(n / blocks) + (index < n % blocks ? 1 : 0));
+}
+
+export function buildPath(chapterIds: string[]): Node[] {
+  let start = 0;
+  const nodes = blockSizes(chapterIds.length).flatMap((size, block, sizes) => {
+    const ids = chapterIds.slice(start, start += size);
+    const stages: Node[] = ids.map(chapterId => ({ kind: 'stage', chapterId }));
+    if (block < sizes.length - 1) stages.push({ kind: 'test', block, chapterIds: ids });
+    return stages;
+  });
+  return [...nodes, { kind: 'final', chapterIds }];
+}
+
+export function unlocked(
+  chapterIds: string[],
+  clearCounts: Record<string, number>,
+  passed: string[][],
+  skipped: string[] = [],
+): Set<string> {
+  // By path order, not the order the ids were saved in.
+  const afterPassed = passed.map(test => Math.max(...test.map(id => chapterIds.indexOf(id))) + 1);
+  return new Set(chapterIds.filter((id, index) =>
+    index === 0
+    || clearCounts[chapterIds[index - 1]] > 0
+    || afterPassed.includes(index)
+    || passed.some(test => test.includes(id))
+    || skipped.includes(id)));
+}

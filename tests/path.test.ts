@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { blockSizes, buildPath, unlocked } from '../lib/path.ts';
+
+const ids = ['a', 'b', 'c', 'd'];
+const open = (...args: Parameters<typeof unlocked>) => [...unlocked(...args)];
+
+test('splits stages into blocks of at most five', () => {
+  assert.deepEqual(blockSizes(3), [3]);
+  assert.deepEqual(blockSizes(4), [2, 2]);
+  assert.deepEqual(blockSizes(5), [3, 2]);
+  assert.deepEqual(blockSizes(7), [4, 3]);
+  assert.deepEqual(blockSizes(10), [5, 5]);
+  assert.deepEqual(blockSizes(11), [4, 4, 3]);
+  assert.deepEqual(blockSizes(12), [4, 4, 4]);
+  for (let n = 1; n <= 40; n++) {
+    const sizes = blockSizes(n);
+    assert.equal(sizes.reduce((a, b) => a + b), n);
+    assert.ok(sizes.every(size => size >= 1 && size <= 5));
+  }
+});
+
+test('puts a test after every block but the last and a final at the end', () => {
+  assert.deepEqual(buildPath(['a', 'b', 'c', 'd', 'e']), [
+    { kind: 'stage', chapterId: 'a' },
+    { kind: 'stage', chapterId: 'b' },
+    { kind: 'stage', chapterId: 'c' },
+    { kind: 'test', block: 0, chapterIds: ['a', 'b', 'c'] },
+    { kind: 'stage', chapterId: 'd' },
+    { kind: 'stage', chapterId: 'e' },
+    { kind: 'final', chapterIds: ['a', 'b', 'c', 'd', 'e'] },
+  ]);
+  assert.deepEqual(buildPath(['a', 'b', 'c']).map(node => node.kind), ['stage', 'stage', 'stage', 'final']);
+});
+
+test('opens the first stage and each stage after a cleared one', () => {
+  assert.deepEqual(open(ids, {}, []), ['a']);
+  assert.deepEqual(open(ids, { a: 1 }, []), ['a', 'b']);
+  assert.deepEqual(open(ids, { a: 0 }, []), ['a']);
+});
+
+test('opens a passed test and the stage after its last one', () => {
+  assert.deepEqual(open(ids, {}, [['a', 'b']]), ['a', 'b', 'c']);
+  assert.deepEqual(open(ids, {}, [['d', 'c']]), ['a', 'c', 'd']);
+  assert.deepEqual(open(ids, {}, [ids]), ids);
+  // A topic moved into the middle of an already passed block stays closed.
+  assert.deepEqual(open(['a', 'x', 'b', 'c'], {}, [['a', 'b']]), ['a', 'b', 'c']);
+});
+
+test('skipping a stage opens only that stage', () => {
+  assert.deepEqual(open(ids, {}, [], ['c']), ['a', 'c']);
+});
