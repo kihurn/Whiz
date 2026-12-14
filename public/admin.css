@@ -1,0 +1,159 @@
+.admin-shell {
+  max-width: 70rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2.5rem);
+}
+
+.admin-heading h1 {
+  margin-block: 0.25rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-toolbar,
+.admin-actions,
+.admin-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.admin-toolbar {
+  margin-block: 1rem;
+}
+
+.admin-section,
+.admin-pack-list {
+  margin-block: 1rem;
+}
+
+.admin-section h2,
+.admin-record h2 {
+  margin: 0;
+}
+
+.admin-section > p {
+  margin-block: 0.5rem 0.9rem;
+}
+
+.admin-status {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-status:empty {
+  display: none;
+}
+
+.admin-status:not(:empty) {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  margin-block: 1rem;
+}
+
+.admin-form,
+.admin-field,
+.admin-pack-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin-form {
+  max-width: 44rem;
+}
+
+.admin-section .admin-form,
+.admin-section > .admin-actions {
+  margin-block: 0.9rem;
+}
+
+.admin-field {
+  min-width: 0;
+  gap: 0.3rem;
+}
+
+.admin-field :is(input, textarea, select) {
+  padding: 0.6rem 0.7rem;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+}
+
+.admin-field select {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
+.admin-field textarea {
+  resize: vertical;
+}
+
+.admin-record {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-item {
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  padding-block: 0.65rem;
+  margin-top: 0.4rem;
+}
+
+.admin-record p {
+  margin: 0.3rem 0 0;
+}
+
+.admin-question-picker {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.admin-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0.7rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 0.5rem;
+}
+
+.admin-nested {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  margin-bottom: 0.65rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  padding-bottom: 0.65rem;
+}
+
+.admin-nested .admin-field {
+  width: 100%;
+}
+
+.admin-radio {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.admin-change-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 0.65rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-shell { margin: 1rem auto; padding: 0; }
+.admin-heading h2 { font-family: var(--font-heading); margin: 1.25rem 0; }
+.admin-shell .admin-item { padding: .85rem 0; }
+.admin-shell .admin-field :is(input,select,textarea) { background: var(--surface); }

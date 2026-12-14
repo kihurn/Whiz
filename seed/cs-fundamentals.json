@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "id": "cs-fundamentals",
+  "title": "Algorithms & Data Structures",
+  "subject": "Computer Science",
+  "topics": [
+    {
+      "id": "structures",
+      "title": "Data structures"
+    },
+    {
+      "id": "algorithms",
+      "title": "Algorithms"
+    }
+  ],
+  "flashcards": [],
+  "questions": [
+    {
+      "id": "cs-001",
+      "type": "multipleChoice",
+      "topicId": "structures",
+      "basis": "notes",
+      "difficulty": "easy",
+      "prompt": "Which data structure removes the most recently added item first?",
+      "options": [
+        {
+          "id": "opt-0",
+          "text": "Stack"
+        },
+        {
+          "id": "opt-1",
+          "text": "FIFO queue"
+        },
+        {
+          "id": "opt-2",
+          "text": "Min-heap"
+        },
+        {
+          "id": "opt-3",
+          "text": "Binary search tree"
+        }
+      ],
+      "correctOptionId": "opt-0",
+      "explanation": "A stack pops the last item pushed onto it."
+    },
+    {
+      "id": "cs-002",
+      "type": "multipleChoice",
+      "topicId": "algorithms",
+      "basis": "notes",
+      "difficulty": "intermediate",
+      "prompt": "Which traversal finds shortest paths by edge count from a starting vertex in an unweighted graph?",
+      "options": [
+        {
+          "id": "opt-0",
+          "text": "Depth-first search"
+        },
+        {
+          "id": "opt-1",
+          "text": "Breadth-first search"
+        },
+        {
+          "id": "opt-2",
+          "text": "Inorder traversal"
+        },
+        {
+          "id": "opt-3",
+          "text": "Postorder traversal"
+        }
+      ],
+      "correctOptionId": "opt-1",
+      "explanation": "Breadth-first search visits vertices in successive layers of distance from the start."
+    },
+    {
+      "id": "cs-003",
+      "type": "multipleChoice",
+      "topicId": "algorithms",
+      "basis": "notes",
+      "difficulty": "easy",
+      "prompt": "What is the tight worst-case comparison bound for binary search on a sorted array of n items?",
+      "options": [
+        {
+          "id": "opt-0",
+          "text": "Θ(1)"
+        },
+        {
+          "id": "opt-1",
+          "text": "Θ(n)"
+        },
+        {
+          "id": "opt-2",
+          "text": "Θ(log n)"
+        },
+        {
+          "id": "opt-3",
+          "text": "Θ(n log n)"
+        }
+      ],
+      "correctOptionId": "opt-2",
+      "explanation": "Each comparison removes about half of the remaining candidates."
+    },
+    {
+      "id": "cs-004",
+      "type": "multipleChoice",
+      "topicId": "structures",
+      "basis": "notes",
+      "difficulty": "easy",
+      "prompt": "An array-backed list has n items starting at index zero. How many existing items shift when a new item is inserted at index zero?",
+      "options": [
+        {
+          "id": "opt-0",
+          "text": "One item"
+        },
+        {
+          "id": "opt-1",
+          "text": "Half of the items"
+        },
+        {
+          "id": "opt-2",
+          "text": "No items"
+        },
+        {
+          "id": "opt-3",
+          "text": "All n items"
+        }
+      ],
+      "correctOptionId": "opt-3",
+      "explanation": "Each existing item moves one position to make space at the beginning."
+    },
+    {
+      "id": "cs-005",
+      "type": "multipleChoice",
+      "topicId": "structures",
+      "basis": "notes",
+      "difficulty": "intermediate",
+      "prompt": "Which structure supports reading the minimum in constant time and removing it in logarithmic worst-case time?",
+      "options": [
+        {
+          "id": "opt-0",
+          "text": "Unsorted array"
+        },
+        {
+          "id": "opt-1",
+          "text": "Binary min-heap"
+        },
+        {
+          "id": "opt-2",
+          "text": "Stack"
+        },
+        {
+          "id": "opt-3",
+          "text": "FIFO queue"
+        }
+      ],
+      "correctOptionId": "opt-1",
+      "explanation": "The root holds the minimum. Restoring heap order after removal follows at most one root-to-leaf path."
+    },
+    {
+      "id": "cs-006",
+      "type": "multipleChoice",
+      "topicId": "structures",
+      "basis": "notes",
+      "difficulty": "hard",
+      "prompt": "All n keys collide in one linked-list bucket of a hash table. What is the tight worst-case bound on key comparisons for a lookup?",
+      "options": [
+        {
+          "id": "opt-0",
+          "text": "Θ(1)"
+        },
+        {
+          "id": "opt-1",
+          "text": "Θ(log n)"
+        },
+        {
+          "id": "opt-2",
+          "text": "Θ(n)"
+        },
+        {
+          "id": "opt-3",
+          "text": "Θ(n log n)"
+        }
+      ],
+      "correctOptionId": "opt-2",
+      "explanation": "Separate chaining may require scanning the entire bucket to find the last key or establish that a key is absent."
+    }
+  ]
+}

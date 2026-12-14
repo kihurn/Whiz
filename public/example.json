@@ -1,0 +1,10 @@
+{
+ "subject":"Psychology","schemaVersion":1,"id":"wakefulness-sleep-example","title":"Wakefulness & Sleep · Example",
+ "topics":[{"id":"circadian","title":"Circadian rhythms"}],
+ "flashcards":[{"id":"card-001","topicId":"circadian","prompt":"What does the SCN regulate?","answer":"It coordinates circadian timing.","basis":"notes"}],
+ "questions":[
+ {"id":"mcq-001","type":"multipleChoice","topicId":"circadian","difficulty":"easy","basis":"notes","prompt":"Which gland releases melatonin?","options":[{"id":"pineal","text":"Pineal gland"},{"id":"pituitary","text":"Pituitary gland"},{"id":"thyroid","text":"Thyroid gland"},{"id":"adrenal","text":"Adrenal gland"}],"correctOptionId":"pineal","explanation":"The pineal gland releases melatonin."},
+ {"id":"short-001","type":"shortAnswer","topicId":"circadian","difficulty":"intermediate","basis":"notes","prompt":"Explain the roles of the SCN and pineal gland in circadian timing.","modelAnswer":"The SCN coordinates circadian timing. The pineal gland releases melatonin.","markingPoints":["Identifies the SCN as a coordinator of circadian timing.","Identifies the pineal gland as the source of melatonin."]},
+ {"id":"case-001","type":"structured","topicId":"circadian","difficulty":"hard","basis":"bonus","source":"NIGMS, Circadian Rhythms (https://nigms.nih.gov/education/fact-sheets/Pages/circadian-rhythms.aspx)","prompt":"A traveler moves across several time zones and feels sleepy during the local afternoon.","parts":[{"id":"clock","label":"A","prompt":"Name the central circadian clock.","modelAnswer":"The suprachiasmatic nucleus (SCN).","markingPoints":["Names the suprachiasmatic nucleus."]},{"id":"timing","label":"B","prompt":"Explain the mismatch in sleep timing.","modelAnswer":"The internal circadian rhythm is still aligned with the previous time zone and takes time to adjust to local cues.","markingPoints":["Distinguishes internal time from local time.","Identifies the need for adjustment to local cues."]}]}
+ ]
+}
