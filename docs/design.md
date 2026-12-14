@@ -27,7 +27,7 @@ No streaks, no lives that need waiting or earning, no "failed" wording, no shami
 - Every block except the last ends with a block test. The final, covering all topics, ends the path.
 - Examples: 5 stages: test after stage 3, final at the end. 10 stages: test after 5, final. 12 stages: tests after 4 and 8, final.
 - A subject with fewer than 4 stages has only the final.
-- Stage 1 is open. The next stage's quiz opens after the current one is cleared once. A locked stage's page and training mode can still be opened; only its quiz is locked.
+- Stage 1 is open. The next stage's quiz opens after the current one is cleared once. A locked stage can still be trained. Its quiz opens early if she confirms "Skip ahead"; skipping one stage leaves the others as they were.
 - All tests are open at any time, so the learner can skip ahead.
 
 ## Stage round
@@ -46,7 +46,7 @@ No streaks, no lives that need waiting or earning, no "failed" wording, no shami
 | Learning | 1 clear |
 | Getting there | 2 clears, or 3 or more on a single day |
 | Secured | 3 clears across at least 2 different days |
-| Needs a refresh | Secured, and no clear for 21 days. Faded icon with a small crack. |
+| Needs a refresh | Secured, and no clear for 21 days. Sleepy bud with a dewdrop. |
 
 One clear restores a stage that needs a refresh. The number 3 and the 21 days are configuration values.
 
@@ -69,30 +69,60 @@ Flashcards. A small round button with a target-and-arrow icon sits beside every 
 ## Other screens
 
 - Home: stages secured out of total, stages needing a refresh, the next step.
-- Stage page: status, start quiz, training.
 - Results: label first, score second, with "Keep going" and "Done". When a stage becomes Secured: "You've got this chapter", with "Done" as the main button.
 - Settings: hide scores.
 - Login: email and password, limited to an allowed list of emails. No sign-up screen.
 
 ## Visual direction: Meadow
 
-Chosen theme. Each stage is a plant. `docs/mockups/themes.html` showed the idea only: its flat single-colour look and line icons are rejected.
+Each stage is a plant. Original illustrated art with depth (inline SVG or CSS), not icons. No copied mascot or art from other apps. `docs/mockups/` holds the art and screens.
 
-- Polished and tactile, with depth: raised nodes and buttons with a shaded bottom edge that press down, layered light and shadow. Looks 3D without real 3D.
-- Original illustrated art (inline SVG or CSS), not icons: soil, seed, sapling, bud, blooming flower, test markers, stars. No copied mascot, art or palette from other apps.
-- Growth goes from dark to light: the further a stage is, the brighter and richer it looks.
+### Colours
+
+| Use | Value |
+| --- | --- |
+| Canvas / surface / subtle | `#FAF9F5` / `#FFFFFF` / `#F3F1EA` |
+| Border / lower edge | `#E5E3DC` / `#D4D1C7` |
+| Text / secondary / muted | `#3C3C3C` / `#75736C` / `#9E9B93` |
+| Upcoming stage stone: fill / border / edge / text | `#E7E6E0` / `#D5D3CB` / `#C2C0B6` / `#8C8A82` |
+| Green: main / edge / tint / border | `#48B84E` / `#36963B` / `#EAF8EB` / `#9EE0A2` |
+| Wrong answer: coral / edge / tint | `#FF8E8E` / `#E26D6D` / `#FFF3F3` |
+| Explanation: amber / tint / border | `#F5A623` / `#FFF8EB` / `#F2D8A7` |
+| Petals | `#FF9494` `#FFD15C` `#7CC6FE` `#C4A7E7` |
+
+Mostly light, airy canvas; the plants carry the colour.
+
+### Type and shape
+
+Nunito (700-900) for headings, stage names and buttons; Plus Jakarta Sans (400-700) for body. Fonts are bundled with `next/font`, not loaded from Google at run time. Cards and buttons: radius 16px, 2px border, 4px lower edge, pressing down on tap.
+
+### Path
+
+- Sticky header card: subject, "N of M stages secured", green progress bar.
+- Stages zig-zag, joined by stepping stones.
+- Tapping a stage's plant or card starts its quiz. Tapping the round green target button (44px) opens training. No page in between.
+- One floating "Next" bubble and soft pulsing ring, on the current stage only.
+- Upcoming stages are shaded stone under a soft canopy; the lit area moves along as she advances.
+- Locked stages: tapping asks "Skip ahead to this stage?" with "Skip ahead" and "Not yet". Confirming opens it.
 
 | Stage state | Picture |
 | --- | --- |
-| Locked | Dark soil, resting seed |
-| Not started | Seed ready to sprout |
-| Learning | Sapling |
-| Getting there | Taller plant with a bud |
-| Secured | The flower blooms (animated, not an icon swap) |
-| Each later clear | More flowers and garden detail around the stage, up to a cap |
-| Needs a refresh | Droops and dims, asks for water; one clear revives it |
+| Locked or not started | Stone seed mound |
+| Learning | Sprout |
+| Getting there | Closed bud, sunlit |
+| Secured | Flower blooms, 2-3 tiny wildflowers in the row's margins |
+| Each later clear | A little more garden detail, up to a cap |
+| Needs a refresh | Sleepy closed bud with a dewdrop, "Ready for a light refresh". No cracks, no wilting |
 
-- Status always has a text label. Minimum 44px touch targets.
+### Quiz
+
+Options are tactile pills. Right: green tint and border. Wrong: solid soft coral border and pale fill. The explanation sits in an amber card above the full-width green "Next question" button, in a safe-area padded drawer.
+
+### Installed iPhone feel
+
+`viewport-fit=cover` with safe-area insets, no text selection or long-press menu on controls, no tap highlight, `touch-action: manipulation`, inputs at least 16px.
+
+Status always has a text label. Minimum 44px touch targets.
 
 ## Motion and cues
 
@@ -106,7 +136,7 @@ Smooth and unhurried: taps answer in about 150 ms, transitions run 300-400 ms, c
 | All 5 right | Bigger burst, "All 5 right" |
 | Out of hearts | Calm pause screen, "Let's try a fresh set". No red, no "failed" |
 | Secured | Node turns into its secured form with a glow, "You've got this chapter" |
-| Needs a refresh | Faded node with a small crack, gentle pulse |
+| Needs a refresh | Sleepy bud with a dewdrop, gentle pulse |
 | Test at 80% or more | Path unlocks along the covered stages |
 
 ## Technical
@@ -116,7 +146,7 @@ Smooth and unhurried: taps answer in about 150 ms, transitions run 300-400 ms, c
 - Selection and grading are ported from `public/engine.js`.
 - The current app moves to `legacy/`. Its pack JSON files stay the content format, read by the seed script.
 - A pack is a subject and its topics are stages.
-- Tables: users, subjects, chapters, questions, quiz_sessions, attempts, chapter_progress. All database access is server-side and scoped to the signed-in user; there is no direct browser access and no database row-level security. `chapter_progress` replaces `chapter_mastery` and holds the clear times; status is derived from them. `questions` adds `legacy_id` (safe re-seeding) and `is_bonus`.
+- Tables: users, subjects, chapters, questions, quiz_sessions, attempts, chapter_progress. All database access is server-side and scoped to the signed-in user; there is no direct browser access and no database row-level security. `chapter_progress` replaces `chapter_mastery` and holds the clear times and a skipped flag; status is derived from them. `questions` adds `legacy_id` (safe re-seeding) and `is_bonus`.
 - Bonus questions are excluded from stage rounds and tests.
 
 ## Approaches considered for hearts
