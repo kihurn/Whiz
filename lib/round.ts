@@ -11,7 +11,9 @@ export const PASS = 0.8;
 const count = (round: Round, correct: boolean) => round.answers.filter(a => a.correct === correct).length;
 
 export function newRound(sessionId: string, questionIds: string[], hearts: number | null): Round {
-  return { sessionId, questionIds, answers: [], hearts };
+  // An empty round would read as cleared and perfect.
+  if (questionIds.length === 0) throw new Error('a round needs at least one question');
+  return { sessionId, questionIds: [...questionIds], answers: [], hearts };
 }
 
 export function heartsLeft(round: Round): number | null {
@@ -25,7 +27,7 @@ export function outcome(round: Round): 'playing' | 'cleared' | 'ended' | 'done' 
 }
 
 export function answer(round: Round, a: Round['answers'][number]): Round {
-  if (outcome(round) !== 'playing' || round.answers.some(x => x.questionId === a.questionId)) return round;
+  if (outcome(round) !== 'playing' || !round.questionIds.includes(a.questionId) || round.answers.some(x => x.questionId === a.questionId)) return round;
   return { ...round, answers: [...round.answers, a] };
 }
 
@@ -34,5 +36,5 @@ export function isPerfect(round: Round): boolean {
 }
 
 export function testScore(round: Round): number {
-  return round.questionIds.length === 0 ? 0 : count(round, true) / round.questionIds.length;
+  return count(round, true) / round.questionIds.length;
 }

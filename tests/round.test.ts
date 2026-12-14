@@ -64,4 +64,27 @@ test('a round restored from JSON carries on the same way', () => {
   assert.equal(outcome(next), 'ended');
   const testRound: Round = JSON.parse(JSON.stringify(newRound('s', ids, null)));
   assert.equal(testRound.hearts, null);
+  const played = play(testRound, 'xxx..');
+  assert.equal(outcome(played), 'done');
+  assert.equal(testScore(played), 0.4);
+});
+
+test('an empty round cannot be made', () => {
+  assert.throws(() => newRound('s', [], 2));
+  assert.throws(() => newRound('s', [], null));
+});
+
+test('an answer to a question outside the round is ignored', () => {
+  const playing = play(newRound('s', ids, 2), '.');
+  assert.equal(answer(playing, a('other', false)), playing);
+  const cleared = play(newRound('s', ids, 2), '.....');
+  assert.equal(outcome(cleared), 'cleared');
+  assert.equal(answer(cleared, a('other', false)), cleared);
+});
+
+test('changing the source list does not change the round', () => {
+  const source = [...ids];
+  const round = newRound('s', source, 2);
+  source.pop();
+  assert.deepEqual(round.questionIds, ids);
 });
