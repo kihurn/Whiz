@@ -9,8 +9,8 @@ A personal study app for one learner. Each subject is a path of stages, one per 
 ## Goals
 
 - A path where the next step is always obvious.
-- Short quizzes that can be repeated until a topic is secured.
-- Progress that is visible: stages done, stages secured, test history.
+- Short quizzes that can be repeated until a topic is mastered.
+- Progress that is visible: stages done, stages mastered, test history.
 
 ## Non-goals (Phase 1)
 
@@ -45,8 +45,8 @@ No streaks, no lives that need waiting or earning, no "failed" wording, no shami
 | Not started | No clears |
 | Learning | 1 clear |
 | Getting there | 2 clears, or 3 or more on a single day |
-| Secured | 3 clears across at least 2 different days |
-| Needs a refresh | Secured, and no clear for 21 days. Sleepy bud with a dewdrop. |
+| Mastered | 3 clears across at least 2 different days |
+| Needs a refresh | Mastered, and no clear for 21 days. Wilting flower, amber card. |
 
 One clear restores a stage that needs a refresh. The number 3 and the 21 days are configuration values.
 
@@ -59,7 +59,7 @@ These statuses replace the percentage mastery formula and time decay in the orig
 - Block test: up to 20 questions. Final: up to 30. Spread evenly across the covered topics.
 - Each attempt draws a fresh set where the pool allows.
 - Results show which topics are solid and which to revisit, then the score.
-- 80% or more opens all stages the test covers, and the stage after them. It does not secure them.
+- 80% or more opens all stages the test covers, and the stage after them. It does not master them.
 - History is shown as a trend.
 
 ## Training mode
@@ -68,8 +68,8 @@ Flashcards. A small round button with a target-and-arrow icon sits beside every 
 
 ## Other screens
 
-- Home: stages secured out of total, stages needing a refresh, the next step.
-- Results: label first, score second, with "Keep going" and "Done". When a stage becomes Secured: "You've got this chapter", with "Done" as the main button.
+- Home: stages mastered out of total, stages needing a refresh, the next step.
+- Results: label first, score second, with "Keep going" and "Done". When a stage becomes Mastered: "You've got this chapter", with "Done" as the main button.
 - Settings: hide scores.
 - Login: email and password, limited to an allowed list of emails. No sign-up screen.
 
@@ -98,10 +98,11 @@ Nunito (700-900) for headings, stage names and buttons; Plus Jakarta Sans (400-7
 
 ### Path
 
-- Sticky header card: subject, "N of M stages secured", green progress bar.
+- Sticky header card: subject, "N of M stages mastered", green progress bar.
 - Stages zig-zag, joined by stepping stones.
 - Tapping a stage's plant or card starts its quiz. Tapping the round green target button (44px) opens training. No page in between.
-- One floating "Next" bubble and soft pulsing ring, on the current stage only.
+- One floating "Next" bubble (green `#48B84E` with `#36963B` lower edge, white text) and soft pulsing ring, on the current stage only.
+- Several flower types. Each stage gets one, picked from its chapter id so it looks random but never changes.
 - Upcoming stages are shaded stone under a soft canopy; the lit area moves along as she advances.
 - Locked stages: tapping asks "Skip ahead to this stage?" with "Skip ahead" and "Not yet". Confirming opens it.
 
@@ -110,9 +111,9 @@ Nunito (700-900) for headings, stage names and buttons; Plus Jakarta Sans (400-7
 | Locked or not started | Stone seed mound |
 | Learning | Sprout |
 | Getting there | Closed bud, sunlit |
-| Secured | Flower blooms, 2-3 tiny wildflowers in the row's margins |
+| Mastered | Flower blooms, 2-3 tiny wildflowers in the row's margins, and a lasting effect on the whole row (soft glow and drifting petals) |
 | Each later clear | A little more garden detail, up to a cap |
-| Needs a refresh | Sleepy closed bud with a dewdrop, "Ready for a light refresh". No cracks, no wilting |
+| Needs a refresh | Wilting flower that droops and dims, with a dewdrop, "Ready for a light refresh". The whole card is highlighted in amber (`#FFF8EB` fill, `#F2D8A7` border). No cracked soil |
 
 ### Quiz
 
@@ -135,8 +136,8 @@ Smooth and unhurried: taps answer in about 150 ms, transitions run 300-400 ms, c
 | Cleared | Stage node fills one segment of its ring, short burst |
 | All 5 right | Bigger burst, "All 5 right" |
 | Out of hearts | Calm pause screen, "Let's try a fresh set". No red, no "failed" |
-| Secured | Node turns into its secured form with a glow, "You've got this chapter" |
-| Needs a refresh | Sleepy bud with a dewdrop, gentle pulse |
+| Mastered | Node turns into its mastered form with a glow, "You've got this chapter" |
+| Needs a refresh | Wilting flower, amber card, gentle pulse |
 | Test at 80% or more | Path unlocks along the covered stages |
 
 ## Technical

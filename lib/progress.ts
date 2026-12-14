@@ -1,6 +1,6 @@
-export type Status = 'not-started' | 'learning' | 'getting-there' | 'secured' | 'refresh';
+export type Status = 'not-started' | 'learning' | 'getting-there' | 'mastered' | 'refresh';
 
-export const SECURE_CLEARS = 3;
+export const MASTER_CLEARS = 3;
 export const REFRESH_DAYS = 21;
 
 export function stageStatus(clears: Date[], now: Date, timeZone: string): Status {
@@ -15,6 +15,6 @@ export function stageStatus(clears: Date[], now: Date, timeZone: string): Status
   };
   const days = clears.map(localDay);
 
-  if (clears.length < SECURE_CLEARS || new Set(days).size < 2) return 'getting-there';
-  return localDay(now) - Math.max(...days) >= REFRESH_DAYS ? 'refresh' : 'secured';
+  if (clears.length < MASTER_CLEARS || new Set(days).size < 2) return 'getting-there';
+  return localDay(now) - Math.max(...days) >= REFRESH_DAYS ? 'refresh' : 'mastered';
 }
