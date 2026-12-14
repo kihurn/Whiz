@@ -74,9 +74,25 @@ Flashcards. A small round button with a target-and-arrow icon sits beside every 
 - Settings: hide scores.
 - Login: email and password, limited to an allowed list of emails. No sign-up screen.
 
-## Visual direction
+## Visual direction: Meadow
 
-Soft colours, rounded nodes on a winding path, one calm accent, clear status icons with text labels (never colour or icon alone). Minimum 44px touch targets. Mockups come before screen code.
+Chosen theme. Each stage is a plant. `docs/mockups/themes.html` showed the idea only: its flat single-colour look and line icons are rejected.
+
+- Polished and tactile, with depth: raised nodes and buttons with a shaded bottom edge that press down, layered light and shadow. Looks 3D without real 3D.
+- Original illustrated art (inline SVG or CSS), not icons: soil, seed, sapling, bud, blooming flower, test markers, stars. No copied mascot, art or palette from other apps.
+- Growth goes from dark to light: the further a stage is, the brighter and richer it looks.
+
+| Stage state | Picture |
+| --- | --- |
+| Locked | Dark soil, resting seed |
+| Not started | Seed ready to sprout |
+| Learning | Sapling |
+| Getting there | Taller plant with a bud |
+| Secured | The flower blooms (animated, not an icon swap) |
+| Each later clear | More flowers and garden detail around the stage, up to a cap |
+| Needs a refresh | Droops and dims, asks for water; one clear revives it |
+
+- Status always has a text label. Minimum 44px touch targets.
 
 ## Motion and cues
 
