@@ -31,6 +31,7 @@ export function unlocked(
   const afterPassed = passed.map(test => Math.max(...test.map(id => chapterIds.indexOf(id))) + 1);
   return new Set(chapterIds.filter((id, index) =>
     index === 0
+    || clearCounts[id] > 0
     || clearCounts[chapterIds[index - 1]] > 0
     || afterPassed.includes(index)
     || passed.some(test => test.includes(id))

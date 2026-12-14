@@ -50,3 +50,19 @@ test('opens a passed test and the stage after its last one', () => {
 test('skipping a stage opens only that stage', () => {
   assert.deepEqual(open(ids, {}, [], ['c']), ['a', 'c']);
 });
+
+test('keeps a cleared stage open after topics are reordered', () => {
+  assert.deepEqual(open(['b', 'c', 'a', 'd'], { a: 1 }, []), ['b', 'a', 'd']);
+});
+
+test('numbers the tests of a 12-stage path', () => {
+  const twelve = Array.from({ length: 12 }, (_, index) => `s${index + 1}`);
+  assert.deepEqual(buildPath(twelve).filter(node => node.kind === 'test'), [
+    { kind: 'test', block: 0, chapterIds: ['s1', 's2', 's3', 's4'] },
+    { kind: 'test', block: 1, chapterIds: ['s5', 's6', 's7', 's8'] },
+  ]);
+});
+
+test('opens a passed test saved in another order', () => {
+  assert.deepEqual(open(ids, {}, [['b', 'a']]), ['a', 'b', 'c']);
+});
