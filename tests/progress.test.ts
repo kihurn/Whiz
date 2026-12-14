@@ -34,3 +34,7 @@ test('counts days across a daylight saving change', () => {
   assert.equal(status(clears, '2026-04-09T13:30:00Z'), 'secured'); // 23:30 on 9 April, 20 days
   assert.equal(status(clears, '2026-04-09T14:30:00Z'), 'refresh'); // 00:30 on 10 April, 21 days
 });
+
+test('secures three clears across exactly two days', () => {
+  assert.equal(status(['2026-03-01T01:00:00Z', '2026-03-01T02:00:00Z', '2026-03-02T01:00:00Z'], '2026-03-02T02:00:00Z'), 'secured');
+});
