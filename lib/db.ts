@@ -81,3 +81,28 @@ export async function skipChapter(userId: string, chapterId: string): Promise<bo
     returning chapter_id`;
   return rows.length > 0;
 }
+
+// One row per round. Another user's id is left untouched.
+export async function saveStudyTime(userId: string, id: string, ms: number): Promise<void> {
+  await db()`insert into study_log (id, user_id, ms) values (${id}, ${userId}, ${ms})
+    on conflict (id) do update set ms = greatest(study_log.ms, excluded.ms)
+    where study_log.user_id = excluded.user_id`;
+}
+
+// Flashcards of those chapters that are this user's. subjectId is null when none of them is.
+export async function loadCards(userId: string, chapterIds: string[]) {
+  const rows = await db()`select s.id as subject_id, q.id, q.prompt,
+      coalesce(q.correct_answer, q.model_answer) as answer, q.explanation
+    from chapters c join subjects s on s.id = c.subject_id
+    left join questions q on q.chapter_id = c.id and q.type = 'flashcard' and q.status = 'approved'
+    where c.id = any(${chapterIds}::uuid[]) and s.user_id = ${userId}`;
+  return {
+    subjectId: (rows[0]?.subject_id as string | undefined) ?? null,
+    cards: rows.filter(row => row.id).map(row => ({
+      id: row.id as string,
+      prompt: row.prompt as string,
+      answer: row.answer as string | null,
+      explanation: row.explanation as string | null,
+    })),
+  };
+}
