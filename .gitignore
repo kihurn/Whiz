@@ -50,3 +50,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .neon
+
+# local stand-in for the private Blob store (development only)
+.blob-dev/
