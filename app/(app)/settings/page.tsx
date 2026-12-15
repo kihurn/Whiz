@@ -2,7 +2,7 @@ import { requireUser } from '@/lib/auth/server';
 import { ReminderCard } from '@/components/reminder-card';
 import { loadReminderSlot, loadSettings } from '@/lib/db';
 import { GOALS } from '@/lib/goal';
-import { signOut } from '../actions';
+import { SignOutForm } from '@/components/sign-out-form';
 import { saveSettingsAction } from './actions';
 
 export default async function Settings() {
@@ -39,9 +39,7 @@ export default async function Settings() {
         <button type="submit" className="btn primary">Save</button>
       </form>
       <ReminderCard vapidKey={vapidKey} slot={slot} />
-      <form action={signOut}>
-        <button type="submit" className="btn">Sign out</button>
-      </form>
+      <SignOutForm className="btn" />
     </main>
   );
 }

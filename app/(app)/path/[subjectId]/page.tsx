@@ -7,7 +7,7 @@ import { requireUser } from '@/lib/auth/server';
 import { isUuid, loadPath } from '@/lib/db';
 import { buildPath, nextStage, openStages, type Node } from '@/lib/path';
 import { MASTER_CLEARS, stageStatus, type Status } from '@/lib/progress';
-import { signOut } from '../../actions';
+import { SignOutForm } from '@/components/sign-out-form';
 import { LockedStage } from './locked-stage';
 import { PathEffects } from './path-effects';
 
@@ -152,9 +152,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
         <div className="card px-4 py-3">
           <div className="flex items-start justify-between gap-2">
             <h1 className="text-[1.15rem]">{subject.name}</h1>
-            <form action={signOut}>
-              <button type="submit" className="sub -my-2 -mr-2 min-h-11 px-2 text-sm whitespace-nowrap">Sign out</button>
-            </form>
+            <SignOutForm className="sub -my-2 -mr-2 min-h-11 px-2 text-sm whitespace-nowrap" />
           </div>
           <p className="sub text-sm">{mastered} of {ids.length} stages mastered</p>
           <div className="progress" role="progressbar" aria-label="Stages mastered" aria-valuemin={0} aria-valuemax={ids.length} aria-valuenow={mastered}>
