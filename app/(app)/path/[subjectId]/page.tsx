@@ -10,7 +10,7 @@ import { buildPath, nextStage, openStages, type Node } from '@/lib/path';
 import { MASTER_CLEARS, stageStatus, type Status } from '@/lib/progress';
 import { BackLink } from '@/components/back-link';
 import { RememberSubject } from '@/components/remember-subject';
-import { SignOutForm } from '@/components/sign-out-form';
+import { PathPills } from '@/components/path-pills';
 import { LockedStage } from './locked-stage';
 import { PathEffects } from './path-effects';
 
@@ -174,17 +174,13 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
         <div className="card px-4 py-3">
           <div className="flex items-center gap-2">
             <BackLink href="/" label="Back to subjects" />
-            <h1 className="min-w-0 flex-1">
-              <Link href="/" className="pill" aria-label={`${subject.name}: switch subject`}>
-                <span className="truncate">{subject.name}</span><span aria-hidden="true">&#9662;</span>
-              </Link>
-            </h1>
-            <SignOutForm className="sub -mr-2 min-h-11 px-2 text-sm whitespace-nowrap" />
+            <h1 className="min-w-0 flex-1 truncate text-[1.35rem]">{subject.name}</h1>
           </div>
           <p className="sub text-sm">{mastered} of {ids.length} stages mastered</p>
           <div className="progress" role="progressbar" aria-label="Stages mastered" aria-valuemin={0} aria-valuemax={ids.length} aria-valuenow={mastered}>
             <i style={{ width: `${ids.length ? (mastered / ids.length) * 100 : 0}%` }} />
           </div>
+          <div className="mt-3"><PathPills /></div>
         </div>
       </div>
       {ahead > 0 && (
