@@ -18,7 +18,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       </div>
       {cards.length
         // Shuffled here, not in the client, so server and browser render the same first card.
-        ? <Cards key={ids.join()} cards={shuffle(cards)} />
+        ? <Cards key={ids.join()} userId={user.id} cards={shuffle(cards)} />
         : <p className="card sub p-6 text-center">No cards here yet</p>}
     </main>
   );
