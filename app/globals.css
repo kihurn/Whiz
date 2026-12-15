@@ -37,7 +37,7 @@
   svg.art { display: block; width: 100%; height: auto; overflow: visible; }
 
   /* Tactile controls: 2px border plus a 5px lip that the press closes. */
-  .btn, .train, .label {
+  .btn, .opt, .train, .label {
     border: 2px solid var(--border-default); background: var(--bg-surface); border-radius: var(--radius);
     box-shadow: 0 5px 0 var(--border-lip), var(--shadow);
     transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out), background-color var(--tap), border-color var(--tap);
@@ -58,6 +58,48 @@
   .flashcard { display: flex; flex-direction: column; justify-content: center; gap: 12px; width: 100%; min-height: 300px; padding: 28px 20px; text-align: center; overflow-wrap: anywhere; box-shadow: 0 5px 0 var(--border-lip), var(--shadow); transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out); }
   .flashcard:active { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
   .flashcard > span { display: block; animation: turn var(--move) var(--ease-out); }
+
+  /* Quiz: option pills, the answer drawer and the hearts. */
+  .quiz { display: flex; flex: 1; flex-direction: column; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .bar .btn { width: auto; min-height: 44px; padding: 6px 16px; }
+  .hearts { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+  .hearts .slot { position: relative; width: 32px; height: 32px; }
+  .hearts .slot > span { position: absolute; inset: 0; transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out); }
+  .hearts .slot:not(.gone) > span:first-child { opacity: 0; }
+  .hearts .slot.gone > span:last-child { opacity: 0; transform: translateY(10px) scale(.8); }
+  .opt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 14px; padding: 12px 16px; text-align: left; font-weight: 600; font-size: .95rem; }
+  .opt:disabled { cursor: default; }
+  .opt:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
+  .opt .mark { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .opt .mark svg { width: 24px; height: 24px; }
+  .opt.right { background: var(--green-tint); border-color: var(--green-primary); box-shadow: 0 5px 0 var(--green-lip); color: var(--green-ink); }
+  .opt.picked { background: var(--coral-tint); border-color: var(--coral-soft); box-shadow: 0 5px 0 var(--coral-lip); color: var(--coral-ink); animation: nudge 300ms var(--ease-in-out); }
+  .opt.dim { color: var(--ink-secondary); box-shadow: none; transform: translateY(2px); }
+  .tick { stroke-dasharray: 1; animation: draw 320ms var(--ease-out) 90ms backwards; }
+  .drawer { position: sticky; bottom: 0; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); background: var(--bg-surface); border-top: 2px solid var(--border-default); animation: rise var(--move) cubic-bezier(.32, .72, 0, 1); }
+  .why { padding: 12px 14px; border: 2px solid var(--amber-border); border-radius: 12px; background: var(--amber-tint); }
+  .why > b { display: block; font-family: var(--font-display); font-weight: 800; }
+  .drawer .why { margin-bottom: 14px; }
+
+  /* Results: the plant, a burst of petals, then the two buttons. */
+  .actions { display: flex; flex-direction: column; gap: 16px; }
+  a.btn { display: flex; align-items: center; justify-content: center; } /* a link does not centre its text as a button does */
+  .buddy { position: absolute; right: -56px; bottom: 0; }
+  .late { animation: fade 200ms ease 500ms backwards; }
+  .scene { position: relative; width: 220px; margin: 0 auto 14px; }
+  .scene > span:first-child { position: relative; }
+  .status { display: inline-block; margin-top: 12px; padding: 6px 14px; border-radius: 99px; background: var(--green-tint); border: 2px solid var(--green-border); color: var(--green-ink); font-weight: 700; font-size: 14px; }
+  .burst { position: absolute; left: 50%; top: 45%; pointer-events: none; }
+  .burst i { position: absolute; width: var(--w, 12px); height: var(--w, 12px); margin: -6px; opacity: 0; animation: fly var(--dur, 800ms) var(--ease-out) var(--delay, 0ms); }
+  .burst i.petalbit { height: calc(var(--w, 12px) * 1.6); border-radius: 50%; background: #FF9494; }
+  .burst i.petalbit:nth-child(4n+2) { background: #FFD15C; }
+  .burst i.petalbit:nth-child(4n+3) { background: #7CC6FE; }
+  .burst i.petalbit:nth-child(4n) { background: #C4A7E7; }
+  .stars { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
+  .stars > span { width: 40px; animation: pop 420ms var(--ease-out) backwards; }
+  .stars > span:nth-child(2) { width: 52px; animation-delay: 110ms; }
+  .stars > span:nth-child(3) { animation-delay: 190ms; }
 
   /* Path: climbs upward, and what is still ahead sits under the canopy. */
   .head { position: sticky; top: 0; z-index: 4; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; background: var(--bg-canvas); }
@@ -148,11 +190,16 @@
 @keyframes draw { from { stroke-dashoffset: 1; } }
 @keyframes turn { from { transform: rotateX(-70deg); opacity: 0; } }
 @keyframes dim { 50% { opacity: .7; } }
+@keyframes nudge { 25% { translate: -6px; } 60% { translate: 4px; } }
+@keyframes rise { from { transform: translateY(100%); } }
+@keyframes fly { 0% { opacity: 0; transform: rotate(var(--a)) translateY(-30px) scale(.6); } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(1); } }
 
 /* Unlayered and last, so it wins: loops stop and movement becomes fades. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-property: opacity, background-color, border-color, color !important; }
-  .btn:active, .train:active, .stage:active, .flashcard:active { filter: brightness(.95); }
+  .btn:active, .opt:active, .train:active, .stage:active, .flashcard:active { filter: brightness(.95); }
+  .drawer, .stars, .opt .mark { animation: fade 250ms ease !important; }
+  .late { animation: fade 1ms linear 500ms backwards !important; }
   dialog[open] { animation: fade 250ms ease !important; }
   .sleeping .plant { animation: dim 2.6s ease-in-out infinite !important; }
 }

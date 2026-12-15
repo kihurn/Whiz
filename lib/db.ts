@@ -106,3 +106,50 @@ export async function loadCards(userId: string, chapterIds: string[]) {
     })),
   };
 }
+
+// A stage round's chapter: its path (for lock and status) and every question a round may draw.
+// Null when the chapter is not this user's.
+export async function loadStage(userId: string, chapterId: string) {
+  const sql = db();
+  const chapters = await sql`select c.subject_id, c.title from chapters c join subjects s on s.id = c.subject_id
+    where c.id = ${chapterId} and s.user_id = ${userId}`;
+  if (!chapters[0]) return null;
+  const subjectId = chapters[0].subject_id as string;
+  const [path, questions] = await Promise.all([
+    loadPath(userId, subjectId),
+    sql`select id, prompt, options, correct_answer, explanation, difficulty from questions
+      where chapter_id = ${chapterId} and type = 'mcq' and status = 'approved' and not is_bonus
+        and options is not null and correct_answer is not null`,
+  ]);
+  if (!path) return null;
+  return {
+    subjectId,
+    title: chapters[0].title as string,
+    path,
+    questions: questions.map(row => ({
+      id: row.id as string,
+      prompt: row.prompt as string,
+      options: row.options as { id: string; text: string }[],
+      correct: row.correct_answer as string,
+      explanation: row.explanation as string | null,
+      difficulty: row.difficulty as 1 | 2 | 3,
+    })),
+  };
+}
+
+// What a new round needs besides the pool. `seen` is oldest first, `rounds` counts earlier ones.
+export async function loadRotation(userId: string, chapterId: string) {
+  const sql = db();
+  const [attempts, sessions, users] = await Promise.all([
+    sql`select a.question_id from attempts a
+      join quiz_sessions s on s.id = a.session_id join questions q on q.id = a.question_id
+      where s.user_id = ${userId} and q.chapter_id = ${chapterId} order by a.answered_at`,
+    sql`select count(*)::int as n from quiz_sessions where user_id = ${userId} and chapter_id = ${chapterId}`,
+    sql`select hide_scores from users where id = ${userId}`,
+  ]);
+  return {
+    seen: attempts.map(row => row.question_id as string),
+    rounds: sessions[0].n as number,
+    hideScores: Boolean(users[0]?.hide_scores),
+  };
+}
