@@ -7,13 +7,16 @@ import { deleteSubscription, saveReminderSlot, saveSettings, saveSubscription } 
 import { GOALS } from '@/lib/goal';
 import { isPushEndpoint } from '@/lib/remind';
 
-export async function saveSettingsAction(formData: FormData) {
+// Called on every change of a setting (there is no Save button). False when nothing was stored.
+export async function saveSettingsAction(input: unknown): Promise<boolean> {
   const user = await requireUser();
-  const timeZone = validTimeZone(formData.get('timeZone'));
-  const goal = GOALS.find(g => String(g.minutes) === formData.get('goal'));
-  if (!timeZone || !goal) return;
-  await saveSettings(user.id, { hideScores: formData.get('hideScores') === 'on', timeZone, goalMinutes: goal.minutes });
+  const { goal, hideScores, timeZone: zone } = (input ?? {}) as { goal?: unknown; hideScores?: unknown; timeZone?: unknown };
+  const timeZone = validTimeZone(zone);
+  const chosen = GOALS.find(g => g.minutes === goal);
+  if (!timeZone || !chosen || typeof hideScores !== 'boolean') return false;
+  await saveSettings(user.id, { hideScores, timeZone, goalMinutes: chosen.minutes });
   revalidatePath('/', 'layout'); // Home, every path, and the quiz screens that read hide_scores
+  return true;
 }
 
 const BASE64URL = /^[A-Za-z0-9_-]{8,256}$/;
