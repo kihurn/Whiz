@@ -8,6 +8,7 @@ import { WhizStreak } from '@/components/whiz-streak';
 import { ART } from '@/lib/art';
 import { MASTER_CLEARS, type Status } from '@/lib/progress';
 import { activeKey, staleGame } from '@/lib/quiz-outbox';
+import { entry, savedSlots, type Entry } from '@/lib/quiz-slot';
 import { STAGE_HEARTS, answer, heartsLeft, newRound, outcome, resultCue, streak, type Round } from '@/lib/round';
 import { shuffle } from '@/lib/selection';
 import { outbox } from '../quiz-sync';
@@ -24,7 +25,9 @@ export type Question = {
 type Saved = Awaited<ReturnType<typeof saveQuiz>>;
 // A round with its own questions, so a reload shows the same ones in the same order.
 // `saved` is what the server said: undefined until it answers, null if it refused the round.
-type Game = { round: Round; questions: Question[]; startedAt: number; finishedAt?: number; saved?: Saved };
+// `title` names the stage in the prompt another stage shows. `parked`: she saved and exited, so opening it asks.
+// `left`: she left Results before the save settled (see staleGame).
+type Game = { round: Round; questions: Question[]; startedAt: number; finishedAt?: number; saved?: Saved; title?: string; parked?: boolean; left?: boolean };
 type Props = {
   userId: string;
   chapterId: string;
@@ -36,8 +39,8 @@ type Props = {
   hideScores: boolean;
 };
 
-function deal(questions: Question[]): Game {
-  return { round: newRound(crypto.randomUUID(), questions.map(q => q.id), STAGE_HEARTS), questions, startedAt: Date.now() };
+function deal(questions: Question[], title: string): Game {
+  return { round: newRound(crypto.randomUUID(), questions.map(q => q.id), STAGE_HEARTS), questions, startedAt: Date.now(), title };
 }
 
 // The same questions again, in another order, for when the server cannot give a new set.
@@ -74,14 +77,21 @@ export function Quiz(props: Props) {
 
 function Player({ userId, chapterId, title, backHref, questions, status, clears, hideScores }: Props) {
   const key = activeKey(userId, chapterId);
-  const [game, setGame] = useState<Game>(() => stored(key) ?? deal(questions));
+  const [game, setGame] = useState<Game>(() => stored(key) ?? deal(questions, title));
   const { round } = game;
+  // One saved quiz per learner. Asked once on opening: pick up a saved one of this stage, or replace another stage's.
+  const [gate, setGate] = useState<Entry | null>(() => {
+    const own = stored(key);
+    if (own && outcome(own.round) !== 'playing') return null; // Results waiting for a reload
+    const found = entry(savedSlots(localStorage, userId), chapterId);
+    return found.kind === 'resume' || found.kind === 'overwrite' ? found : null;
+  });
   // The question on screen. It moves on the tap, not on the answer.
   const [index, setIndex] = useState(round.answers.length);
   const [review, setReview] = useState(false);
   const done = outcome(round) !== 'playing';
   const over = done && index >= round.answers.length;
-  useStudyTime(userId, round.sessionId, over ? null : index);
+  useStudyTime(userId, round.sessionId, over || gate ? null : index);
 
   // What the shared outbox heard about this round, or what a reload found stored with it.
   const heard = useSyncExternalStore(outbox.subscribe, () => outbox.result(round.sessionId) as { saved?: Saved } | undefined, () => undefined);
@@ -114,6 +124,7 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
   // Leaving Results with the save settled lets the game go. Unsettled, it stays, so nothing she was shown is lost.
   const leave = () => {
     if (result?.saved !== undefined) outbox.keep(key, null);
+    else outbox.keep(key, { ...game, left: true }); // its save settles later, and the game goes with it
   };
 
   // A reload asks the server for a set that knows about this round. Without that answer, deal from here.
@@ -122,10 +133,43 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
       leave();
       return location.reload();
     }
-    setGame(deal(reshuffled(game.questions)));
+    setGame(deal(reshuffled(game.questions), title));
     setIndex(0);
     setReview(false);
   };
+
+  if (gate) {
+    const resuming = gate.kind === 'resume';
+    const other = gate.kind === 'overwrite' ? gate.slots[0] : undefined;
+    const slot = resuming ? gate.slot : other!;
+    return (
+      <main className="screen flex flex-1 flex-col justify-center gap-4 px-4 py-6">
+        <div className="card px-[18px] py-[22px] text-center">
+          <h1 className="outline-none" tabIndex={-1} ref={focusOnMount}>{resuming ? 'Pick up where you left off?' : 'Start this stage?'}</h1>
+          <p className="sub mt-2">
+            {resuming
+              ? `You saved this lesson after ${slot.answered} of ${slot.total} questions.`
+              : `You have a saved lesson${slot.title ? ` in ${slot.title}` : ''}, ${slot.answered} of ${slot.total} questions in. Starting this stage will replace it.`}
+          </p>
+          <div className="actions mt-[22px]">
+            {resuming ? (
+              <>
+                <button type="button" className="btn primary" onClick={() => { const { parked, ...kept } = game; void parked; setGame(kept); setGate(null); }}>
+                  Resume (Question {slot.answered + 1} of {slot.total})
+                </button>
+                <button type="button" className="btn" onClick={() => { setGame(deal(questions, title)); setIndex(0); setGate(null); }}>Start new</button>
+              </>
+            ) : (
+              <>
+                <Link className="btn primary" href={`/quiz?chapter=${slot.chapterId}`}>Back to my saved lesson</Link>
+                <button type="button" className="btn" onClick={() => { if (gate.kind === 'overwrite') gate.slots.forEach(s => outbox.keep(s.key, null)); setGate(null); }}>Start this stage instead</button>
+              </>
+            )}
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   if (over) {
     return (
@@ -156,6 +200,7 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
       backHref={backHref}
       onChoose={choose}
       onNext={() => setIndex(index + 1)}
+      onExit={() => outbox.keep(key, { ...game, parked: true })}
     />
   );
 }
@@ -171,14 +216,17 @@ const tick = (
   </svg>
 );
 
-export function Question({ question, round, index, backHref, onChoose, onNext }: {
+export function Question({ question, round, index, backHref, onChoose, onNext, onExit }: {
   question: Question;
   round: Round;
   index: number;
   backHref: string;
   onChoose: (questionId: string, optionId: string, correct: boolean, ms: number) => void;
   onNext: () => void;
+  // Set for a stage quiz: leaving after an answer then asks first and saves the round for later.
+  onExit?: () => void;
 }) {
+  const [leaving, setLeaving] = useState(false);
   const [shownAt] = useState(() => performance.now());
   const picked = round.answers.find(a => a.questionId === question.id);
   const hearts = heartsLeft(round); // null in a test
@@ -187,7 +235,9 @@ export function Question({ question, round, index, backHref, onChoose, onNext }:
     <main className="quiz">
       <div className="qtop">
         <div className="bar">
-          <Link className="btn" href={backHref}>Close</Link>
+          {onExit && round.answers.length > 0
+            ? <button type="button" className="btn" onClick={() => setLeaving(true)}>Close</button>
+            : <Link className="btn" href={backHref}>Close</Link>}
           {hearts !== null && (
             <div className="hearts" role="status">
               <span>{hearts === 1 ? '1 heart' : `${hearts} hearts`} left</span>
@@ -236,6 +286,18 @@ export function Question({ question, round, index, backHref, onChoose, onNext }:
           </div>
         )}
       </div>
+      {leaving && (
+        <div className="scrim" onClick={() => setLeaving(false)} onKeyDown={event => event.key === 'Escape' && setLeaving(false)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="leave-title" onClick={event => event.stopPropagation()}>
+            <h2 id="leave-title">Leave this lesson?</h2>
+            <p className="sub mt-1.5">Your progress on this stage will be saved</p>
+            <div className="actions mt-5">
+              <button type="button" className="btn primary" ref={focusOnMount} onClick={() => setLeaving(false)}>Keep learning</button>
+              <Link className="btn" href={backHref} onClick={onExit}>Save &amp; exit</Link>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

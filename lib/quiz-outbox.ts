@@ -7,8 +7,9 @@ type Result<S> = { saved?: S }; // {} = the send failed and will be retried
 export const activeKey = (userId: string, chapterId: string) => `quiz:${userId}:${chapterId}`;
 // How long a settled, finished game may sit in storage and still greet a reload with its Results.
 export const STALE_MS = 10 * 60_000;
-export function staleGame(game: { saved?: unknown; finishedAt?: number }, now: number): boolean {
-  return game.saved !== undefined && (game.finishedAt === undefined || now - game.finishedAt > STALE_MS);
+// `left`: she already left Results before the save settled, so the settled game has nothing left to show.
+export function staleGame(game: { saved?: unknown; finishedAt?: number; left?: boolean }, now: number): boolean {
+  return game.saved !== undefined && (game.left === true || game.finishedAt === undefined || now - game.finishedAt > STALE_MS);
 }
 
 const outboxPrefix = (userId: string) => `quiz-save:${userId}:`;

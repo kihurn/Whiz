@@ -63,6 +63,14 @@
   }
   dialog[open] { animation: settle var(--spring-time) var(--spring); }
   dialog::backdrop { background: rgba(60, 60, 60, .4); }
+  .btn:disabled { opacity: .55; box-shadow: 0 5px 0 var(--border-lip); cursor: default; }
+  .btn.primary:disabled { box-shadow: 0 5px 0 var(--green-lip); }
+  .btn:disabled:active { transform: none; }
+
+  /* A bottom sheet over a scrim, for a choice that needs a moment (leaving a lesson). */
+  .scrim { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgba(60, 60, 60, .4); animation: fade 200ms ease; }
+  .sheet { position: relative; width: min(480px, 100%); padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; background: var(--bg-surface); border: 2px solid var(--border-default); border-bottom: 0; border-radius: 28px 28px 0 0; animation: rise var(--spring-time) var(--spring); }
+  .sheet::after { content: ''; position: absolute; top: 100%; left: -2px; right: -2px; height: 60px; background: var(--bg-surface); } /* the spring overshoots upward */
 
   /* Training: a Meadow card that turns over, with the same lip as the other tactile controls. */
   .flashcard { display: flex; flex-direction: column; justify-content: center; gap: 12px; width: 100%; min-height: 300px; padding: 28px 20px; text-align: center; overflow-wrap: anywhere; box-shadow: 0 5px 0 var(--border-lip), var(--shadow); transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out); }
@@ -224,6 +232,6 @@
   .btn:active, .opt:active, .train:active, .stage:active, .flashcard:active { filter: brightness(.95); }
   .drawer, .stars, .opt .mark, .screen, .qbody { animation: fade 250ms ease !important; }
   .late { animation: fade 1ms linear 500ms backwards !important; }
-  dialog[open] { animation: fade 250ms ease !important; }
+  dialog[open], .sheet { animation: fade 250ms ease !important; }
   .sleeping .plant { animation: dim 2.6s ease-in-out infinite !important; }
 }
