@@ -17,6 +17,7 @@ export function summarize(
   const count = (wanted: Status) => path.chapters.filter(({ id }) => statuses[id] === wanted).length;
   return {
     total: path.chapters.length,
+    started: path.chapters.filter(({ id }) => statuses[id] !== 'not-started').length,
     mastered: count('mastered'),
     refresh: count('refresh'),
     next: nextStage(path.chapters.map(({ id }) => id), openStages(path), statuses),

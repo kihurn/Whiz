@@ -42,14 +42,19 @@
   svg.art { display: block; width: 100%; height: auto; overflow: visible; }
 
   /* Tactile controls: 2px border plus a 5px lip that the press closes. */
-  .btn, .opt, .train, .label {
+  .btn, .opt, .train, .label, .subject {
     border: 2px solid var(--border-default); background: var(--bg-surface); border-radius: var(--radius);
     box-shadow: 0 5px 0 var(--border-lip), var(--shadow);
     transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out), background-color var(--tap), border-color var(--tap);
   }
   .btn { display: block; width: 100%; min-height: 56px; padding: 10px 16px; text-align: center; font-family: var(--font-display); font-weight: 800; }
   .btn.primary { background: var(--green-primary); border-color: var(--green-primary); color: #fff; box-shadow: 0 5px 0 var(--green-lip), var(--shadow); }
-  .btn:active, .train:active, .stage:active .label { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
+  .btn:active, .train:active, .subject:active, .stage:active .label { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
+  .subject { display: block; padding: 16px; user-select: none; }
+  .go { display: block; margin-top: 14px; padding: 12px 16px; border-radius: 14px; background: var(--green-primary); box-shadow: 0 4px 0 var(--green-lip); color: #fff; text-align: center; font: 800 1rem/1.2 var(--font-display); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; max-width: 100%; padding: 0 14px; border: 2px solid var(--green-border); border-radius: 99px; background: var(--green-tint); color: var(--green-ink); font: 800 .95rem/1.2 var(--font-display); }
+  .pill:active, .back:active { transform: scale(.96); }
+  .back { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; margin-left: -8px; border-radius: 50%; font-size: 1.5rem; font-weight: 800; color: var(--ink-secondary); user-select: none; }
   .card { background: var(--bg-surface); border: 2px solid var(--border-default); border-radius: var(--radius); box-shadow: 0 2px 0 var(--border-lip), var(--shadow); }
 
   dialog {

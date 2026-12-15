@@ -7,6 +7,8 @@ import { requireUser } from '@/lib/auth/server';
 import { isUuid, loadPath } from '@/lib/db';
 import { buildPath, nextStage, openStages, type Node } from '@/lib/path';
 import { MASTER_CLEARS, stageStatus, type Status } from '@/lib/progress';
+import { BackLink } from '@/components/back-link';
+import { RememberSubject } from '@/components/remember-subject';
 import { SignOutForm } from '@/components/sign-out-form';
 import { LockedStage } from './locked-stage';
 import { PathEffects } from './path-effects';
@@ -150,9 +152,14 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     <main>
       <div className="head">
         <div className="card px-4 py-3">
-          <div className="flex items-start justify-between gap-2">
-            <h1 className="text-[1.15rem]">{subject.name}</h1>
-            <SignOutForm className="sub -my-2 -mr-2 min-h-11 px-2 text-sm whitespace-nowrap" />
+          <div className="flex items-center gap-2">
+            <BackLink href="/" label="Back to subjects" />
+            <h1 className="min-w-0 flex-1">
+              <Link href="/" className="pill" aria-label={`${subject.name}: switch subject`}>
+                <span className="truncate">{subject.name}</span><span aria-hidden="true">&#9662;</span>
+              </Link>
+            </h1>
+            <SignOutForm className="sub -mr-2 min-h-11 px-2 text-sm whitespace-nowrap" />
           </div>
           <p className="sub text-sm">{mastered} of {ids.length} stages mastered</p>
           <div className="progress" role="progressbar" aria-label="Stages mastered" aria-valuemin={0} aria-valuemax={ids.length} aria-valuenow={mastered}>
@@ -170,6 +177,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
       )}
       <ol className="trail">{rows.slice(ahead).map((item, index) => row(item, ahead + index))}</ol>
       {ids.length === 0 && <p className="sub p-6 text-center">No stages yet.</p>}
+      <RememberSubject id={subjectId} />
       <PathEffects />
     </main>
   );

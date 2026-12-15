@@ -1,4 +1,5 @@
 import { requireUser } from '@/lib/auth/server';
+import { BackLink } from '@/components/back-link';
 import { ReminderCard } from '@/components/reminder-card';
 import { loadReminderSlot, loadSettings } from '@/lib/db';
 import { GOALS } from '@/lib/goal';
@@ -13,8 +14,11 @@ export default async function Settings() {
   const zones = Intl.supportedValuesOf('timeZone');
   if (!zones.includes(s.timeZone)) zones.unshift(s.timeZone);
   return (
-    <main className="flex flex-col gap-4 p-4 pb-24">
-      <h1 className="text-[1.15rem]">Settings</h1>
+    <main className="flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))]">
+      <div className="flex items-center gap-2">
+        <BackLink href="/" label="Back to subjects" />
+        <h1 className="text-[1.15rem]">Settings</h1>
+      </div>
       <form action={saveSettingsAction} className="flex flex-col gap-4">
         <fieldset className="card flex flex-col gap-1 px-4 py-3">
           <legend className="sr-only">Daily goal</legend>

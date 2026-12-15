@@ -18,17 +18,15 @@ export function InstallNudge() {
   }, []);
   if (!show) return null;
   return (
-    <section className="card flex items-center gap-3 px-4 py-3">
-      <Link href="/install" className="flex min-h-11 flex-1 items-center">
-        <b>Add Whiz to your Home Screen</b>
-      </Link>
+    <section className="flex items-center rounded-2xl border-2 border-(--green-border) bg-(--green-tint) pl-4 text-sm text-(--green-ink)">
+      <Link href="/install" className="flex min-h-11 flex-1 items-center font-bold">Add Whiz to your Home Screen</Link>
       <button
         type="button"
-        className="btn min-h-11 px-3"
+        className="flex size-11 items-center justify-center text-xl font-bold"
         aria-label="Dismiss"
         onClick={() => { try { localStorage.setItem(KEY, '1'); } catch {} setShow(false); }}
       >
-        Not now
+        &times;
       </button>
     </section>
   );
