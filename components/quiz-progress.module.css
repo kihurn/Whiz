@@ -5,14 +5,21 @@
 .fill::before { content: ''; position: absolute; left: 8px; right: 8px; top: 4px; height: 4px; border-radius: 999px; background: #FFFFFF; opacity: .35; }
 .gold { position: absolute; inset: 0; background: linear-gradient(90deg, #F5A623, #FFD15C); opacity: 0; transition: opacity 320ms ease-out; }
 .hot .gold { opacity: 1; }
-.label { position: absolute; right: 0; top: 0; padding: 1px 10px; border-radius: 999px; background: #FFF8EB; border: 2px solid #F2D8A7; color: #7A4B00; font: 800 13px/18px Nunito, system-ui, sans-serif; }
+.label { position: absolute; right: 0; top: 0; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 11px 0 7px; overflow: hidden; border-radius: 999px; background: linear-gradient(#FFEBB0, #FFD15C); border: 2px solid #F2C150; box-shadow: 0 3px 0 #E0A83A; color: #6B4200; font: 800 13px/20px Nunito, system-ui, sans-serif; }
+.label svg { width: 15px; height: 15px; flex: none; }
+.blaze .label { background: linear-gradient(#FFC24A, #FF9A1F); border-color: #F08A12; box-shadow: 0 3px 0 #D26F00; color: #4A2600; }
+.blaze .gold { background: linear-gradient(90deg, #FF8A00, #FFC233); }
 .star { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -15px; transition: left 360ms cubic-bezier(.2, .8, .3, 1); }
 .spark { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #FFC800; opacity: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .label { animation: label 340ms cubic-bezier(.2, 1.4, .4, 1); }
   .star svg { animation: star 420ms cubic-bezier(.2, 1.4, .4, 1); }
-  .hot .fill::after { content: ''; position: absolute; inset: 0; width: 45%; background: linear-gradient(90deg, transparent, #FFFFFF99, transparent); animation: shine 700ms ease-out 260ms backwards; opacity: 0; }
+  /* The sheen passes over the bar and the badge for as long as the run lasts: a sweep, then a rest. Faster from five. */
+  .hot .fill::after { content: ''; position: absolute; inset: 0; width: 45%; background: linear-gradient(90deg, transparent, #FFFFFF99, transparent); transform: translateX(-100%); animation: shine 2.6s ease-in-out infinite; }
+  .label::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 45%; background: linear-gradient(100deg, transparent, #FFFFFFB3, transparent); transform: translateX(-130%); animation: sheen 2.6s ease-in-out .3s infinite; }
+  .blaze .fill::after { animation-duration: 1.5s; }
+  .blaze .label::after { animation-duration: 1.5s; }
   .spark { animation: spark 620ms ease-out 120ms; }
   /* Every fifth in a row gets a bigger moment */
   .big .track { animation: pulse 460ms ease-out; }
@@ -23,6 +30,7 @@
 @keyframes label { from { opacity: 0; transform: translateY(8px) scale(.85); } }
 @keyframes star { 0% { transform: scale(.6) rotate(-30deg); } 60% { transform: scale(1.25) rotate(8deg); } }
 @keyframes star-big { 0% { transform: scale(.6) rotate(-180deg); } 55% { transform: scale(1.6) rotate(12deg); } }
-@keyframes shine { 0% { opacity: 1; transform: translateX(-100%); } 100% { opacity: 1; transform: translateX(260%); } }
+@keyframes shine { 0% { transform: translateX(-100%); } 40%, 100% { transform: translateX(260%); } }
+@keyframes sheen { 0% { transform: translateX(-130%); } 40%, 100% { transform: translateX(330%); } }
 @keyframes spark { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.4); } }
 @keyframes pulse { 40% { transform: scaleY(1.35); } }
