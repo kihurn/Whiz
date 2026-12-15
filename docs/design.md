@@ -100,6 +100,7 @@ Whiz, a cat wizard, is the app's original mascot (`components/whiz-mascot.tsx`).
 | Chapter mastered | Celebrating with the star |
 | "Let's try a fresh set" | Encouraging with the magnifier. Not shown on single wrong answers, so the explanation keeps the focus |
 | Training | Cheerful with the book |
+| Waiting more than half a second for a set | Thinking |
 | Daily goal done | Cheerful with the mug |
 
 ## Stage status

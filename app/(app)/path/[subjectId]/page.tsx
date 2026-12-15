@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import type { PlantLook } from '@/components/plant-motion';
+import { WhizOnPath } from '@/components/whiz-on-path';
 import { ART, type Decor } from '@/lib/art';
 import { requireUser } from '@/lib/auth/server';
 import { isUuid, loadPath } from '@/lib/db';
@@ -85,6 +87,12 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
       mastered: 'Mastered',
       refresh: 'Ready for a light refresh',
     }[status];
+    const look: PlantLook = {
+      id,
+      state: status === 'not-started' ? 'stone' : status,
+      tier: count - MASTER_CLEARS,
+      clears: status === 'learning' || status === 'getting-there' ? shown : undefined,
+    };
     return {
       key: id,
       name: titles.get(id)!,
@@ -93,17 +101,17 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
       current: id === current,
       status,
       href: `/quiz?chapter=${id}`,
-      art: ART.stage(status === 'not-started' ? 'stone' : status, {
-        id,
-        tier: count - MASTER_CLEARS,
-        clears: status === 'learning' || status === 'getting-there' ? shown : undefined,
-      }),
+      art: ART.stage(look.state, look),
+      look,
       train: [id],
     };
   };
 
   // Listed top to bottom: the path is climbed from the bottom up.
   const rows = nodes.map((node, index) => ({ ...view(node), shadowed: index > reached })).reverse();
+
+  // Whiz stands at the next stage, or rests at the top with a mug once nothing is left to do.
+  const whiz = { at: current ?? 'final', plants: rows.flatMap(item => 'look' in item && item.look ? [item.look] : []) };
 
   const row = (item: (typeof rows)[number], index: number) => {
     const flip = index % 2 === 1;
@@ -114,12 +122,15 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
           {item.current && <><span className="pulse" /><span className="next">Next</span></>}
           <Art svg={item.art} />
         </span>
-        <span className="label"><b>{item.name}</b><small>{item.note}</small></span>
+        <span className="label relative">
+          <b>{item.name}</b><small>{item.note}</small>
+          {item.key === whiz.at && <WhizOnPath pathId={subjectId} flip={flip} prop={current ? 'wand' : 'mug'} {...whiz} />}
+        </span>
       </>
     );
     return (
       <li key={item.key}>
-        <div className={['row', flip && 'flip', item.shadowed && 'shadowed', item.status === 'refresh' && 'sleeping', item.locked && 'locked', item.current && 'current'].filter(Boolean).join(' ')}>
+        <div data-stage={item.key} className={['row', flip && 'flip', item.shadowed && 'shadowed', item.status === 'refresh' && 'sleeping', item.locked && 'locked', item.current && 'current'].filter(Boolean).join(' ')}>
           {item.locked
             ? <LockedStage chapterId={item.key}>{content}</LockedStage>
             : <Link className="stage" href={item.href}>{content}</Link>}

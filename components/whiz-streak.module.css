@@ -1,0 +1,11 @@
+/* Whiz rises from behind the banner's top edge. The clip cuts only below that edge. */
+.window { position: absolute; bottom: 100%; left: 12px; pointer-events: none; clip-path: inset(-80px -60px 0 -20px); }
+.peek { transform: translateY(105%); }
+@media (prefers-reduced-motion: no-preference) {
+  .peek { animation: peek 1.4s both; }
+}
+@keyframes peek {
+  0% { transform: translateY(105%); animation-timing-function: cubic-bezier(.2, 1.3, .4, 1); }
+  20%, 80% { transform: translateY(6%); animation-timing-function: cubic-bezier(.6, 0, .9, .4); }
+  100% { transform: translateY(105%); }
+}

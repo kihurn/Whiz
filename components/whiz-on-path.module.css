@@ -1,0 +1,6 @@
+/* Whiz stands on the top edge of a stage's card, next to the plant. */
+.perch { position: absolute; z-index: 2; bottom: calc(100% - 5px); left: -16px; opacity: 0; }
+.perch[data-flip] { left: auto; right: -16px; }
+.hopper { display: block; transform-origin: 50% 100%; }
+/* Above the stepping stones of this row and of its neighbours, also while he stands away from home. */
+:global(.trail) li:has(.perch), :global(.stage):has(.perch) { z-index: 2; }

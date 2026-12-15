@@ -1,0 +1,196 @@
+/* Whiz's moving parts. Each joint has two layers: w-* runs the idle, e-* runs a pose or emote on top of it.
+   Distances are in artwork units (the drawing is 1450 wide), so every move scales with Whiz's size.
+   The body, head and hat share one clock: the head trails the body by .12s and the hat by .18s. */
+.rig { display: block; overflow: visible; }
+.rig g { transform-box: view-box; }
+.rig[data-flip] { transform: scaleX(-1); }
+
+/* The wand is bare unless a move below lights it */
+.rig :global(.w-eyelids), .rig :global(.w-mouth-open), .rig :global(.w-blush), .rig :global(.w-glow), .rig :global(.w-magic-fx) > g { opacity: 0; }
+.rig :global(.w-magic-fx) > g { transform-box: fill-box; transform-origin: center; }
+.rig :global(.w-star-1) { --dx: 40px; --dy: -70px; --d: 0s; }
+.rig :global(.w-star-2) { --dx: 75px; --dy: -15px; --d: .09s; }
+.rig :global(.w-star-3) { --dx: 55px; --dy: 45px; --d: .18s; }
+
+/* Faces that hold still, so they also work with reduced motion */
+.rig[data-pose='celebrating'] :global(.w-eyelids), .rig[data-pose='celebrating'] :global(.w-mouth-open), .rig[data-pose='celebrating'] :global(.w-blush) { opacity: 1; }
+.rig[data-pose='celebrating'] :global(.w-mouth) { opacity: 0; }
+
+/* What Whiz holds. Only the chosen prop is drawn. The book swaps both arms for a two-paw cradle. */
+.rig :is(:global(.w-star-hold), :global(.w-palm-right), :global(.w-can-slot), :global(.e-front-mug), :global(.e-front-magnifier), :global(.w-prop-wand), :global(.w-prop-wateringCan), :global(.w-prop-magnifier), :global(.w-prop-mug), :global(.w-cradle), :global(.w-water)) { display: none; }
+.rig[data-prop='wand'] :global(.w-prop-wand), .rig[data-prop='wateringCan'] :is(:global(.w-can-slot), :global(.w-prop-wateringCan), :global(.w-water)), .rig[data-prop='magnifier'] :global(.w-prop-magnifier),
+.rig[data-prop='star'] :is(:global(.w-star-hold), :global(.w-palm-right)), .rig[data-prop='mug'] :global(.w-prop-mug), .rig[data-prop='book'] :global(.w-cradle) { display: inline; }
+.rig[data-prop='star'] :is(:global(.w-paw-right), :global(.w-fingers-right)), .rig[data-prop='wateringCan'] :global(.w-fingers-right) { display: none; }
+.rig :global(.w-glint) { opacity: 0; }
+
+/* Thinking, as a pose while something loads or as a short move. States with transitions, so it can stop at any time. */
+.rig :is(:global(.w-think-arm), :global(.w-think-dots)) { opacity: 0; }
+.rig :global(.w-think-arm) { transform: translateY(90px); }
+.rig:is([data-pose='thinking'], [data-emote='think']) :is(:global(.w-think-arm), :global(.w-think-dots)) { opacity: 1; transform: none; }
+.rig:is([data-pose='thinking'], [data-emote='think']) :global(.e-arm-left) { opacity: 0; }
+.rig:is([data-pose='thinking'], [data-emote='think']) :global(.e-head) { transform: rotate(7deg); }
+.rig:is([data-pose='thinking'], [data-emote='think']) :global(.w-pupils) { transform: translate(-16px, -24px); }
+.rig[data-prop='book'] :global(.w-pupils) { transform: translate(-4px, 12px); }
+.rig[data-prop='book'] :is(:global(.e-arm-left), :global(.e-arm-right)) { display: none; }
+.rig :is(:global(.w-drop-1), :global(.w-drop-2), :global(.w-drop-3)) { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.rig :is(:global(.w-wisp-1), :global(.w-wisp-2)) { transform-box: fill-box; transform-origin: bottom; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Idle */
+  .rig :global(.w-body-all) { animation: breathe 2.8s ease-in-out infinite; }
+  .rig :global(.w-head) { animation: head 2.8s ease-in-out .12s infinite backwards; }
+  .rig :global(.w-hat-front), .rig :global(.w-hat-cone), .rig :global(.w-hat-back) { animation: hat 2.8s ease-in-out .18s infinite backwards; }
+  .rig :global(.w-tail) { animation: tail 2.4s ease-in-out infinite; }
+  .rig :global(.w-arm-left) { animation: arm-left 3.1s ease-in-out infinite alternate; }
+  .rig :global(.w-arm-right) { animation: arm-right 3.7s ease-in-out infinite alternate; }
+  .rig :global(.w-ear-left) { animation: ear 7.3s ease-in-out infinite; }
+  .rig :global(.w-ear-right) { animation: ear 9.1s ease-in-out 2s infinite; }
+  .rig :global(.w-pupils) { animation: glance 11s ease-in-out infinite; }
+  .rig[data-prop='book'] :global(.w-pupils), .rig:is([data-pose='thinking'], [data-emote='think']) :global(.w-pupils) { animation: none; }
+  .rig:not([data-pose='celebrating']) :global(.w-eyelids) { animation: blink 17s linear infinite; }
+
+  .rig :global(.e-head) { transition: transform .4s cubic-bezier(.3, 1.3, .5, 1); }
+  .rig :global(.w-pupils) { transition: transform .3s ease-out; }
+  .rig :global(.w-think-arm) { transition: opacity .14s, transform .34s cubic-bezier(.2, 1.2, .4, 1); }
+  .rig :is(:global(.e-arm-left), :global(.w-think-dots)) { transition: opacity .14s; }
+  .rig :global(.w-think-dots) > g { transform-box: fill-box; transform-origin: center; animation: ponder 1.5s ease-in-out infinite; }
+  .rig :global(.w-dot-2) { animation-delay: .2s !important; }
+  .rig :global(.w-dot-3) { animation-delay: .4s !important; }
+
+  /* The floating star hovers, glints every three seconds and trails behind a hop */
+  .rig :global(.w-star-hover) { animation: hover 2s ease-in-out infinite; }
+  .rig :global(.w-glint) { animation: glint 3.2s ease-in-out infinite; }
+  .rig[data-pose='celebrating'] :global(.e-star-float) { animation: hop-star .8s ease-in-out .1s 3; }
+
+  /* Emotes. greet is the tap: a wave plus one sparkle */
+  .rig:is([data-emote='wave'], [data-emote='greet']) :global(.e-arm-left) { animation: wave 1.7s ease-in-out; }
+  .rig:is([data-emote='wave'], [data-emote='greet']) :global(.e-head) { animation: lean 1.7s ease-in-out .12s; }
+  .rig[data-emote='greet'] :global(.w-star-1) { animation: pop .45s ease-out .1s; }
+  .rig[data-emote='flick'] :global(.e-arm-right) { animation: flick-arm .9s ease-in-out; }
+  .rig[data-emote='flick'] :global(.e-wand) { animation: flick-wand .9s ease-in-out; }
+  .rig[data-emote='flick'] :global(.w-star-1) { animation: pop .45s ease-out .4s; }
+  .rig[data-emote='tilt'] :global(.e-head) { animation: tilt 1.7s ease-in-out; }
+  .rig[data-emote='tilt'] :global(.e-ear-left), .rig[data-emote='tilt'] :global(.e-ear-right) { animation: perk .5s ease-in-out .4s 2; }
+  .rig[data-emote='tilt'] :is(:global(.e-hat-front), :global(.e-hat-cone), :global(.e-hat-back)) { animation: tilt-hat 1.7s ease-in-out .12s; }
+  /* Sip and inspect: the arm in front of the face takes over from the one behind it */
+  .rig[data-emote='sip'][data-prop='mug'] :global(.e-arm-right), .rig[data-emote='inspect'][data-prop='magnifier'] :global(.e-arm-right) { display: none; }
+  .rig[data-emote='sip'][data-prop='mug'] :global(.e-front-mug), .rig[data-emote='inspect'][data-prop='magnifier'] :global(.e-front-magnifier) { display: inline; }
+  .rig[data-emote='sip'] :global(.e-front-mug) { animation: sip-arm 2.3s ease-in-out both; }
+  .rig[data-emote='sip'] :global(.e-wrist) { animation: sip-wrist 2.3s ease-in-out both; }
+  .rig[data-emote='sip'] :global(.e-head) { animation: sip-head 2.3s ease-in-out; }
+  .rig[data-emote='sip'][data-prop='mug'] :global(.w-eyelids) { animation: sip-eyes 2.3s linear; }
+  .rig[data-emote='inspect'] :global(.e-front-magnifier) { animation: inspect-arm 2.3s ease-in-out both; }
+  .rig[data-emote='inspect'] :global(.e-wrist) { animation: inspect-wrist 2.3s ease-in-out both; }
+  .rig[data-emote='inspect'] :global(.w-big-eye) { animation: inspect-eye 2.3s linear both; }
+  .rig[data-emote='inspect'] :global(.e-head) { animation: inspect-head 2.3s ease-in-out; }
+
+  .rig[data-emote='nod'] :global(.e-head) { animation: nod 1.5s ease-in-out; }
+  .rig[data-emote='nod'] :is(:global(.e-hat-front), :global(.e-hat-cone), :global(.e-hat-back)) { animation: nod-hat 1.5s ease-in-out .12s; }
+  .rig[data-emote='nod'] :is(:global(.e-ear-left), :global(.e-ear-right)) { animation: nod-ear 1.5s ease-in-out .12s; }
+
+  /* Reviving: raise with a bare wand, sweep down and forward, and the magic fires on the sweep */
+  .rig[data-pose='reviving']:is([data-prop='wand'], [data-prop='wateringCan']) :global(.e-body-all) { animation: cast-body 3.2s ease-in-out infinite; }
+  .rig[data-pose='reviving']:is([data-prop='wand'], [data-prop='wateringCan']) :global(.e-head) { animation: cast-head 3.2s ease-in-out .12s infinite; }
+  .rig[data-pose='reviving'][data-prop='wand'] :global(.e-arm-right) { animation: cast-arm 3.2s ease-in-out infinite; }
+  .rig[data-pose='reviving'][data-prop='wand'] :global(.e-wand) { animation: cast-wand 3.2s ease-in-out infinite; }
+  .rig[data-pose='reviving'][data-prop='wand'] :global(.w-glow) { animation: cast-glow 3.2s ease-out infinite; }
+  .rig[data-pose='reviving'][data-prop='wand'] :global(.w-magic-fx) > g { animation: cast-spark 3.2s ease-out var(--d) infinite; }
+
+  /* Reviving with the watering can: tip it on the same sweep, then three drops fall */
+  .rig[data-pose='reviving'][data-prop='wateringCan'] :global(.e-arm-right) { animation: pour-arm 3.2s ease-in-out infinite; }
+  .rig[data-pose='reviving'][data-prop='wateringCan'] :global(.e-wand) { animation: pour-can 3.2s ease-in-out infinite; }
+  .rig[data-pose='reviving'] :global(.w-drop-1) { animation: drip 3.2s linear infinite; }
+  .rig[data-pose='reviving'] :global(.w-drop-2) { animation: drip 3.2s linear .16s infinite; }
+  .rig[data-pose='reviving'] :global(.w-drop-3) { animation: drip 3.2s linear .32s infinite; }
+
+  /* Celebrating: three real hops, then a light bounce with a sparkle burst now and then */
+  .rig[data-pose='celebrating'] :global(.w-body-all) { animation: hop .8s 3, bounce 1.4s ease-in-out 2.4s infinite; }
+  .rig[data-pose='celebrating'] :global(.e-head) { animation: hop-head .8s ease-in-out .12s 3; }
+  .rig[data-pose='celebrating'] :global(.e-hat-front), .rig[data-pose='celebrating'] :global(.e-hat-cone), .rig[data-pose='celebrating'] :global(.e-hat-back) { animation: hop-hat .8s ease-in-out .18s 3; }
+  .rig[data-pose='celebrating'] :global(.w-shadow) { animation: hop-shadow .8s 3, bounce-shadow 1.4s ease-in-out 2.4s infinite; }
+  .rig[data-pose='celebrating'] :global(.e-arm-left) { animation: cheer-left .4s ease-in-out 6 alternate, cheer-left .7s ease-in-out 2.4s infinite alternate; }
+  .rig[data-pose='celebrating'] :global(.e-arm-right) { animation: cheer-right .4s ease-in-out .1s 6 alternate backwards, cheer-right .7s ease-in-out 2.5s infinite alternate; }
+  /* A mug and a full can stay level: no arm swing, and the raised arm holds still */
+  .rig:is([data-prop='mug'], [data-prop='wateringCan']) :global(.w-arm-right) { animation: none; }
+  .rig[data-pose='celebrating']:is([data-prop='mug'], [data-prop='wateringCan']) :is(:global(.e-arm-left), :global(.e-arm-right)) { animation: none; }
+  .rig[data-prop='mug']:not([data-pose='celebrating']) :is(:global(.w-body-all), :global(.w-head), :global(.w-hat-front), :global(.w-hat-cone), :global(.w-hat-back)) { animation-duration: 4.4s; }
+  .rig :global(.w-wisp-1) { animation: steam 3.4s ease-in-out infinite; }
+  .rig :global(.w-wisp-2) { animation: steam 3.4s ease-in-out -1.6s infinite; }
+
+  /* Book: a slow reading tilt, and a page that lifts above the rim now and then */
+  .rig[data-prop='book']:not([data-emote]) :global(.e-head) { animation: read 5.6s ease-in-out infinite; }
+  .rig :global(.w-page) { animation: page 5.6s ease-in-out infinite; }
+
+  .rig[data-pose='celebrating'] :global(.w-magic-fx) > g { animation: float .8s ease-out calc(.2s + var(--d)) 3, float-late 4.2s ease-out calc(2.6s + var(--d)) infinite; }
+}
+
+@keyframes breathe { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: scale(.98, 1.035) rotate(1.5deg); } }
+@keyframes head { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: translateY(5px) rotate(2deg); } }
+@keyframes hat { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.4deg); } }
+@keyframes tail { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+@keyframes arm-left { from { transform: rotate(-2deg); } to { transform: rotate(5deg); } }
+@keyframes arm-right { from { transform: rotate(2deg); } to { transform: rotate(-2deg); } }
+@keyframes ear { 0%, 44%, 52%, 100% { transform: none; } 46%, 50% { transform: rotate(-7deg); } 48% { transform: rotate(4deg); } }
+@keyframes glance { 0%, 28%, 42%, 66%, 78%, 100% { transform: none; } 31%, 39% { transform: translate(-24px, 5px); } 69%, 75% { transform: translate(-6px, -9px); } }
+/* Four 120ms blinks, 3.2 to 5.3 seconds apart, so the rhythm never sounds like a metronome */
+@keyframes blink {
+  0%, 18.79%, 19.52%, 41.79%, 42.52%, 72.89%, 73.62%, 91.79%, 92.52%, 100% { opacity: 0; transform: scaleY(.1); }
+  18.8%, 19.51%, 41.8%, 42.51%, 72.9%, 73.61%, 91.8%, 92.51% { opacity: 1; transform: scaleY(.1); }
+  19.05%, 19.25%, 42.05%, 42.25%, 73.15%, 73.35%, 92.05%, 92.25% { opacity: 1; transform: none; }
+}
+
+@keyframes wave { 0%, 100% { transform: none; } 18%, 50%, 80% { transform: rotate(8deg); } 34%, 66% { transform: rotate(-16deg); } }
+@keyframes lean { 0%, 100% { transform: none; } 25%, 75% { transform: rotate(-4deg); } }
+@keyframes flick-arm { 0%, 100% { transform: none; } 30% { transform: rotate(-5deg); } 55% { transform: rotate(7deg); } }
+@keyframes flick-wand { 0%, 100% { transform: none; } 30% { transform: rotate(-4deg); } 55% { transform: rotate(10deg); } }
+@keyframes tilt { 0%, 100% { transform: none; } 22%, 74% { transform: rotate(10.5deg); } }
+@keyframes tilt-hat { 0%, 100% { transform: none; } 14% { transform: rotate(-5deg); } 32%, 66% { transform: rotate(2deg); } 84% { transform: rotate(4deg); } }
+@keyframes perk { 50% { transform: rotate(-8deg); } }
+@keyframes nod { 0%, 40%, 80%, 100% { transform: none; } 20%, 60% { transform: translateY(75px) rotate(3deg); } }
+@keyframes nod-hat { 0%, 100% { transform: none; } 12%, 52% { transform: translateY(-14px) rotate(-2deg); } 30%, 70% { transform: rotate(3deg); } }
+@keyframes nod-ear { 0%, 40%, 80%, 100% { transform: none; } 20%, 60% { transform: rotate(-5deg); } }
+@keyframes pop { 0%, 100% { opacity: 0; transform: scale(0); } 50% { opacity: 1; transform: scale(1); } }
+
+@keyframes cast-body { 0%, 84%, 100% { transform: none; } 26%, 32% { transform: rotate(-2deg); } 48%, 62% { transform: rotate(4deg); } }
+@keyframes cast-head { 0%, 84%, 100% { transform: none; } 26%, 32% { transform: rotate(-3deg); } 48%, 62% { transform: rotate(3deg); } }
+@keyframes cast-arm { 0%, 84%, 100% { transform: none; } 26%, 32% { transform: rotate(-18deg); } 48%, 62% { transform: rotate(12deg); } }
+/* The wand turns outward during the raise, or its tip would hide behind the hat brim */
+@keyframes cast-wand { 0%, 84%, 100% { transform: none; } 26%, 32% { transform: rotate(24deg); } 48%, 62% { transform: rotate(16deg); } }
+@keyframes cast-glow { 0%, 36% { opacity: 0; transform: scale(.5); } 48%, 58% { opacity: .85; transform: scale(1.1); } 78%, 100% { opacity: 0; transform: scale(.8); } }
+@keyframes cast-spark { 0%, 40% { opacity: 0; transform: scale(0); } 50% { opacity: 1; transform: translate(calc(var(--dx) * .4), calc(var(--dy) * .4)) scale(1.4); } 72%, 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.3); } }
+
+@keyframes hop {
+  0% { transform: none; animation-timing-function: ease-out; }
+  18% { transform: translateY(30px) scale(1.06, .92); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  48% { transform: translateY(-140px) scale(.96, 1.06); animation-timing-function: cubic-bezier(.6, 0, .8, .3); }
+  76% { transform: scale(1.05, .94); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+@keyframes hop-shadow { 0%, 100% { transform: none; opacity: 1; } 18%, 76% { transform: scaleX(1.06); opacity: 1; } 48% { transform: scale(.74); opacity: .6; } }
+@keyframes hop-head { 0%, 100% { transform: none; } 18% { transform: translateY(-8px) rotate(-2deg); } 40% { transform: translateY(14px) rotate(3deg); } 76% { transform: translateY(16px) rotate(-1deg); } }
+@keyframes hop-hat { 0%, 100% { transform: none; } 30% { transform: rotate(3deg); } 62% { transform: rotate(-5deg); } 84% { transform: rotate(2deg); } }
+@keyframes bounce { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-40px) scale(.98, 1.03); } }
+@keyframes bounce-shadow { 0%, 60%, 100% { transform: none; opacity: 1; } 30% { transform: scale(.9); opacity: .85; } }
+@keyframes cheer-left { from { transform: rotate(-14deg); } to { transform: rotate(8deg); } }
+@keyframes cheer-right { from { transform: rotate(12deg); } to { transform: rotate(-5deg); } }
+@keyframes float { 0% { opacity: 0; transform: scale(0); } 40% { opacity: 1; transform: translateY(-30px) scale(1.1); } 100% { opacity: 0; transform: translateY(-90px) scale(0); } }
+@keyframes float-late { 0%, 60% { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: translateY(-30px) scale(1.1); } 84%, 100% { opacity: 0; transform: translateY(-90px) scale(0); } }
+
+@keyframes pour-arm { 0%, 84%, 100% { transform: none; } 26%, 32% { transform: rotate(-8deg); } 48%, 66% { transform: rotate(4deg); } }
+@keyframes pour-can { 0%, 84%, 100% { transform: none; } 26%, 32% { transform: rotate(8deg); } 48%, 66% { transform: rotate(30deg); } }
+@keyframes drip { 0%, 46% { opacity: 0; transform: scale(.4); } 49% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 62% { opacity: 1; transform: translateY(230px); } 65%, 100% { opacity: 0; transform: translateY(250px) scale(1.5, .4); } }
+@keyframes steam { 0% { opacity: 0; transform: translateY(16px) scaleY(.7); } 45% { opacity: .9; } 100% { opacity: 0; transform: translateY(-34px) scaleY(1.1); } }
+@keyframes read { 0%, 100% { transform: rotate(-3deg); } 45%, 60% { transform: translateY(14px) rotate(7deg); } }
+@keyframes page { 0%, 55%, 100% { transform: translateY(40px); } 64% { transform: translateY(0); } 70% { transform: translateY(6px) skewX(-4deg); } 76% { transform: translateY(0) skewX(3deg); } 86% { transform: translateY(40px); } }
+@keyframes ponder { 0%, 100% { opacity: .35; transform: scale(.75); } 45% { opacity: 1; transform: scale(1.1); } }
+@keyframes hover { 0%, 100% { transform: translateY(-23px); } 50% { transform: translateY(23px); } }
+@keyframes glint { 0%, 62% { opacity: 0; transform: translateX(-170px); } 64% { opacity: .6; transform: translateX(-170px); } 84% { opacity: .6; transform: translateX(260px); } 86%, 100% { opacity: 0; transform: translateX(260px); } }
+@keyframes hop-star { 0%, 100% { transform: none; } 40% { transform: translateY(46px); } 70% { transform: translateY(-40px); } }
+@keyframes sip-arm { 0%, 100% { transform: none; } 32%, 70% { transform: translate(-105px, 12px) rotate(-50deg); } }
+@keyframes sip-wrist { 0%, 100% { transform: none; } 8%, 92% { transform: rotate(0deg) scaleX(1); } 17%, 83% { transform: rotate(18deg) scaleX(-1); } 32%, 70% { transform: rotate(44deg) scaleX(-1); } 44%, 62% { transform: rotate(34deg) scaleX(-1); } }
+@keyframes sip-head { 0%, 100% { transform: none; } 34%, 70% { transform: rotate(3deg); } 50% { transform: rotate(0deg); } }
+@keyframes sip-eyes { 0%, 37.9%, 65.1%, 100% { opacity: 0; } 38%, 65% { opacity: 1; } }
+@keyframes inspect-arm { 0%, 100% { transform: none; } 30%, 72% { transform: translate(-25px, 110px) rotate(-35deg); } }
+@keyframes inspect-wrist { 0%, 100% { transform: none; } 30%, 72% { transform: rotate(-11deg) scale(1.15); } }
+@keyframes inspect-eye { 0%, 24%, 76%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }
+@keyframes inspect-head { 0%, 100% { transform: none; } 30%, 72% { transform: rotate(5deg); } }
