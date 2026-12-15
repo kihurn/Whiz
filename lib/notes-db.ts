@@ -63,3 +63,34 @@ export async function removeDocument(userId: string, id: string) {
       (select count(*) from c)::int as chapter_deleted`;
   return { deleted: rows[0].deleted > 0, chapterKept: rows[0].had_chapter > 0 && rows[0].chapter_deleted === 0 };
 }
+
+export type SavedPageRow = { pageNo: number; text: string; source: 'layer' | 'ocr'; quality: number };
+
+// Saves page text for one of this user's lectures. A page the owner edited (or the AI read) is never overwritten.
+// Returns how many rows were written; 0 when the lecture is not this user's.
+export async function savePages(userId: string, documentId: string, pages: SavedPageRow[]): Promise<number> {
+  const rows = await db()`with d as (select id from documents where id = ${documentId} and user_id = ${userId}),
+    w as (
+      insert into note_pages (document_id, page_no, text, source, quality)
+      select d.id, (p->>'pageNo')::int, p->>'text', p->>'source', (p->>'quality')::real
+      from d, jsonb_array_elements(${JSON.stringify(pages)}::jsonb) p
+      on conflict (document_id, page_no) do update set text = excluded.text, source = excluded.source, quality = excluded.quality
+        where note_pages.source in ('layer', 'ocr')
+      returning 1
+    )
+    select count(*)::int as n from w`;
+  return rows[0].n as number;
+}
+
+export async function documentPages(userId: string, documentId: string): Promise<number | null> {
+  const rows = await db()`select pages from documents where id = ${documentId} and user_id = ${userId}`;
+  return rows[0] ? (rows[0].pages as number) : null;
+}
+
+// Lectures whose reading did not finish (fewer saved pages than pages in the PDF).
+export async function unreadDocuments(userId: string) {
+  const rows = await db()`select d.id, d.title, d.pages from documents d
+    where d.user_id = ${userId} and (select count(*) from note_pages n where n.document_id = d.id) < d.pages
+    order by d.created_at`;
+  return rows.map(r => ({ id: r.id as string, title: r.title as string, pages: r.pages as number }));
+}

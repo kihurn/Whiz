@@ -1,0 +1,61 @@
+// Reading a lecture in the browser: text from a pdf.js page, which pages need OCR, what the server accepts.
+// Pure: runs under node --test.
+import { checkPage, type PageCheck } from './note-quality.ts';
+
+export const FLAG_BELOW = 0.5; // note-quality gives flagged pages 0.45 or less and clean ones 0.6 or more
+export const OCR_MAX = 20; // pages OCR'd per lecture in one run: a phone should not grind for minutes
+export const MAX_TEXT = 20000;
+export const OCR_MIN_CONFIDENCE = 60;
+
+export const isFlagged = (quality: number) => quality < FLAG_BELOW;
+
+// pdf.js text items to lines. Each item has `str` and `hasEOL`; marked-content items have no `str`.
+export function itemsToText(items: { str?: string; hasEOL?: boolean }[]): string {
+  let out = '';
+  for (const it of items) if (typeof it.str === 'string') out += it.str + (it.hasEOL ? '\n' : '');
+  return out.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+}
+
+// The flagged pages to OCR, in page order, never more than the cap.
+export function ocrPlan(checks: PageCheck[], max = OCR_MAX): number[] {
+  const pages: number[] = [];
+  checks.forEach((c, i) => { if (c.flagged && pages.length < max) pages.push(i + 1); });
+  return pages;
+}
+
+export type PageResult = { text: string; source: 'layer' | 'ocr'; quality: number };
+
+// OCR text replaces the text layer only when it reads better and is itself fine to keep, or when the layer has no words
+// at all. Noisy OCR of a diagram never overwrites a clean title. Its quality is capped by the engine's confidence.
+export function pickBest(layer: PageResult, ocrText: string, confidence: number, boilerplate: string[] = []): PageResult {
+  const check = checkPage(ocrText, { boilerplate });
+  const quality = Math.round(Math.min(check.quality, Math.max(0, Math.min(1, confidence / 100))) * 100) / 100;
+  const better = quality > layer.quality && (!isFlagged(quality) || layer.text.trim() === '');
+  return better ? { text: ocrText, source: 'ocr', quality } : layer;
+}
+
+export const readingLabel = (page: number, total: number, closer = false) =>
+  closer ? `Taking a closer look at page ${page} of ${total}` : `Reading page ${page} of ${total}`;
+
+export const summary = (total: number, flagged: number) =>
+  flagged === 0 ? `Read all ${total} pages.` : `Read ${total} pages. ${flagged} ${flagged === 1 ? 'page needs' : 'pages need'} a check.`;
+
+export type SavedPage = { pageNo: number; text: string; source: 'layer' | 'ocr'; quality: number };
+
+// Everything from the browser is checked again here; null when any page is not acceptable.
+export function cleanPages(input: unknown, documentPages: number): SavedPage[] | null {
+  if (!Array.isArray(input) || input.length === 0 || input.length > 50) return null;
+  const seen = new Set<number>();
+  const out: SavedPage[] = [];
+  for (const p of input as Record<string, unknown>[]) {
+    if (!p || typeof p !== 'object') return null;
+    const { pageNo, text, source, quality } = p;
+    if (!Number.isInteger(pageNo) || (pageNo as number) < 1 || (pageNo as number) > documentPages || seen.has(pageNo as number)) return null;
+    if (typeof text !== 'string' || text.length > MAX_TEXT) return null;
+    if (source !== 'layer' && source !== 'ocr') return null;
+    if (typeof quality !== 'number' || !(quality >= 0 && quality <= 1)) return null;
+    seen.add(pageNo as number);
+    out.push({ pageNo: pageNo as number, text: text.replaceAll('\u0000', ''), source, quality });
+  }
+  return out;
+}

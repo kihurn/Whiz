@@ -4,8 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth/server';
 import { isUuid } from '@/lib/db';
 import { sha256 } from '@/lib/hash';
-import { addDocument, createSubjectRow, loadDocument, removeDocument, usedBytes } from '@/lib/notes-db';
-import { MAX_FILE, NOT_PDF, STORAGE_FULL, TOO_BIG, CAP, cleanSubjectName, duplicateMessage, ownsPath, stageTitle } from '@/lib/notes-rules';
+import { addDocument, createSubjectRow, documentPages, loadDocument, removeDocument, savePages, unreadDocuments, usedBytes } from '@/lib/notes-db';
+import { cleanPages } from '@/lib/notes-read';
+import { MAX_FILE, NOT_PDF, STORAGE_FULL, TOO_BIG, CAP, cleanSubjectName, duplicateMessage, ownsPath, pathPrefix, stageTitle } from '@/lib/notes-rules';
 import { storage } from '@/lib/storage';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string };
@@ -70,6 +71,38 @@ export async function deleteLecture(documentId: unknown): Promise<Result<{ chapt
     return { ok: true, chapterKept };
   } catch (error) {
     console.error('deleteLecture', error);
+    return { ok: false, message: SAFE };
+  }
+}
+
+// What the + sheet needs when it opens the Add lecture step.
+export async function uploadInfo() {
+  const user = await requireUser();
+  try {
+    return {
+      ok: true as const,
+      used: await usedBytes(user.id),
+      prefix: pathPrefix(user.id),
+      viaBlob: Boolean(process.env.BLOB_READ_WRITE_TOKEN), // no token: development uses the local upload route
+      unread: await unreadDocuments(user.id),
+    };
+  } catch (error) {
+    console.error('uploadInfo', error);
+    return { ok: false as const, message: SAFE };
+  }
+}
+
+// Text the browser read from a lecture, a few pages at a time. Scoped to the signed-in user.
+export async function saveNotePages(documentId: unknown, pages: unknown): Promise<Result<{ saved: number }>> {
+  const user = await requireUser();
+  if (!isUuid(documentId)) return { ok: false, message: SAFE };
+  try {
+    const count = await documentPages(user.id, documentId);
+    const clean = count === null ? null : cleanPages(pages, count);
+    if (!clean) return { ok: false, message: SAFE };
+    return { ok: true, saved: await savePages(user.id, documentId, clean) };
+  } catch (error) {
+    console.error('saveNotePages', error);
     return { ok: false, message: SAFE };
   }
 }
