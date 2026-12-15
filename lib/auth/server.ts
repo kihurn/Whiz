@@ -36,3 +36,11 @@ export async function endSession() {
     if (name.startsWith('__Secure-neon-auth')) store.set(name, '', { maxAge: 0, path: '/', secure: true });
   }
 }
+
+// Route handlers: the signed-in, allowed user, or null. A route answers 401 itself; it cannot redirect a fetch.
+export async function getAllowedUser() {
+  await connection();
+  const { data } = await auth().getSession();
+  if (!data?.user || !isAllowedEmail(data.user.email, process.env.ALLOWED_EMAILS)) return null;
+  return data.user;
+}

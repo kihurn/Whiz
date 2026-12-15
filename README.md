@@ -34,6 +34,8 @@ Set these in `.env.local` for local work and in the Vercel project for deploys. 
 - `VAPID_PRIVATE_KEY`: private key for the same.
 - `VAPID_SUBJECT`: contact for the push service, a `mailto:` or `https:` address.
 - `CRON_SECRET`: secret that the reminder cron route requires as a bearer token.
+- `BLOB_READ_WRITE_TOKEN`: token of the private Vercel Blob store that holds lecture PDFs. Unset in development, files go to `.blob-dev/`.
+- `GENERATOR_EMAILS`: comma-separated emails of the owner who may review lectures. Empty for now.
 
 ## Database
 
