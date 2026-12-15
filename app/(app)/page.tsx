@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { InstallNudge } from '@/components/install-nudge';
 import { WhizMascot } from '@/components/whiz-mascot';
 import { requireUser } from '@/lib/auth/server';
 import { listSubjects, loadPath, loadSettings } from '@/lib/db';
@@ -55,6 +56,8 @@ export default async function Home() {
         </div>
         {met && <WhizMascot pose="cheerful" prop="mug" size={72} />}
       </section>
+
+      <InstallNudge />
 
       {rows.length > 1 && (
         <ul className="flex flex-col gap-2">

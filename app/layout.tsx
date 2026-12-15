@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Nunito, Plus_Jakarta_Sans } from 'next/font/google';
+import { SwRegister } from '@/components/sw-register';
 import { ART } from '@/lib/art';
 import './globals.css';
 
@@ -9,9 +10,10 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-jakart
 export const metadata: Metadata = {
   title: 'Whiz',
   description: 'A study app built as a study path',
+  appleWebApp: { capable: true, title: 'Whiz', statusBarStyle: 'default' },
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FAF9F5' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -22,6 +24,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <defs dangerouslySetInnerHTML={{ __html: ART.defs }} />
         </svg>
         {children}
+        <SwRegister />
       </body>
     </html>
   );
