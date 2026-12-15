@@ -82,11 +82,12 @@ export function regrade(
 
 // The label of a finished stage round. `before` and `after` are the stage status around the save.
 // `unsaved`: the server refused the round, so nothing may read as a success.
-export function resultCue(round: Round, before: Status, after: Status, unsaved = false) {
+// `hideScores`: no count of right answers in the title.
+export function resultCue(round: Round, before: Status, after: Status, unsaved = false, hideScores = false) {
   if (outcome(round) === 'ended') return { kind: 'ended', title: 'Let\u2019s try a fresh set' } as const;
   if (unsaved) return { kind: 'unsaved', title: 'Round not saved' } as const;
   if (after === 'mastered' && before === 'refresh') return { kind: 'revived', title: 'Fresh and blooming' } as const;
   if (after === 'mastered' && before !== 'mastered') return { kind: 'mastered', title: 'You\u2019ve got this chapter' } as const;
-  if (isPerfect(round)) return { kind: 'all', title: `All ${round.questionIds.length} right` } as const;
+  if (isPerfect(round)) return { kind: 'all', title: hideScores ? 'Every one right' : `All ${round.questionIds.length} right` } as const;
   return { kind: 'cleared', title: 'Round cleared' } as const;
 }

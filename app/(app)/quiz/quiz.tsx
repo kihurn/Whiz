@@ -296,7 +296,7 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
   const refused = saved === null;
   const before = saved?.before ?? atStart.status;
   const after = saved?.status ?? before;
-  const cue = resultCue(round, before, after, refused);
+  const cue = resultCue(round, before, after, refused, hideScores);
   const ended = cue.kind === 'ended';
   const bloomed = cue.kind === 'mastered' || cue.kind === 'revived';
   const missed = questions.filter(q => round.answers.some(a => a.questionId === q.id && !a.correct));
@@ -356,7 +356,7 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
         {/* Speaks the new label when the save turns a clear into mastery. */}
         <p className="sr-only" role="status">{cue.title}</p>
         {ended
-          ? <p className="sub mt-1.5">Have a look at the {missed.length} you missed first. No rush.</p>
+          ? <p className="sub mt-1.5">Have a look at {hideScores ? 'the ones' : `the ${missed.length}`} you missed first. No rush.</p>
           : (
             <>
               {!hideScores && !refused && <p className="sub mt-1.5">{round.answers.filter(a => a.correct).length} of {round.questionIds.length} right</p>}
