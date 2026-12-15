@@ -185,7 +185,7 @@ export function Question({ question, round, index, backHref, onChoose, onNext }:
 
   return (
     <main className="quiz">
-      <div className="flex-1 px-4 pt-[calc(14px+env(safe-area-inset-top))] pb-5">
+      <div className="qtop">
         <div className="bar">
           <Link className="btn" href={backHref}>Close</Link>
           {hearts !== null && (
@@ -198,6 +198,9 @@ export function Question({ question, round, index, backHref, onChoose, onNext }:
           )}
         </div>
         <QuizProgress answered={round.answers.length} total={round.questionIds.length} streak={streak(round)} />
+      </div>
+      {/* Remounted per question (the parent keys it), so each one fades in. */}
+      <div className="qbody">
         <p className="sub mt-2 mb-1.5">Question {index + 1} of {round.questionIds.length}</p>
         <h2 className="whitespace-pre-line wrap-anywhere outline-none" tabIndex={-1} ref={focusOnMount}>{question.prompt}</h2>
         {question.options.map(option => {
@@ -218,7 +221,7 @@ export function Question({ question, round, index, backHref, onChoose, onNext }:
           );
         })}
       </div>
-      <div aria-live="polite" className={picked ? 'drawer' : undefined}>
+      <div aria-live="polite" className={picked ? `drawer ${picked.correct ? 'right' : 'wrong'}` : undefined}>
         {picked && (
           // Relative with nothing clipped: room for a moment drawn above the banner.
           <div className="relative">
@@ -228,7 +231,7 @@ export function Question({ question, round, index, backHref, onChoose, onNext }:
               {question.explanation}
             </div>
             <button type="button" className="btn primary" ref={focusOnMount} onClick={onNext}>
-              {outcome(round) === 'playing' ? 'Next question' : 'Continue'}
+              Continue
             </button>
           </div>
         )}
@@ -323,7 +326,7 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
 
   if (ended && review) {
     return (
-      <main className={`flex flex-1 flex-col gap-4 ${pad}`}>
+      <main className={`screen flex flex-1 flex-col gap-4 ${pad}`}>
         <h1 className="outline-none" tabIndex={-1} ref={focusOnMount}>The ones you missed</h1>
         {missed.map(q => (
           <div key={q.id} className="why wrap-anywhere">
@@ -339,7 +342,7 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
   }
 
   return (
-    <main className={pad}>
+    <main className={`screen ${pad}`}>
       <div className="card px-[18px] py-[22px] text-center">
         {cue.kind === 'all' && (
           <div className="stars" aria-hidden="true">{[0, 1, 2].map(i => <Art key={i} svg={ART.star()} />)}</div>

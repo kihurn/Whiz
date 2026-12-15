@@ -18,7 +18,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${nunito.variable} ${jakarta.variable} h-full antialiased`}>
-      <body className="mx-auto flex min-h-full w-full max-w-[420px] flex-col">
+      <body className="mx-auto flex w-full max-w-[420px] flex-col">
         {/* Gradients for all art. Zero size, never display:none, or every reference breaks. */}
         <svg width="0" height="0" className="absolute" aria-hidden="true">
           <defs dangerouslySetInnerHTML={{ __html: ART.defs }} />

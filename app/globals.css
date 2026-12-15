@@ -16,19 +16,24 @@
   --radius: 16px; --shadow: 0 2px 6px rgba(40, 38, 30, .04);
   --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-in-out: cubic-bezier(.77, 0, .175, 1);
   --tap: 150ms; --move: 320ms;
+  /* Spring, stiffness 420 and damping 28: a small overshoot that settles in about 470ms. */
+  --spring: cubic-bezier(.34, 1.3, .64, 1); --spring-time: 470ms;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --spring: linear(0, .066, .217, .399, .577, .731, .853, .942, 1, 1.034, 1.05, 1.053, 1.048, 1.04, 1.03, 1.021, 1.013, 1.007, 1.002, 1, .998, .997, .997, .998, 1); }
 }
 
 @layer base {
   * { -webkit-tap-highlight-color: transparent; }
-  html { background: var(--bg-canvas); overscroll-behavior-y: none; }
-  body { font: 16px/1.45 var(--font-body); color: var(--ink-primary); overscroll-behavior-y: none; }
+  html { background: var(--bg-canvas); overscroll-behavior-y: none; overflow-x: clip; }
+  body { min-height: 100%; min-height: 100dvh; font: 16px/1.45 var(--font-body); color: var(--ink-primary); overscroll-behavior-y: none; }
   ::selection { background: var(--green-tint); }
   h1, h2 { font-family: var(--font-display); font-weight: 800; line-height: 1.25; letter-spacing: -.015em; text-wrap: balance; }
   h1 { font-size: 1.5rem; }
   h2 { font-size: 1.3rem; }
   p { text-wrap: pretty; }
   button { cursor: pointer; }
-  button, a { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  button, a, nav { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   button:focus-visible, a:focus-visible { outline: 3px solid var(--green-lip); outline-offset: 3px; }
 }
 
@@ -51,7 +56,7 @@
     margin: auto; width: min(340px, calc(100% - 32px)); padding: 22px 18px; text-align: center;
     border: 2px solid var(--border-default); border-radius: var(--radius); color: var(--ink-primary); background: var(--bg-surface);
   }
-  dialog[open] { animation: settle var(--move) var(--ease-out); }
+  dialog[open] { animation: settle var(--spring-time) var(--spring); }
   dialog::backdrop { background: rgba(60, 60, 60, .4); }
 
   /* Training: a Meadow card that turns over, with the same lip as the other tactile controls. */
@@ -59,8 +64,11 @@
   .flashcard:active { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
   .flashcard > span { display: block; animation: turn var(--move) var(--ease-out); }
 
-  /* Quiz: option pills, the answer drawer and the hearts. */
-  .quiz { display: flex; flex: 1; flex-direction: column; }
+  /* Quiz and test: a locked top bar, a scrolling middle, and the answer drawer in the flow below it. */
+  .quiz { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; height: 100dvh; overflow-x: visible; overflow-y: clip; }
+  .qtop { flex: none; padding: calc(14px + env(safe-area-inset-top)) 16px 4px; background: var(--bg-canvas); }
+  .qbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 20px; animation: fade 220ms var(--ease-out); }
+  .qbody h2 { min-height: 3.75em; } /* three lines, so a two-line prompt does not pull the tiles up */
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .bar .btn { width: auto; min-height: 44px; padding: 6px 16px; }
   .hearts { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
@@ -69,6 +77,7 @@
   .hearts .slot:not(.gone) > span:first-child { opacity: 0; }
   .hearts .slot.gone > span:last-child { opacity: 0; transform: translateY(10px) scale(.8); }
   .opt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 14px; padding: 12px 16px; text-align: left; font-weight: 600; font-size: .95rem; }
+  .opt, .btn, .train, .label, .flashcard { user-select: none; -webkit-user-select: none; }
   .opt:disabled { cursor: default; }
   .opt:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
   .opt .mark { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
@@ -77,10 +86,17 @@
   .opt.picked { background: var(--coral-tint); border-color: var(--coral-soft); box-shadow: 0 5px 0 var(--coral-lip); color: var(--coral-ink); animation: nudge 300ms var(--ease-in-out); }
   .opt.dim { color: var(--ink-secondary); box-shadow: none; transform: translateY(2px); }
   .tick { stroke-dasharray: 1; animation: draw 320ms var(--ease-out) 90ms backwards; }
-  .drawer { position: sticky; bottom: 0; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); background: var(--bg-surface); border-top: 2px solid var(--border-default); animation: rise var(--move) cubic-bezier(.32, .72, 0, 1); }
-  .why { padding: 12px 14px; border: 2px solid var(--amber-border); border-radius: 12px; background: var(--amber-tint); }
+  /* The drawer's ::before runs the full width of the screen, and 60px below it to cover the spring's overshoot. */
+  .drawer { --edge: var(--green-border); position: relative; z-index: 3; flex: none; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); color: var(--green-ink); animation: rise var(--spring-time) var(--spring); }
+  .drawer::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: -60px; left: calc(50% - 50vw); right: calc(50% - 50vw); border-top: 2px solid var(--edge); background: var(--green-tint); }
+  .drawer.wrong { --edge: var(--coral-soft); color: var(--coral-ink); }
+  .drawer.wrong::before { background: var(--coral-tint); }
+  .drawer .btn { min-height: 64px; font-size: 1.1rem; }
+  .why { padding: 12px 14px; border: 2px solid var(--amber-border); border-radius: 12px; background: var(--amber-tint); user-select: text; -webkit-user-select: text; }
   .why > b { display: block; font-family: var(--font-display); font-weight: 800; }
-  .drawer .why { margin-bottom: 14px; }
+  .drawer .why { margin-bottom: 14px; padding: 0; border: 0; background: none; }
+  .drawer .why > b { font-size: 1.15rem; }
+  .screen { animation: land var(--spring-time) var(--spring); }
 
   /* Results: the plant, a burst of petals, then the two buttons. */
   .actions { display: flex; flex-direction: column; gap: 16px; }
@@ -192,13 +208,14 @@
 @keyframes dim { 50% { opacity: .7; } }
 @keyframes nudge { 25% { translate: -6px; } 60% { translate: 4px; } }
 @keyframes rise { from { transform: translateY(100%); } }
+@keyframes land { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 @keyframes fly { 0% { opacity: 0; transform: rotate(var(--a)) translateY(-30px) scale(.6); } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(1); } }
 
 /* Unlayered and last, so it wins: loops stop and movement becomes fades. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-property: opacity, background-color, border-color, color !important; }
   .btn:active, .opt:active, .train:active, .stage:active, .flashcard:active { filter: brightness(.95); }
-  .drawer, .stars, .opt .mark { animation: fade 250ms ease !important; }
+  .drawer, .stars, .opt .mark, .screen, .qbody { animation: fade 250ms ease !important; }
   .late { animation: fade 1ms linear 500ms backwards !important; }
   dialog[open] { animation: fade 250ms ease !important; }
   .sleeping .plant { animation: dim 2.6s ease-in-out infinite !important; }

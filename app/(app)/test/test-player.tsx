@@ -156,7 +156,7 @@ function Results({ round, title, isFinal, backHref, topics, chapterOf, history, 
   );
 
   return (
-    <main className={pad}>
+    <main className={`screen ${pad}`}>
       <div className="card px-[18px] py-[22px] text-center">
         <div className="scene"><Art svg={isFinal ? ART.final() : ART.test()} /></div>
         <h1 className="outline-none" tabIndex={-1} ref={focusOnMount}>
