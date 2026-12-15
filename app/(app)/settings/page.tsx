@@ -1,0 +1,43 @@
+import { requireUser } from '@/lib/auth/server';
+import { loadSettings } from '@/lib/db';
+import { GOALS } from '@/lib/goal';
+import { signOut } from '../actions';
+import { saveSettingsAction } from './actions';
+
+export default async function Settings() {
+  const user = await requireUser();
+  const s = await loadSettings(user.id);
+  const zones = Intl.supportedValuesOf('timeZone');
+  if (!zones.includes(s.timeZone)) zones.unshift(s.timeZone);
+  return (
+    <main className="flex flex-col gap-4 p-4 pb-24">
+      <h1 className="text-[1.15rem]">Settings</h1>
+      <form action={saveSettingsAction} className="flex flex-col gap-4">
+        <fieldset className="card flex flex-col gap-1 px-4 py-3">
+          <legend className="sr-only">Daily goal</legend>
+          <b>Daily goal</b>
+          {GOALS.map(g => (
+            <label key={g.minutes} className="flex min-h-11 items-center gap-3">
+              <input type="radio" name="goal" value={g.minutes} defaultChecked={g.minutes === s.goalMinutes} className="size-5" />
+              <span>{g.name}</span><span className="sub ml-auto">{g.minutes} min a day</span>
+            </label>
+          ))}
+        </fieldset>
+        <label className="card flex min-h-11 items-center gap-3 px-4 py-3">
+          <input type="checkbox" name="hideScores" defaultChecked={s.hideScores} className="size-5" />
+          <span><b>Hide scores</b><br /><small className="sub">Show how it went, without the numbers.</small></span>
+        </label>
+        <label className="card flex flex-col gap-2 px-4 py-3">
+          <b>Time zone</b>
+          <select name="timeZone" defaultValue={s.timeZone} className="min-h-11 rounded-xl border-2 border-(--border-default) bg-(--bg-surface) px-2">
+            {zones.map(z => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}
+          </select>
+        </label>
+        <button type="submit" className="btn primary">Save</button>
+      </form>
+      <form action={signOut}>
+        <button type="submit" className="btn">Sign out</button>
+      </form>
+    </main>
+  );
+}

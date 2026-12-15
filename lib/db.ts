@@ -198,3 +198,31 @@ export async function loadTestPool(userId: string, subjectId: string, which: num
     hideScores: Boolean(users[0]?.hide_scores),
   };
 }
+
+export async function listSubjects(userId: string) {
+  const rows = await db()`select id, name from subjects where user_id = ${userId} order by name, id`;
+  return rows as { id: string; name: string }[];
+}
+
+// Goal, setting and study time for the learner's local day (users.timezone).
+export async function loadSettings(userId: string) {
+  const rows = await db()`select u.timezone, u.hide_scores, u.daily_goal_minutes,
+      coalesce((select sum(l.ms) from study_log l where l.user_id = u.id
+        and (l.studied_at at time zone u.timezone)::date = (now() at time zone u.timezone)::date), 0)::int as today_ms
+    from users u where u.id = ${userId}`;
+  const row = rows[0];
+  return {
+    timeZone: (row?.timezone as string) ?? 'Asia/Kuala_Lumpur',
+    hideScores: Boolean(row?.hide_scores),
+    goalMinutes: (row?.daily_goal_minutes as number) ?? 10,
+    todayMs: (row?.today_ms as number) ?? 0,
+  };
+}
+
+// Values must be validated by the caller.
+export async function saveSettings(userId: string, s: { hideScores: boolean; timeZone: string; goalMinutes: number }): Promise<void> {
+  await db()`insert into users (id, timezone, hide_scores, daily_goal_minutes)
+    values (${userId}, ${s.timeZone}, ${s.hideScores}, ${s.goalMinutes})
+    on conflict (id) do update set timezone = excluded.timezone, hide_scores = excluded.hide_scores,
+      daily_goal_minutes = excluded.daily_goal_minutes`;
+}
