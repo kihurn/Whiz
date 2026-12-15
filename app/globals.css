@@ -151,12 +151,13 @@
   .stones.mirror i:nth-child(1) { left: 64%; }
   .stones.mirror i:nth-child(2) { left: 49%; }
   .stones.mirror i:nth-child(3) { left: 34%; }
-  .pulse { position: absolute; left: 2%; right: 2%; bottom: -2%; height: 42%; border-radius: 50%; background: var(--green-border); animation: soft-pulse 2.2s cubic-bezier(.4, 0, .6, 1) infinite; }
+  .pulse { position: absolute; left: 3%; right: 3%; top: 55%; height: 38%; border: 3px solid var(--green-primary); border-radius: 50%; animation: ring-pulse 2.2s cubic-bezier(.4, 0, .6, 1) infinite; }
   .next { position: absolute; z-index: 1; top: -20px; left: 50%; translate: -50% 0; padding: 5px 12px 4px; border-bottom: 5px solid var(--green-lip); border-radius: 10px; background: var(--green-primary); color: #fff; font: 900 .78rem/1.2 var(--font-display); letter-spacing: .04em; text-transform: uppercase; box-shadow: 0 3px 8px rgba(0, 0, 0, .06); animation: float 2.4s ease-in-out infinite; }
   .next::after { content: ''; position: absolute; bottom: -7px; left: 50%; width: 8px; height: 8px; translate: -50% 0; rotate: 45deg; background: var(--green-primary); z-index: -1; }
   .sleeping .label { background: var(--amber-tint); border-color: var(--amber-border); box-shadow: 0 5px 0 var(--amber-border), var(--shadow); }
   .sleeping .plant { animation: breathe 2.6s var(--ease-in-out) infinite; }
   .decor { position: absolute; z-index: 0; pointer-events: none; }
+  .canopy .decor { filter: grayscale(1); opacity: .7; }
 
   @media (hover: hover) and (pointer: fine) {
     .btn:not(.primary):hover, .stage:hover .label { border-color: var(--border-lip); }
@@ -191,6 +192,7 @@
 }
 
 @keyframes settle { from { opacity: 0; transform: scale(.95); } }
+@keyframes ring-pulse { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.22, 1.3); opacity: 0; } }
 @keyframes soft-pulse { 0%, 100% { transform: scale(1); opacity: .55; } 50% { transform: scale(1.12); opacity: .18; } }
 @keyframes float { 50% { transform: translateY(-3px); } }
 @keyframes breathe { 50% { transform: scale(1.04); } }

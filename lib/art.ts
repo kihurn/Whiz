@@ -5,7 +5,7 @@ const defs = [
   grad('soil', '#9a6b52', '#76503f'), grad('rim', '#ffffff', '#e5e3dc'), grad('stone', '#e7e6e0', '#d5d3cb'), grad('stone-soft', '#f3f1ea', '#d5d3cb'),
   grad('grass', '#8fd890', '#48b84e'), grad('leaf', '#7fd683', '#36963b'),
   grad('petal', '#ffb0b0', '#ff9494'), grad('petal-in', '#ffe3a0', '#ffd15c'), grad('lavender', '#ddd0f3', '#c4a7e7'), grad('sky', '#b5ddff', '#7cc6fe'),
-  grad('gold', '#ffe08a', '#f5a623'), grad('heart', '#ffa3a3', '#ff8e8e'), grad('water', '#cbe8ff', '#7cc6fe'), grad('wood', '#d3a176', '#a9744f'),
+  grad('gold', '#ffe08a', '#f5a623'), grad('jade', '#c9f2cb', '#7fd683'), grad('sand', '#f6ecd6', '#dcc9a0'), grad('sandstone', '#f1e4c8', '#cfb98c'), grad('heart', '#ffa3a3', '#ff8e8e'), grad('water', '#cbe8ff', '#7cc6fe'), grad('wood', '#d3a176', '#a9744f'),
   '<linearGradient id="aozame" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5b8def" stop-opacity=".8"/><stop offset="1" stop-color="#5b8def" stop-opacity="0"/></linearGradient>',
   '<radialGradient id="storm-glow"><stop offset=".2" stop-color="#141d3d" stop-opacity=".2"/><stop offset="1" stop-color="#141d3d" stop-opacity="0"/></radialGradient>',
   '<clipPath id="head-clip"><circle cx="60" cy="38" r="28"/></clipPath>',
@@ -22,6 +22,11 @@ const plot = (top: string, rim = 'rim', edge = '#d4d1c7') => `
   <ellipse cx="60" cy="88" rx="50" ry="17" fill="${g(rim)}" stroke="${edge}" stroke-width="1.5"/>
   <ellipse cx="60" cy="87" rx="41" ry="12" fill="${g(top)}"/>
   ${shine(40, 82, 13, 2, 0.35)}`;
+
+// The planter's shadow, side face and rim in green, for the next stage. It replaces the first three shapes of plot().
+const greenBase = `<ellipse cx="60" cy="112" rx="48" ry="6" fill="#36963b" opacity=".22"/>
+  <path d="M10 88v10c0 9 22 16 50 16s50-7 50-16V88z" fill="#36963b"/>
+  <ellipse cx="60" cy="88" rx="50" ry="17" fill="${g('jade')}" stroke="#36963b" stroke-width="1.5"/>`;
 
 const leaf = (x: number, y: number, angle: number, size: number, fill = 'leaf') => `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${size})"><g class="leaf">
   <path d="M0 0C6-12 22-13 30-4 22 8 7 8 0 0z" fill="${g(fill)}"/>
@@ -107,10 +112,13 @@ const stages: Record<ArtStage, (tier: number, type: Flower) => string> = {
     <g class="drop"><path d="M109 26c7 10 10 14 10 19a10 10 0 01-20 0c0-5 3-9 10-19z" fill="#6bc4ff"/><path d="M102.500 43.500c-1 5 2 9.500 7 10-6 1.500-10.500-3-9.500-9 .4-2 2.700-2.500 2.500-1z" fill="#fff" opacity=".75"/></g>`,
 };
 
-const test = () => `${plot('soil')}
-  <rect x="29" y="34" width="9" height="55" rx="4.5" fill="${g('wood')}"/><rect x="82" y="34" width="9" height="55" rx="4.5" fill="${g('wood')}"/>
-  <path d="M33 44c0-36 54-36 54 0" stroke="#a9744f" stroke-width="9" fill="none" stroke-linecap="round"/>
-  <path d="M33 42c0-33 54-33 54 0" stroke="#d3a176" stroke-width="3" fill="none" stroke-linecap="round"/>
+// The test archway: warm sandstone posts and arch with a gold edge, on a sandy base.
+const test = () => `${plot('sand', 'rim', '#c9b88e')}
+  <rect x="29" y="34" width="9" height="55" rx="4.5" fill="${g('sandstone')}"/><rect x="82" y="34" width="9" height="55" rx="4.5" fill="${g('sandstone')}"/>
+  <rect x="27" y="82" width="13" height="7" rx="3" fill="#cfb98c"/><rect x="80" y="82" width="13" height="7" rx="3" fill="#cfb98c"/>
+  <path d="M33 44c0-36 54-36 54 0" stroke="#cfb98c" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <path d="M33 42c0-33 54-33 54 0" stroke="${g('gold')}" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M60 6l3 5h-6z" fill="${g('gold')}"/>
   ${leaf(35, 34, 200, 0.55)}${leaf(46, 18, -70, 0.45)}${leaf(84, 33, -25, 0.55)}${sway(flower(34, 40, 0.34), -0.5)}${sway(flower(73, 19, 0.3, '#7cc6fe'), -2)}
   <g class="flag"><path d="M44 46h32l-7 9 7 9H44z" fill="${g('gold')}"/>${shine(52, 50, 6, 1.6, 0.6)}</g>`;
 
@@ -143,12 +151,14 @@ const bloom = (x: number, y: number, r: number, c: string, petals = 5, turn = 0,
   <circle cx="${x}" cy="${y}" r="${r * 0.42}"/></g><circle cx="${x}" cy="${y}" r="${r * 0.22}" fill="${c === '#FFD166' ? '#f5a623' : '#fff'}"/>`, delay);
 const C = ['#FF9EB5', '#7CC6FE', '#FFD166', '#C4A7E7'];
 // name: [viewBox, draw(colour offset)]
-export type Decor = 'bouquet' | 'blossom' | 'daisy' | 'pair' | 'sprig';
+export type Decor = 'bouquet' | 'blossom' | 'daisy' | 'pair' | 'sprig' | 'tuft' | 'pebbles';
 const DECOR: Record<Decor, [viewBox: string, draw: (n: number) => string]> = {
   bouquet: ['0 0 54 46', (n) => bloom(20, 22, 13, C[n % 4]) + bloom(39, 17, 11, C[(n + 1) % 4], 5, 30, -1.3) + bloom(36, 33, 10, C[(n + 2) % 4], 5, 55, -2.6)],
   blossom: ['0 0 40 40', (n) => bloom(20, 20, 18, C[n % 4], 5, 12)],
   daisy: ['0 0 40 40', (n) => bloom(20, 20, 18, C[(n + 1) % 4], 10, 0, -0.8)],
   pair: ['0 0 48 34', (n) => bloom(15, 19, 14, C[(n + 2) % 4], 6, 20) + bloom(36, 12, 10, C[(n + 3) % 4], 5, 0, -1.9)],
+  tuft: ['0 0 40 24', (n) => tuft(12, 22, n % 2 ? '#48b84e' : '#36963b') + tuft(27, 22, '#48b84e') + tuft(20, 20, '#36963b')],
+  pebbles: ['0 0 40 22', (n) => `<ellipse cx="12" cy="15" rx="9" ry="5" fill="#a9a79c"/><ellipse cx="12" cy="13.500" rx="9" ry="5" fill="${g('stone-soft')}"/><ellipse cx="29" cy="17" rx="6" ry="3.500" fill="#a9a79c"/><ellipse cx="29" cy="15.500" rx="6" ry="3.500" fill="${g('stone')}"/>${n % 2 ? `<ellipse cx="21" cy="8" rx="4" ry="2.500" fill="${g('stone-soft')}"/>` : ''}`],
   sprig: ['0 0 30 28', (n) => bloom(8, 18, 7, C[(n + 3) % 4], 4) + bloom(21, 8, 6, C[n % 4], 4, 45, -1) + bloom(23, 22, 5, C[(n + 1) % 4], 4, 20, -2)],
 };
 
@@ -162,8 +172,11 @@ const svg = (body: string, box = '0 0 120 120', cls = 'art') => `<svg class="${c
 export const ART = {
   defs,
   flowerFor,
-  stage: (state: ArtStage, { tier = 0, clears, id = '' }: { tier?: number; clears?: number; id?: string } = {}) =>
-    svg(stages[state](tier, id ? flowerFor(id) : 'blossom') + (clears === undefined ? '' : ring(clears))),
+  // `next`: the stage to do now stands on a green base.
+  stage: (state: ArtStage, { tier = 0, clears, id = '', next = false }: { tier?: number; clears?: number; id?: string; next?: boolean } = {}) => {
+    const art = stages[state](tier, id ? flowerFor(id) : 'blossom');
+    return svg((next ? art.replace(/<ellipse cx="60" cy="112"[\s\S]*?<ellipse cx="60" cy="88"[^>]*\/>/, greenBase) : art) + (clears === undefined ? '' : ring(clears)));
+  },
   test: () => svg(test()),
   final: () => svg(final()),
   rest: () => svg(rest()),

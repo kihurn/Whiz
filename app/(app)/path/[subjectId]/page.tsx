@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { notFound } from 'next/navigation';
 import type { PlantLook } from '@/components/plant-motion';
 import { WhizOnPath } from '@/components/whiz-on-path';
@@ -22,6 +23,20 @@ const BEDS: [side: 'far' | 'near', x: number, y: number, width: number, kind: De
 
 function Art({ svg }: { svg: string }) {
   return <span className="block" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+// Grass, a wildflower and pebbles in the free margins beside the stepping stones. [side, inset, from the top, width, kind]
+const SCATTER: [side: 'left' | 'right', x: number, y: number, width: number, kind: Decor][][] = [
+  [['left', 14, 14, 34, 'tuft'], ['right', 18, 26, 34, 'pebbles'], ['right', 66, 8, 28, 'sprig']],
+  [['right', 12, 18, 34, 'tuft'], ['left', 20, 8, 36, 'pebbles'], ['left', 72, 26, 30, 'sprig']],
+  [['left', 20, 22, 34, 'pebbles'], ['right', 22, 10, 36, 'tuft'], ['left', 76, 6, 26, 'sprig']],
+];
+
+function Scatter({ index }: { index: number }) {
+  return SCATTER[index % 3].map(([side, x, y, width, kind], k) => (
+    <span key={k} className="decor" style={{ width, [side]: `${x}px`, top: y } as CSSProperties}
+      dangerouslySetInnerHTML={{ __html: ART.decor(kind, index + k) }} />
+  ));
 }
 
 function Bed({ index, flip, edge }: { index: number; flip: boolean; edge: 'top' | 'bottom' }) {
@@ -98,7 +113,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
       current: id === current,
       status,
       href: `/quiz?chapter=${id}`,
-      art: ART.stage(look.state, look),
+      art: ART.stage(look.state, { ...look, next: id === current }),
       look,
       train: [id],
     };
@@ -141,7 +156,12 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
             </>
           )}
         </div>
-        {!last && <div className={`stones${flip ? ' mirror' : ''}`} aria-hidden="true"><i /><i /><i /></div>}
+        {!last && (
+          <div className={`stones${flip ? ' mirror' : ''}`} aria-hidden="true">
+            <i /><i /><i />
+            {rows[index + 1]?.status !== 'mastered' && <Scatter index={index} />}
+          </div>
+        )}
       </li>
     );
   };

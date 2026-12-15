@@ -40,7 +40,7 @@ export function plantChange(plant: HTMLElement, from: PlantLook, to: PlantLook):
     old = document.createElement('span');
     old.setAttribute('aria-hidden', 'true');
     old.style.cssText = 'position:absolute;inset:0;pointer-events:none';
-    old.innerHTML = ART.stage(look.state, { id: look.id, tier: look.tier, clears: look.clears });
+    old.innerHTML = ART.stage(look.state, { id: look.id, tier: look.tier, clears: look.clears, next: !!plant.closest('.current') });
     plant.append(old);
     return old.querySelector('svg')!;
   };
