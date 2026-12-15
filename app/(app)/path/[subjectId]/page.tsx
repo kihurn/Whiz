@@ -5,7 +5,7 @@ import { WhizOnPath } from '@/components/whiz-on-path';
 import { ART, type Decor } from '@/lib/art';
 import { requireUser } from '@/lib/auth/server';
 import { isUuid, loadPath } from '@/lib/db';
-import { buildPath, nextStage, passedTests, unlocked, type Node } from '@/lib/path';
+import { buildPath, nextStage, openStages, type Node } from '@/lib/path';
 import { MASTER_CLEARS, stageStatus, type Status } from '@/lib/progress';
 import { signOut } from '../../actions';
 import { LockedStage } from './locked-stage';
@@ -45,12 +45,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
   const now = new Date();
   const statuses: Record<string, Status> = Object.fromEntries(
     ids.map(id => [id, stageStatus(clears.get(id) ?? [], now, subject.timeZone)]));
-  const open = unlocked(
-    ids,
-    Object.fromEntries(ids.map(id => [id, clears.get(id)?.length ?? 0])),
-    passedTests(ids, subject.passed),
-    subject.progress.filter(row => row.skipped).map(row => row.chapterId),
-  );
+  const open = openStages(subject);
   const current = nextStage(ids, open, statuses);
   const mastered = ids.filter(id => statuses[id] === 'mastered').length;
 

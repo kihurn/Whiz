@@ -38,11 +38,6 @@ export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
-export async function firstSubjectId(userId: string): Promise<string | null> {
-  const rows = await db()`select id from subjects where user_id = ${userId} order by name, id limit 1`;
-  return (rows[0]?.id as string) ?? null;
-}
-
 // Everything the path screen shows. Null when the subject is not this user's.
 export async function loadPath(userId: string, subjectId: string) {
   const sql = db();
