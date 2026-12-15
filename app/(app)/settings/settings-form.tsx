@@ -51,6 +51,7 @@ export function SettingsForm({ initial, zones }: { initial: Values; zones: strin
       </fieldset>
       <div className="card flex min-h-11 items-center gap-3 px-4 py-3">
         <label htmlFor="hide-scores" className="min-w-0 flex-1"><b>Hide scores</b><br /><small className="sub">Show how it went, without the numbers.</small></label>
+        <span className="text-sm font-extrabold" aria-hidden="true">{values.hideScores ? 'On' : 'Off'}</span>
         <input id="hide-scores" type="checkbox" role="switch" className="switch" checked={values.hideScores} onChange={event => change({ hideScores: event.target.checked })} />
       </div>
       <label className="card flex flex-col gap-2 px-4 py-3">

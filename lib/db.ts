@@ -1,5 +1,6 @@
 import 'server-only';
 import { neon } from '@neondatabase/serverless';
+import { missedIds } from './missed.ts';
 import { PASS, type Round } from './round.ts';
 
 // Created per call so that a build without DATABASE_URL can still load this module.
@@ -281,4 +282,66 @@ export async function claimReminderDay(userId: string, day: string): Promise<boo
   const rows = await db()`update users set last_reminded_on = ${day}::date
     where id = ${userId} and last_reminded_on is distinct from ${day}::date returning id`;
   return rows.length > 0;
+}
+
+// Attempts of one learner, newest rule in lib/missed.ts. subjectId null: every subject.
+async function loadMissed(userId: string, subjectId: string | null) {
+  const rows = await db()`select a.question_id, a.is_correct, a.answered_at, s.subject_id
+    from attempts a join quiz_sessions s on s.id = a.session_id
+    where s.user_id = ${userId} and (${subjectId}::uuid is null or s.subject_id = ${subjectId})`;
+  return rows.map(r => ({ subject: r.subject_id as string, questionId: r.question_id as string, correct: r.is_correct as boolean, at: new Date(r.answered_at as string) }));
+}
+
+// One deck per subject: flashcard count and how many questions are missed right now.
+export async function loadDecks(userId: string) {
+  const [subjects, counts, attempts] = await Promise.all([
+    listSubjects(userId),
+    db()`select c.subject_id, count(q.id)::int as n from chapters c join subjects s on s.id = c.subject_id
+      join questions q on q.chapter_id = c.id and q.type = 'flashcard' and q.status = 'approved'
+      where s.user_id = ${userId} group by c.subject_id`,
+    loadMissed(userId, null),
+  ]);
+  return subjects.map(s => ({
+    ...s,
+    cards: (counts.find(r => r.subject_id === s.id)?.n as number | undefined) ?? 0,
+    missed: missedIds(attempts.filter(a => a.subject === s.id)).length,
+  }));
+}
+
+// A deck's flashcards, plus the missed questions of that subject as cards (a multiple choice
+// question shows its right answer). Null when the subject is not this user's.
+export async function loadDeck(userId: string, subjectId: string) {
+  const sql = db();
+  const [subjects, rows, attempts] = await Promise.all([
+    sql`select name from subjects where id = ${subjectId} and user_id = ${userId}`,
+    sql`select q.id, q.type, q.prompt, q.options, q.correct_answer, q.model_answer, q.explanation
+      from questions q join chapters c on c.id = q.chapter_id join subjects s on s.id = c.subject_id
+      where s.id = ${subjectId} and s.user_id = ${userId} and q.status = 'approved'
+        and (q.type = 'flashcard' or (q.type = 'mcq' and q.options is not null and q.correct_answer is not null))`,
+    loadMissed(userId, subjectId),
+  ]);
+  if (!subjects[0]) return null;
+  const card = (r: (typeof rows)[number]) => {
+    const option = (r.options as { id: string; text: string }[] | null)?.find(o => o.id === r.correct_answer);
+    return {
+      id: r.id as string,
+      prompt: r.prompt as string,
+      answer: (r.type === 'mcq' ? option?.text : (r.correct_answer ?? r.model_answer)) as string | null,
+      explanation: r.explanation as string | null,
+    };
+  };
+  const byId = new Map(rows.map(r => [r.id as string, r]));
+  return {
+    name: subjects[0].name as string,
+    cards: rows.filter(r => r.type === 'flashcard').map(card),
+    missed: missedIds(attempts).flatMap(id => (byId.has(id) ? [card(byId.get(id)!)] : [])),
+  };
+}
+
+// Profile numbers: local days with study in the last 10 days, as YYYY-MM-DD.
+export async function loadStudyDays(userId: string): Promise<string[]> {
+  const rows = await db()`select distinct to_char(l.studied_at at time zone u.timezone, 'YYYY-MM-DD') as day
+    from study_log l join users u on u.id = l.user_id
+    where l.user_id = ${userId} and l.ms > 0 and l.studied_at > now() - interval '10 days'`;
+  return rows.map(r => r.day as string);
 }

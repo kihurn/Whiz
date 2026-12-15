@@ -119,6 +119,7 @@ export function ReminderCard({ vapidKey, slot: initialSlot }: { vapidKey: string
     <section className="card flex flex-col gap-3 px-4 py-3" aria-labelledby="reminder-title">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1"><b id="reminder-title">Daily reminder</b><br /><small className="sub">A nudge to study once a day.</small></div>
+        <span className="text-sm font-extrabold" aria-hidden="true">{shown ? 'On' : 'Off'}</span>
         <Switch label="Daily reminder" checked={shown} disabled={!usable || busy !== null} onChange={toggle} />
       </div>
       {state === 'unconfigured' && <p className="sub text-sm">Reminders are not set up yet.</p>}
