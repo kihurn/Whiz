@@ -35,7 +35,7 @@ export function LoginForm() {
         className={input}
       />
       {state.error && <p role="alert">{state.error}</p>}
-      <button type="submit" disabled={pending} className="min-h-11 rounded-lg border font-semibold">
+      <button type="submit" disabled={pending} className="btn primary min-h-11">
         {pending ? 'Signing in…' : 'Sign in'}
       </button>
     </form>
