@@ -1,3 +1,5 @@
+import type { Status } from './progress.ts';
+
 // Plain JSON only, so a round survives a reload in localStorage.
 export type Round = {
   sessionId: string;
@@ -7,6 +9,9 @@ export type Round = {
 };
 
 export const PASS = 0.8;
+export const STAGE_SIZE = 10; // fewer when the topic has fewer
+export const STAGE_HEARTS = 3;
+const MAX_ITEM_MS = 3_600_000; // attempts.time_taken_ms is an int
 
 const count = (round: Round, correct: boolean) => round.answers.filter(a => a.correct === correct).length;
 
@@ -37,4 +42,47 @@ export function isPerfect(round: Round): boolean {
 
 export function testScore(round: Round): number {
   return count(round, true) / round.questionIds.length;
+}
+
+// How many answers in a row are right, counting back from the latest.
+export function streak(round: Round): number {
+  const lastWrong = round.answers.findLastIndex(a => !a.correct);
+  return round.answers.length - 1 - lastWrong;
+}
+
+// The server's own reading of a finished stage round. `pool` is the chapter's questions as the
+// database has them now. Null when the client's claim does not add up, so it must not be saved.
+export function regrade(
+  sessionId: string,
+  questionIds: unknown,
+  picks: unknown,
+  pool: Map<string, { correct: string; options: string[] }>,
+): { attempts: Round['answers']; cleared: boolean; score: number } | null {
+  const size = Math.min(STAGE_SIZE, pool.size);
+  // shortcut: a round dealt before a re-seed changed the size of a topic under 10 questions is dropped.
+  if (size === 0 || !Array.isArray(questionIds) || questionIds.length !== size
+    || new Set(questionIds).size !== size || !questionIds.every(id => pool.has(id))
+    || !Array.isArray(picks) || picks.length > size) return null;
+
+  let round = newRound(sessionId, questionIds, STAGE_HEARTS);
+  for (const pick of picks) {
+    const { questionId, optionId, ms } = pick ?? {};
+    const question = pool.get(questionId);
+    if (!question?.options.includes(optionId) || !Number.isFinite(ms)) return null;
+    round = answer(round, {
+      questionId, optionId, correct: optionId === question.correct,
+      ms: Math.min(MAX_ITEM_MS, Math.max(0, ms)),
+    });
+  }
+  const end = outcome(round);
+  return end === 'playing' ? null : { attempts: round.answers, cleared: end === 'cleared', score: testScore(round) };
+}
+
+// The label of a finished stage round. `before` and `after` are the stage status around the save.
+export function resultCue(round: Round, before: Status, after: Status) {
+  if (outcome(round) === 'ended') return { kind: 'ended', title: 'Let\u2019s try a fresh set' } as const;
+  if (after === 'mastered' && before === 'refresh') return { kind: 'revived', title: 'Fresh and blooming' } as const;
+  if (after === 'mastered' && before !== 'mastered') return { kind: 'mastered', title: 'You\u2019ve got this chapter' } as const;
+  if (isPerfect(round)) return { kind: 'all', title: `All ${round.questionIds.length} right` } as const;
+  return { kind: 'cleared', title: 'Round cleared' } as const;
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PASS, answer, heartsLeft, isPerfect, newRound, outcome, testScore } from '../lib/round.ts';
+import { PASS, answer, heartsLeft, isPerfect, newRound, outcome, regrade, resultCue, streak, testScore } from '../lib/round.ts';
 import type { Round } from '../lib/round.ts';
 
 const ids = ['q1', 'q2', 'q3', 'q4', 'q5'];
@@ -87,4 +87,59 @@ test('changing the source list does not change the round', () => {
   const round = newRound('s', source, 2);
   source.pop();
   assert.deepEqual(round.questionIds, ids);
+});
+
+test('a streak counts right answers back to the last wrong one', () => {
+  assert.equal(streak(newRound('s', ids, null)), 0);
+  assert.equal(streak(play(newRound('s', ids, null), '...')), 3);
+  assert.equal(streak(play(newRound('s', ids, null), '.x..')), 2);
+  assert.equal(streak(play(newRound('s', ids, null), '..x')), 0);
+});
+
+// A chapter of 12 questions: a round draws 10. The right option is always 'a'.
+const pool = new Map(Array.from({ length: 12 }, (_, i) => [`p${i}`, { correct: 'a', options: ['a', 'b'] }]));
+const dealt = [...pool.keys()].slice(0, 10);
+const picks = (marks: string) => [...marks].map((mark, i) => ({ questionId: dealt[i], optionId: mark === '.' ? 'a' : 'b', ms: 1000 }));
+
+test('the server derives correct, cleared and score from the stored answers', () => {
+  const graded = regrade('s', dealt, picks('..x....x..'), pool)!;
+  assert.equal(graded.cleared, true);
+  assert.equal(graded.score, 0.8);
+  assert.deepEqual(graded.attempts[2], { questionId: 'p2', optionId: 'b', correct: false, ms: 1000 });
+});
+
+test('the third wrong answer ends the round and later picks are dropped', () => {
+  const graded = regrade('s', dealt, picks('.xxx......'), pool)!;
+  assert.equal(graded.cleared, false);
+  assert.equal(graded.attempts.length, 4);
+  assert.equal(graded.score, 0.1);
+});
+
+test('a client cannot claim a clear it did not play', () => {
+  assert.equal(regrade('s', ['p0'], picks('.'), pool), null); // too few questions dealt
+  assert.equal(regrade('s', dealt, picks('.........'), pool), null); // unfinished
+  assert.equal(regrade('s', Array(10).fill('p0'), picks('.'), pool), null); // repeated
+  assert.equal(regrade('s', [...dealt.slice(1), 'other'], picks('..........'), pool), null); // not this chapter's
+  assert.equal(regrade('s', dealt, [{ questionId: 'p0', optionId: 'zzz', ms: 1 }], pool), null); // no such option
+  assert.equal(regrade('s', dealt, [{ questionId: 'p0', optionId: 'a', ms: NaN }], pool), null);
+  assert.equal(regrade('s', dealt, 'nope', pool), null);
+  assert.equal(regrade('s', dealt, [null], pool), null);
+  assert.equal(regrade('s', [], [], new Map()), null);
+});
+
+test('item times are kept inside what the database column takes', () => {
+  const graded = regrade('s', dealt, picks('..........').map((pick, i) => ({ ...pick, ms: i ? -5 : 1e12 })), pool)!;
+  assert.deepEqual(graded.attempts.slice(0, 2).map(x => x.ms), [3_600_000, 0]);
+});
+
+test('the result cue follows the stage status', () => {
+  const all = play(newRound('s', ids, 3), '.....');
+  const most = play(newRound('s', ids, 3), '.x...');
+  assert.equal(resultCue(play(newRound('s', ids, 3), 'xxx'), 'learning', 'learning').title, 'Let\u2019s try a fresh set');
+  assert.equal(resultCue(all, 'not-started', 'learning').title, 'All 5 right');
+  assert.equal(resultCue(most, 'not-started', 'learning').title, 'Round cleared');
+  assert.equal(resultCue(all, 'getting-there', 'mastered').title, 'You\u2019ve got this chapter');
+  assert.equal(resultCue(most, 'refresh', 'mastered').title, 'Fresh and blooming');
+  // Already mastered: an ordinary clear.
+  assert.equal(resultCue(most, 'mastered', 'mastered').title, 'Round cleared');
 });

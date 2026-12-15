@@ -55,3 +55,18 @@ export function nextStage(chapterIds: string[], open: Set<string>, statuses: Rec
   const first = (...wanted: Status[]) => chapterIds.find(id => open.has(id) && wanted.includes(statuses[id]));
   return first('not-started', 'learning') ?? first('refresh') ?? first('getting-there') ?? null;
 }
+
+// unlocked() from what loadPath returns: the same inputs the path page gives it.
+export function openStages(path: {
+  chapters: { id: string }[];
+  progress: { chapterId: string; clears: Date[]; skipped: boolean }[];
+  passed: { kind: 'test' | 'final'; block: number | null }[];
+}): Set<string> {
+  const ids = path.chapters.map(chapter => chapter.id);
+  return unlocked(
+    ids,
+    Object.fromEntries(path.progress.map(row => [row.chapterId, row.clears.length])),
+    passedTests(ids, path.passed),
+    path.progress.filter(row => row.skipped).map(row => row.chapterId),
+  );
+}
