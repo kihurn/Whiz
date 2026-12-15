@@ -42,7 +42,7 @@
   svg.art { display: block; width: 100%; height: auto; overflow: visible; }
 
   /* Tactile controls: 2px border plus a 5px lip that the press closes. */
-  .btn, .opt, .train, .label, .subject {
+  .btn, .opt, .train, .label, .subject, .flashcard {
     border: 2px solid var(--border-default); background: var(--bg-surface); border-radius: var(--radius);
     box-shadow: 0 5px 0 var(--border-lip), var(--shadow);
     transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out), background-color var(--tap), border-color var(--tap);
@@ -72,10 +72,21 @@
   .sheet { position: relative; width: min(480px, 100%); padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; background: var(--bg-surface); border: 2px solid var(--border-default); border-bottom: 0; border-radius: 28px 28px 0 0; animation: rise var(--spring-time) var(--spring); }
   .sheet::after { content: ''; position: absolute; top: 100%; left: -2px; right: -2px; height: 60px; background: var(--bg-surface); } /* the spring overshoots upward */
 
-  /* Training: a Meadow card that turns over, with the same lip as the other tactile controls. */
-  .flashcard { display: flex; flex-direction: column; justify-content: center; gap: 12px; width: 100%; min-height: 300px; padding: 28px 20px; text-align: center; overflow-wrap: anywhere; box-shadow: 0 5px 0 var(--border-lip), var(--shadow); transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out); }
-  .flashcard:active { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
-  .flashcard > span { display: block; animation: turn var(--move) var(--ease-out); }
+  /* Training: a deck of cards. The top one is a tile (shared border and lip) that turns over on its Y axis. */
+  .deck { position: relative; margin-bottom: 22px; }
+  .deck::before, .deck::after { content: ''; position: absolute; inset: 0; z-index: -1; border: 2px solid var(--border-default); border-radius: 24px; background: var(--bg-surface-subtle); box-shadow: 0 4px 0 var(--border-lip); }
+  .deck::after { transform: translateY(10px) scale(.95, 1); }
+  .deck::before { transform: translateY(20px) scale(.9, 1); }
+  .deck[data-deck="1"]::before, .deck[data-deck="0"]::before, .deck[data-deck="0"]::after { display: none; }
+  .flashcard { display: block; width: 100%; min-height: 300px; padding: 0; text-align: center; overflow-wrap: anywhere; perspective: 1200px; border-radius: 24px; box-shadow: 0 4px 0 var(--border-lip), var(--shadow); animation: land var(--spring-time) var(--spring); }
+  .flashcard:active { transform: translateY(4px); box-shadow: 0 0 0 var(--border-lip); }
+  .flipper { display: grid; width: 100%; min-height: inherit; transform-style: preserve-3d; transition: transform 520ms var(--spring); }
+  .flipped .flipper { transform: rotateY(180deg); }
+  .face { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 20px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .side-a { transform: rotateY(180deg); }
+  .tag { display: inline-block; padding: 3px 12px; border: 2px solid var(--green-border); border-radius: 99px; background: var(--green-tint); color: var(--green-ink); font: 800 .72rem/1.3 var(--font-display); letter-spacing: .08em; text-transform: uppercase; }
+  .tag.answer { border-color: var(--amber-border); background: var(--amber-tint); color: #7A4E07; }
+  .btn.big { min-height: 64px; font-size: 1.1rem; }
 
   /* Quiz and test: a locked top bar, a scrolling middle, and the answer drawer in the flow below it. */
   .quiz { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; height: 100dvh; overflow-x: visible; overflow-y: clip; }
@@ -233,5 +244,10 @@
   .drawer, .stars, .opt .mark, .screen, .qbody { animation: fade 250ms ease !important; }
   .late { animation: fade 1ms linear 500ms backwards !important; }
   dialog[open], .sheet { animation: fade 250ms ease !important; }
+  /* Flashcards: no turning, the two sides crossfade. */
+  .flipper, .flipped .flipper, .side-a { transform: none !important; transition: none !important; }
+  .face { backface-visibility: visible; -webkit-backface-visibility: visible; transition: opacity 250ms ease !important; }
+  .side-a, .flipped .side-q { opacity: 0; }
+  .flipped .side-a { opacity: 1; }
   .sleeping .plant { animation: dim 2.6s ease-in-out infinite !important; }
 }

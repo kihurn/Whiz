@@ -36,18 +36,30 @@ export function Cards({ userId, cards }: { userId: string; cards: Card[] }) {
       <p className="sub text-center text-sm">{queue.length === 1 ? '1 card' : `${queue.length} cards`} left</p>
       {/* The one announcement of each side. The button keeps a fixed name, so it is not read twice. */}
       <p className="sr-only" role="status">{flipped ? `Answer: ${card.answer ?? ''} ${card.explanation ?? ''}` : `Question: ${card.prompt}`}</p>
-      <button ref={face} type="button" className="card flashcard" aria-label="Flip card" onClick={() => setFlipped(!flipped)}>
-        {/* Keyed so each new side plays the turn. */}
-        <span key={`${step}-${flipped}`}>
-          <span className="sub block text-xs font-bold uppercase">{flipped ? 'Answer' : 'Question'}</span>
-          <span className="mt-3 block font-[family-name:var(--font-display)] text-xl font-extrabold whitespace-pre-line">{flipped ? card.answer : card.prompt}</span>
-          {flipped && card.explanation && <span className="sub mt-3 block text-sm">{card.explanation}</span>}
-        </span>
-        <span className="sub text-sm">{flipped ? 'Tap to see the question' : 'Tap to flip'}</span>
-      </button>
+      {/* Cards still to come peek out from under this one. */}
+      <div className="deck" data-deck={Math.min(queue.length - 1, 2)}>
+        {/* Keyed per card, so the next one arrives face up instead of turning back and showing its answer on the way. */}
+        <button key={step} ref={face} type="button" className={`flashcard${flipped ? ' flipped' : ''}`} aria-label="Flip card" onClick={() => setFlipped(!flipped)}>
+          <span className="flipper">
+            <span className="face side-q" aria-hidden="true">
+              <span className="tag question">Question</span>
+              <span className="my-auto block py-5 font-[family-name:var(--font-display)] text-xl font-extrabold whitespace-pre-line">{card.prompt}</span>
+              <span className="sub text-sm">Tap to flip</span>
+            </span>
+            <span className="face side-a" aria-hidden="true">
+              <span className="tag answer">Answer</span>
+              <span className="my-auto block py-5">
+                <span className="block font-[family-name:var(--font-display)] text-xl font-extrabold whitespace-pre-line">{card.answer}</span>
+                {card.explanation && <span className="sub mt-3 block text-sm">{card.explanation}</span>}
+              </span>
+              <span className="sub text-sm">Tap to see the question</span>
+            </span>
+          </span>
+        </button>
+      </div>
       <div className={`flex gap-3${flipped ? '' : ' invisible'}`}>
-        <button type="button" className="btn" onClick={() => move(false)}>Again</button>
-        <button type="button" className="btn primary" onClick={() => move(true)}>Got it</button>
+        <button type="button" className="btn big" onClick={() => move(false)}>Again</button>
+        <button type="button" className="btn primary big" onClick={() => move(true)}>Got it</button>
       </div>
     </>
   );
