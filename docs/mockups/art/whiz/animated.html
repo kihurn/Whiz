@@ -67,6 +67,7 @@ button { font: 800 15px Nunito, system-ui, sans-serif; min-height: 44px; padding
   .rig .w-arm-right { animation: arm-right 3.7s ease-in-out infinite alternate; }
   .rig .w-ear-left { animation: ear 7.3s ease-in-out infinite; }
   .rig .w-ear-right { animation: ear 9.1s ease-in-out 2s infinite; }
+  .rig .w-peek-paw { animation: pat 8.3s ease-in-out 1.5s infinite; }
   .rig .w-pupils { animation: glance 11s ease-in-out infinite; }
   .rig[data-prop='book'] .w-pupils, .rig:is([data-pose='thinking'], [data-emote='think']) .w-pupils { animation: none; }
   .rig:not([data-pose='celebrating']) .w-eyelids { animation: blink 17s linear infinite; }
@@ -153,6 +154,7 @@ button { font: 800 15px Nunito, system-ui, sans-serif; min-height: 44px; padding
 @keyframes arm-left { from { transform: rotate(-2deg); } to { transform: rotate(5deg); } }
 @keyframes arm-right { from { transform: rotate(2deg); } to { transform: rotate(-2deg); } }
 @keyframes ear { 0%, 44%, 52%, 100% { transform: none; } 46%, 50% { transform: rotate(-7deg); } 48% { transform: rotate(4deg); } }
+@keyframes pat { 0%, 60%, 65%, 70%, 100% { transform: none; } 62.5%, 67.5% { transform: translateY(-34px); } }
 @keyframes glance { 0%, 28%, 42%, 66%, 78%, 100% { transform: none; } 31%, 39% { transform: translate(-24px, 5px); } 69%, 75% { transform: translate(-6px, -9px); } }
 /* Four 120ms blinks, 3.2 to 5.3 seconds apart, so the rhythm never sounds like a metronome */
 @keyframes blink {

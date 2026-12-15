@@ -1,0 +1,13 @@
+/* The sprout grows out of the top of the i, overshoots a little and settles. */
+.sprout { transform-box: view-box; transform-origin: 346px 92px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sprout { animation: sprout 800ms ease-out 350ms backwards; }
+}
+@keyframes sprout {
+  0% { opacity: 0; transform: rotate(-16deg) scale(.4, .15); }
+  20% { opacity: 1; }
+  42% { transform: rotate(6deg) scale(1.08, 1.16); }
+  64% { transform: rotate(-3deg) scale(.98, .95); }
+  82% { transform: rotate(1.2deg) scale(1.01, 1.02); }
+  100% { transform: none; }
+}

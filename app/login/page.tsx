@@ -1,12 +1,12 @@
-import Image from 'next/image';
+import { WhizPeek } from '@/components/whiz-peek';
+import { WhizWordmark } from '@/components/whiz-wordmark';
 import { LoginForm } from './form';
 
 export default function LoginPage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center p-6">
-      <h1 className="mb-4 text-3xl">Whiz</h1>
-      {/* The art is cut flat at the bottom, so Whiz peeks over the card. */}
-      <Image src="/mascot/peek.svg" alt="" width={180} height={147} unoptimized priority />
+      <h1 className="mb-4"><WhizWordmark width={190} /></h1>
+      <WhizPeek size={180} />
       <div className="card flex w-full max-w-sm justify-center p-6">
         <LoginForm />
       </div>
