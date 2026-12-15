@@ -14,11 +14,11 @@ A personal study app for one learner. Each subject is a path of stages, one per 
 
 ## Non-goals (Phase 1)
 
-Push notifications, written-answer screens, AI features including question generation, an admin editor, question-level spaced repetition.
+Written-answer screens, AI features including question generation, an admin editor, question-level spaced repetition.
 
 ## Anti-goals
 
-No streaks, no lives that need waiting or earning, no "failed" wording, no shaming copy. No copied branding, mascot or art from other apps.
+No day streaks to lose, no lives that need waiting or earning, no "failed" wording, no shaming copy. No copied branding, mascot or art from other apps.
 
 ## Path
 
@@ -32,11 +32,75 @@ No streaks, no lives that need waiting or earning, no "failed" wording, no shami
 
 ## Stage round
 
-- 5 questions, multiple choice. Fewer if the topic has fewer.
-- 2 hearts. A wrong answer costs one. The second wrong answer ends the round.
-- Cleared: all questions answered with at most 1 wrong.
+- 10 or more questions, multiple choice. Fewer if the topic has fewer. The exact number is still to be set.
+- 3 hearts. A wrong answer costs one. The third wrong answer ends the round.
+- Cleared: all questions answered with at most 2 wrong.
 - A round that ends early says "Let's try a fresh set" and can be restarted at once. The explanations for the missed questions are shown first. Answers are recorded and drive question rotation, but an ended round does not change the stage status.
 - Questions rotate: unseen first, then least recently seen. Repeats are allowed when the pool runs out. The difficulty mix follows the existing selection logic.
+
+## Quiz progress and streaks
+
+- A bar at the top of every quiz fills with each answered question, right or wrong.
+- From 3 right answers in a row the bar turns gold and shows "3 in a row". Every fifth gets a bigger moment.
+- A wrong answer turns the bar back to green. The lost streak is never mentioned.
+- Streaks live inside one quiz and are not saved.
+
+## Daily goal
+
+A daily goal in minutes of study, with at most one reminder a day. The learner can change both.
+
+**Goal**
+
+| Name | Minutes a day |
+| --- | --- |
+| Casual (default) | 10 |
+| Regular | 20 |
+| Serious | 30 |
+| Intense | 40 |
+
+No study found a best number of minutes. Spacing study across days matters more than the total, so the default is the smallest tier.
+
+**What counts**
+
+- Active time in stage rounds, tests and training.
+- Per question or card: from shown to the tap that moves on, so reading the explanation counts. The clock stops while the app is hidden. One item counts for at most 90 seconds, so an idle screen does not fill the goal.
+- A round that is left early or runs out of hearts still counts.
+- The day is the calendar day in the learner's time zone.
+- Home shows "6 of 10 min". Meeting the goal shows Whiz with the mug. Missed days are never counted or shown.
+
+**Reminders**
+
+- Off until she turns them on with a tap. She picks Morning (8 am), Afternoon (1 pm) or Evening (7 pm, default). A reminder can arrive up to an hour after that time.
+- Nothing is sent once the day's goal is met.
+
+| Situation | Message |
+| --- | --- |
+| Part of the goal done today | "4 minutes to go today." |
+| Nothing yet today, studied in the last 2 days | "10 minutes whenever you're ready." |
+| Away 3, 7 or 14 days | "Your garden is here when you are." |
+| Away any other number of days past 2 | Nothing |
+
+After the 14th day away, reminders stop until she studies again. No message mentions a missed day, a streak or a loss.
+
+**Delivery**
+
+- Web push. On iPhone it works only after the app is added to the Home Screen (iOS 16.4 or later), and permission must be asked from a tap. Every push shows a notification.
+- Vercel cron calls one protected route per reminder time. The Hobby plan runs each job once a day, anywhere within its hour, with no retry and sometimes twice. The route records the day it sent, so a repeat sends nothing.
+- Cron times are taken to be UTC (Vercel's pages read for this design do not say). Malaysia is UTC+8.
+
+## Whiz
+
+Whiz, a cat wizard, is the app's original mascot (`components/whiz-mascot.tsx`).
+
+| Moment | Whiz |
+| --- | --- |
+| Beside the next stage | Cheerful, wand |
+| Stage refreshed | Reviving with the watering can, then one celebrating hop |
+| Streak in a quiz | Celebrating with the star, briefly |
+| Chapter mastered | Celebrating with the star |
+| "Let's try a fresh set" | Encouraging with the magnifier. Not shown on single wrong answers, so the explanation keeps the focus |
+| Training | Cheerful with the book |
+| Daily goal done | Cheerful with the mug |
 
 ## Stage status
 
@@ -134,7 +198,7 @@ Smooth and unhurried: taps answer in about 150 ms, transitions run 300-400 ms, c
 | Right answer | Option fills softly, tick draws in |
 | Wrong answer | Option dims with a small nudge, one heart fades, right answer and explanation shown |
 | Cleared | Stage node fills one segment of its ring, short burst |
-| All 5 right | Bigger burst, "All 5 right" |
+| All right | Bigger burst, "All right" with the number, such as "All 12 right" |
 | Out of hearts | Calm pause screen, "Let's try a fresh set". No red, no "failed" |
 | Mastered | Node turns into its mastered form with a glow, "You've got this chapter" |
 | Needs a refresh | Wilting flower, amber card, gentle pulse |
