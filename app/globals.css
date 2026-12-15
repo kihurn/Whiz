@@ -54,6 +54,11 @@
   dialog[open] { animation: settle var(--move) var(--ease-out); }
   dialog::backdrop { background: rgba(60, 60, 60, .4); }
 
+  /* Training: a Meadow card that turns over, with the same lip as the other tactile controls. */
+  .flashcard { display: flex; flex-direction: column; justify-content: center; gap: 12px; width: 100%; min-height: 300px; padding: 28px 20px; text-align: center; overflow-wrap: anywhere; box-shadow: 0 5px 0 var(--border-lip), var(--shadow); transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out); }
+  .flashcard:active { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
+  .flashcard > span { display: block; animation: turn var(--move) var(--ease-out); }
+
   /* Path: climbs upward, and what is still ahead sits under the canopy. */
   .head { position: sticky; top: 0; z-index: 4; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; background: var(--bg-canvas); }
   .progress { height: 12px; margin-top: 8px; border-radius: 99px; background: var(--bg-surface-subtle); overflow: hidden; }
@@ -141,12 +146,13 @@
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes turn { from { transform: rotateX(-70deg); opacity: 0; } }
 @keyframes dim { 50% { opacity: .7; } }
 
 /* Unlayered and last, so it wins: loops stop and movement becomes fades. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-property: opacity, background-color, border-color, color !important; }
-  .btn:active, .train:active, .stage:active { filter: brightness(.95); }
+  .btn:active, .train:active, .stage:active, .flashcard:active { filter: brightness(.95); }
   dialog[open] { animation: fade 250ms ease !important; }
   .sleeping .plant { animation: dim 2.6s ease-in-out infinite !important; }
 }
