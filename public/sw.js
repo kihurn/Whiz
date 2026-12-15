@@ -35,3 +35,34 @@ self.addEventListener('fetch', e => {
     }));
   }
 });
+
+// Reminders. Every push must show a notification, so a bad payload still shows the plain one.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch {}
+  const str = (v, fallback) => (typeof v === 'string' && v ? v : fallback);
+  e.waitUntil(self.registration.showNotification(str(d.title, 'Whiz'), {
+    body: str(d.body, 'Your garden is here when you are.'),
+    icon: '/mascot/icon-192.png',
+    tag: 'whiz-daily',
+    data: { url: str(d.url, '/') },
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  let url = new URL('/', self.location.origin);
+  try {
+    const wanted = new URL(e.notification.data && e.notification.data.url, self.location.origin);
+    if (wanted.origin === self.location.origin) url = wanted;
+  } catch {}
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async list => {
+    const open = list.find(c => new URL(c.url).origin === self.location.origin);
+    if (open) {
+      await open.focus();
+      if (open.navigate && new URL(open.url).href !== url.href) return open.navigate(url.href).catch(() => {});
+      return;
+    }
+    return self.clients.openWindow(url.href);
+  }));
+});
