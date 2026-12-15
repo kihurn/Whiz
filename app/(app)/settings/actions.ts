@@ -25,7 +25,7 @@ export async function subscribeAction(subscription: unknown): Promise<boolean> {
   const { p256dh, auth } = s?.keys ?? {};
   if (!isPushEndpoint(s?.endpoint) || typeof p256dh !== 'string' || typeof auth !== 'string'
     || !BASE64URL.test(p256dh) || !BASE64URL.test(auth)) return false;
-  await saveSubscription(user.id, s!.endpoint as string, p256dh, auth);
+  await saveSubscription(user.id, new URL(s!.endpoint as string).href, p256dh, auth);
   return true;
 }
 

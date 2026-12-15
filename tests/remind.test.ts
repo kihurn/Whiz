@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isPushEndpoint, reminderText } from '../lib/remind.ts';
+import { cronAuthorized, isPushEndpoint, reminderText } from '../lib/remind.ts';
 
 const base = { goalMinutes: 10, todayMs: 0, lastStudyDay: null, joinedDay: '2026-12-10', today: '2026-12-15' };
 
@@ -36,4 +36,14 @@ test('push endpoints: https and known hosts only', () => {
     'https://localhost/', 'https://127.0.0.1/', 'https://fcm.googleapis.com:8443/x', 'not a url', '', null, 5,
     'https://xpush.apple.com/x',
   ]) assert.equal(isPushEndpoint(bad), false, String(bad));
+});
+
+test('the cron secret check', () => {
+  assert.equal(cronAuthorized('Bearer s3cret', undefined), false);
+  assert.equal(cronAuthorized('Bearer ', ''), false);
+  assert.equal(cronAuthorized('Bearer s3cret', 's3cret'), true);
+  assert.equal(cronAuthorized('Bearer wrong!', 's3cret'), false);
+  assert.equal(cronAuthorized('Bearer s3cret-and-more', 's3cret'), false); // different length
+  assert.equal(cronAuthorized('s3cret', 's3cret'), false);
+  assert.equal(cronAuthorized(null, 's3cret'), false);
 });

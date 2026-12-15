@@ -66,10 +66,13 @@ export function ReminderCard({ vapidKey, slot: initialSlot }: { vapidKey: string
       const reg = await navigator.serviceWorker.getRegistration('/sw.js');
       const sub = await reg?.pushManager.getSubscription();
       if (sub) {
-        await unsubscribeAction(sub.endpoint);
-        await sub.unsubscribe();
+        await unsubscribeAction(sub.endpoint); // if this throws the server still has it, so stay on
+        await sub.unsubscribe().catch(() => {});
       }
-    } catch {}
+    } catch {
+      setNote('Reminders could not be turned off just now. Please try again in a moment.');
+      return;
+    }
     setState('off');
   }
 

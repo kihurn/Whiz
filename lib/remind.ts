@@ -1,4 +1,5 @@
 // What to push to one learner now, and which push endpoints we accept (docs/design.md, "Daily goal").
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { daysBetween, reminder } from './goal.ts';
 
 // lastStudyDay and joinedDay are local days (YYYY-MM-DD). joinedDay counts only until the first study day.
@@ -28,4 +29,12 @@ export function isPushEndpoint(value: unknown): boolean {
   try { url = new URL(value); } catch { return false; }
   if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
   return PUSH_HOSTS.some(p => p.test(url.hostname));
+}
+
+// True when the Authorization header is `Bearer <secret>`. An unset or empty secret never matches.
+// Hashing first makes the compare run on equal lengths and never leaks the secret's length.
+export function cronAuthorized(header: string | null, secret: string | undefined): boolean {
+  if (!secret) return false;
+  const h = (s: string) => createHash('sha256').update(s).digest();
+  return timingSafeEqual(h(header ?? ''), h(`Bearer ${secret}`));
 }

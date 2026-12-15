@@ -1,23 +1,15 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { sendNotification } from 'web-push';
 import {
   claimReminderDay, dropSubscription, loadReminderCandidates, loadSubscriptions, type ReminderSlot,
 } from '@/lib/db';
-import { reminderText } from '@/lib/remind';
+import { cronAuthorized, reminderText } from '@/lib/remind';
 
 const SLOTS: string[] = ['morning', 'afternoon', 'evening'];
 
-// Hash first so the compare runs on equal lengths and never leaks the secret's length.
-function sameSecret(given: string, secret: string): boolean {
-  const h = (s: string) => createHash('sha256').update(s).digest();
-  return timingSafeEqual(h(given), h(secret));
-}
-
 // Called by Vercel cron with `Authorization: Bearer ${CRON_SECRET}`. proxy.ts lets /api/cron through, so this checks itself.
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || !sameSecret(request.headers.get('authorization') ?? '', `Bearer ${secret}`)) {
+  if (!cronAuthorized(request.headers.get('authorization'), process.env.CRON_SECRET)) {
     return new Response(null, { status: 401 });
   }
   const slot = request.nextUrl.searchParams.get('slot');
