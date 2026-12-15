@@ -16,7 +16,7 @@ export default async function Settings() {
     <main className="flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))]">
       <div className="flex items-center gap-2">
         <BackLink href="/" label="Back to subjects" />
-        <h1 className="text-[1.15rem]">Settings</h1>
+        <h1 className="text-[1.15rem]">Profile &amp; settings</h1>
       </div>
       <SettingsForm initial={{ goal: s.goalMinutes, hideScores: s.hideScores, timeZone: s.timeZone }} zones={zones} />
       <ReminderCard vapidKey={vapidKey} slot={slot} />

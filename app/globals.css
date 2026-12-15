@@ -50,8 +50,7 @@
   .btn { display: block; width: 100%; min-height: 56px; padding: 10px 16px; text-align: center; font-family: var(--font-display); font-weight: 800; }
   .btn.primary { background: var(--green-primary); border-color: var(--green-primary); color: #fff; box-shadow: 0 5px 0 var(--green-lip), var(--shadow); }
   .btn:active, .train:active, .subject:active, .stage:active .label { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
-  .subject { display: block; padding: 16px; user-select: none; }
-  .go { display: block; margin-top: 14px; padding: 12px 16px; border-radius: 14px; background: var(--green-primary); box-shadow: 0 4px 0 var(--green-lip); color: #fff; text-align: center; font: 800 1rem/1.2 var(--font-display); }
+  .subject { display: flex; align-items: center; gap: 14px; min-height: 96px; padding: 16px; user-select: none; }
   .pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; max-width: 100%; padding: 0 14px; border: 2px solid var(--green-border); border-radius: 99px; background: var(--green-tint); color: var(--green-ink); font: 800 .95rem/1.2 var(--font-display); }
   .pill:active, .back:active { transform: scale(.96); }
   .back { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; margin-left: -8px; border-radius: 50%; font-size: 1.5rem; font-weight: 800; color: var(--ink-secondary); user-select: none; }
@@ -71,6 +70,43 @@
   .scrim { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgba(60, 60, 60, .4); animation: fade 200ms ease; }
   .sheet { position: relative; width: min(480px, 100%); padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; background: var(--bg-surface); border: 2px solid var(--border-default); border-bottom: 0; border-radius: 28px 28px 0 0; animation: rise var(--spring-time) var(--spring); }
   .sheet::after { content: ''; position: absolute; top: 100%; left: -2px; right: -2px; height: 60px; background: var(--bg-surface); } /* the spring overshoots upward */
+
+  /* Bottom nav: two icon tabs and a raised green + between them. */
+  .bnav { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 88px 1fr; align-items: center; margin-top: auto; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 2px solid var(--border-default); background: var(--bg-surface); }
+  .nb { display: grid; place-items: center; width: 72px; min-height: 56px; border-radius: 16px; color: var(--ink-secondary); transition: transform var(--tap) var(--ease-out); }
+  .nb:first-child { justify-self: start; margin-left: 8px; }
+  .nb:last-child { justify-self: end; margin-right: 8px; }
+  .nb svg { width: 32px; height: 32px; }
+  .nb:active { transform: scale(.94); }
+  .nb[aria-current='page'] { background: var(--green-tint); color: var(--green-ink); box-shadow: inset 0 0 0 2px var(--green-border); }
+  .plus { justify-self: center; display: grid; place-items: center; width: 68px; height: 68px; margin-top: -34px; border: 2px solid var(--green-primary); border-radius: 50%; background: var(--green-primary); color: #fff; box-shadow: 0 4px 0 var(--green-lip), var(--shadow); transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out); }
+  .plus svg { width: 34px; height: 34px; }
+  .plus:active { transform: translateY(4px); box-shadow: 0 0 0 var(--green-lip); }
+
+  /* Small bottom sheet on a native dialog. */
+  dialog.addsheet { position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(420px, 100%); max-width: 420px; max-height: 75dvh; padding: 0; text-align: left; border-bottom: 0; border-radius: 24px 24px 0 0; overflow-y: auto; overscroll-behavior: contain; }
+  dialog.addsheet[open] { animation: rise var(--move) var(--ease-out); }
+  .addsheet .grab { width: 40px; height: 5px; margin: 10px auto 0; border-radius: 99px; background: var(--border-lip); }
+  .addsheet .sbox { padding: 8px 18px calc(18px + env(safe-area-inset-bottom)); }
+  .addsheet h2 { margin-bottom: 4px; font-size: 1.2rem; }
+  .addsheet .opt { margin-top: 12px; }
+
+  /* Greeting card: Whiz rises over its top-left edge. */
+  .greet { position: relative; display: flex; align-items: center; min-height: 104px; margin-top: 56px; padding: 14px 16px 14px 176px; border: 2px solid var(--border-default); border-radius: var(--radius); background: var(--bg-surface-subtle); box-shadow: 0 5px 0 var(--border-lip); }
+  .greet .hello { position: absolute; left: 6px; bottom: 0; }
+
+  /* A whole subject card is one tap target: text on the left, a round play button on the right. */
+  .play { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--green-primary); background: var(--green-primary); box-shadow: 0 4px 0 var(--green-lip); color: #fff; }
+  .play svg { width: 24px; height: 24px; margin-left: 2px; }
+
+  /* Path header pills. */
+  .tpill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 2px solid var(--border-default); border-radius: 12px; background: var(--bg-surface); box-shadow: 0 4px 0 var(--border-lip); font: 800 .95rem/1.2 var(--font-display); color: var(--ink-primary); transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out); }
+  .tpill svg { width: 20px; height: 20px; }
+  .tpill:active { transform: translateY(4px); box-shadow: 0 0 0 var(--border-lip); }
+
+  /* Loading skeleton. */
+  .sk { display: block; border-radius: 10px; background: var(--bg-surface-subtle); animation: soft-sk 1.4s ease-in-out infinite; }
+  @keyframes soft-sk { 50% { opacity: .55; } }
 
   /* Training: a deck of cards. The top one is a tile (shared border and lip) that turns over on its Y axis. */
   .deck { position: relative; margin-bottom: 22px; }

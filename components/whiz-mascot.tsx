@@ -25,10 +25,14 @@ type Props = {
   prop?: WhizProp;
   /** Where the plant stands, seen on screen. Only `reviving` aims at it, so only that pose mirrors. */
   plantSide?: 'left' | 'right';
+  /** Show only the top part of him, as a fraction (0.7 = hat to chest). The cut-off is straight across the bottom. */
+  crop?: number;
+  /** Only wave: once after loading, then at random every 4 to 9 s. */
+  waveOnly?: boolean;
   className?: string;
 };
 
-export function WhizMascot({ pose, size, prop: asked = 'wand', plantSide = 'right', className = '' }: Props) {
+export function WhizMascot({ pose, size, prop: asked = 'wand', plantSide = 'right', crop, waveOnly = false, className = '' }: Props) {
   // Thinking needs a free paw, which the book does not leave.
   const prop = pose === 'thinking' && asked === 'book' ? 'wand' : asked;
   const still = useReducedMotion() ?? false;
@@ -36,18 +40,18 @@ export function WhizMascot({ pose, size, prop: asked = 'wand', plantSide = 'righ
   const [emote, setEmote] = useState<Emote>();
 
   useEffect(() => {
-    const moves = FIDGETS[pose]?.filter((move) => allowed(prop, move));
+    const moves = FIDGETS[pose]?.filter((move) => allowed(prop, move) && (!waveOnly || move === 'wave'));
     if (!moves?.length || still) return;
     let timer: ReturnType<typeof setTimeout>;
-    const next = () => {
+    const next = (first: boolean) => {
       timer = setTimeout(() => {
         setEmote(moves[Math.floor(Math.random() * moves.length)]);
-        next();
-      }, 4000 + Math.random() * 5000);
+        next(false);
+      }, first && waveOnly ? 700 : 4000 + Math.random() * 5000);
     };
-    next();
+    next(true);
     return () => clearTimeout(timer);
-  }, [pose, prop, still]);
+  }, [pose, prop, still, waveOnly]);
 
   useEffect(() => {
     if (!emote) return;
@@ -63,7 +67,7 @@ export function WhizMascot({ pose, size, prop: asked = 'wand', plantSide = 'righ
   }
 
   return (
-    <div className={`select-none ${className}`} style={{ width: size }} onClick={greet}>
+    <div className={`select-none ${className}`} style={{ width: size, ...(crop ? { height: size * (1770 / 1450) * crop, clipPath: 'inset(-80px -80px 0 -80px)' } : {}) }} onClick={greet}>
       <div ref={scope} style={{ transformOrigin: 'bottom center' }}>
         <svg
           className={styles.rig}
