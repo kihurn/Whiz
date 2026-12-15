@@ -1,0 +1,172 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ART, type Decor } from '@/lib/art';
+import { requireUser } from '@/lib/auth/server';
+import { isUuid, loadPath } from '@/lib/db';
+import { buildPath, nextStage, passedTests, unlocked, type Node } from '@/lib/path';
+import { MASTER_CLEARS, stageStatus, type Status } from '@/lib/progress';
+import { signOut } from '../../actions';
+import { LockedStage } from './locked-stage';
+import { PathEffects } from './path-effects';
+
+// Flat blossoms in the margins of a mastered row. "far" is the side away from the plant.
+// [side, inset from that side, offset beyond the row edge, width, kind]
+const BEDS: [side: 'far' | 'near', x: number, y: number, width: number, kind: Decor][][] = [
+  [['far', 12, 40, 40, 'bouquet'], ['far', 62, 24, 22, 'daisy'], ['far', 90, 40, 18, 'sprig'], ['near', 30, 42, 28, 'blossom'], ['near', 68, 30, 32, 'pair'], ['near', 8, 22, 16, 'sprig']],
+  [['far', 16, 40, 34, 'pair'], ['far', 62, 40, 28, 'blossom'], ['far', 8, 16, 14, 'sprig'], ['near', 22, 40, 40, 'bouquet'], ['near', 74, 24, 22, 'daisy'], ['near', 100, 42, 16, 'sprig']],
+];
+
+function Art({ svg }: { svg: string }) {
+  return <span className="block" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+function Bed({ index, flip, edge }: { index: number; flip: boolean; edge: 'top' | 'bottom' }) {
+  return BEDS[index % 2].map(([side, x, y, width, kind], k) => (
+    <span
+      key={`${edge}-${k}`}
+      className="decor"
+      style={{ width, [(side === 'near') !== flip ? 'left' : 'right']: x, [edge]: -y }}
+      dangerouslySetInnerHTML={{ __html: ART.decor(kind, index + k) }}
+    />
+  ));
+}
+
+export default async function PathPage({ params }: { params: Promise<{ subjectId: string }> }) {
+  const user = await requireUser();
+  const { subjectId } = await params;
+  const subject = isUuid(subjectId) ? await loadPath(user.id, subjectId) : null;
+  if (!subject) notFound();
+
+  const ids = subject.chapters.map(chapter => chapter.id);
+  const titles = new Map(subject.chapters.map(chapter => [chapter.id, chapter.title]));
+  const clears = new Map(subject.progress.map(row => [row.chapterId, row.clears]));
+  const now = new Date();
+  const statuses: Record<string, Status> = Object.fromEntries(
+    ids.map(id => [id, stageStatus(clears.get(id) ?? [], now, subject.timeZone)]));
+  const open = unlocked(
+    ids,
+    Object.fromEntries(ids.map(id => [id, clears.get(id)?.length ?? 0])),
+    passedTests(ids, subject.passed),
+    subject.progress.filter(row => row.skipped).map(row => row.chapterId),
+  );
+  const current = nextStage(ids, open, statuses);
+  const mastered = ids.filter(id => statuses[id] === 'mastered').length;
+
+  const nodes: Node[] = ids.length ? buildPath(ids) : [];
+  // The lit part of the path reaches the current stage or the furthest one cleared.
+  const reached = current === null
+    ? nodes.length - 1
+    : nodes.findLastIndex(node => node.kind === 'stage' && (node.chapterId === current || clears.get(node.chapterId)?.length));
+
+  const view = (node: Node) => {
+    if (node.kind !== 'stage') {
+      const name = node.kind === 'final'
+        ? 'Final: all stages'
+        : `Test: stages ${ids.indexOf(node.chapterIds[0]) + 1} to ${ids.indexOf(node.chapterIds.at(-1)!) + 1}`;
+      return {
+        key: node.kind === 'final' ? 'final' : `test-${node.block}`,
+        name,
+        note: 'Open any time',
+        href: `/test?subject=${subjectId}&${node.kind === 'final' ? 'final=1' : `block=${node.block}`}`,
+        art: node.kind === 'final' ? ART.final() : ART.test(),
+        train: node.chapterIds,
+      };
+    }
+    const id = node.chapterId;
+    const status = statuses[id];
+    const count = clears.get(id)?.length ?? 0;
+    const locked = !open.has(id);
+    // Three clears on one day are still "Getting there", so never show a full ring for it.
+    const shown = Math.min(count, MASTER_CLEARS - 1);
+    const note = locked ? 'Locked' : {
+      'not-started': 'Not started',
+      learning: `Learning · ${shown} of ${MASTER_CLEARS}`,
+      'getting-there': `Getting there · ${shown} of ${MASTER_CLEARS}`,
+      mastered: 'Mastered',
+      refresh: 'Ready for a light refresh',
+    }[status];
+    return {
+      key: id,
+      name: titles.get(id)!,
+      note,
+      locked,
+      current: id === current,
+      status,
+      href: `/quiz?chapter=${id}`,
+      art: ART.stage(status === 'not-started' ? 'stone' : status, {
+        id,
+        tier: count - MASTER_CLEARS,
+        clears: status === 'learning' || status === 'getting-there' ? shown : undefined,
+      }),
+      train: [id],
+    };
+  };
+
+  // Listed top to bottom: the path is climbed from the bottom up.
+  const rows = nodes.map((node, index) => ({ ...view(node), shadowed: index > reached })).reverse();
+
+  const row = (item: (typeof rows)[number], index: number) => {
+    const flip = index % 2 === 1;
+    const last = index === rows.length - 1;
+    const content = (
+      <>
+        <span className={`plant${'status' in item ? '' : ' marker'}`}>
+          {item.current && <><span className="pulse" /><span className="next">Next</span></>}
+          <Art svg={item.art} />
+        </span>
+        <span className="label"><b>{item.name}</b><small>{item.note}</small></span>
+      </>
+    );
+    return (
+      <li key={item.key}>
+        <div className={['row', flip && 'flip', item.shadowed && 'shadowed', item.status === 'refresh' && 'sleeping', item.locked && 'locked', item.current && 'current'].filter(Boolean).join(' ')}>
+          {item.locked
+            ? <LockedStage chapterId={item.key}>{content}</LockedStage>
+            : <Link className="stage" href={item.href}>{content}</Link>}
+          <Link className="train" href={`/train?chapters=${item.train.join(',')}`} aria-label={`Training: ${item.name}`}>
+            <Art svg={ART.train()} />
+          </Link>
+          {item.status === 'mastered' && (
+            <>
+              <Bed index={index} flip={flip} edge="top" />
+              {last && <Bed index={index + 1} flip={flip} edge="bottom" />}
+            </>
+          )}
+        </div>
+        {!last && <div className={`stones${flip ? ' mirror' : ''}`} aria-hidden="true"><i /><i /><i /></div>}
+      </li>
+    );
+  };
+
+  const ahead = rows.filter(item => item.shadowed).length;
+
+  return (
+    <main>
+      <div className="head">
+        <div className="card px-4 py-3">
+          <div className="flex items-start justify-between gap-2">
+            <h1 className="text-[1.15rem]">{subject.name}</h1>
+            <form action={signOut}>
+              <button type="submit" className="sub -my-2 -mr-2 min-h-11 px-2 text-sm whitespace-nowrap">Sign out</button>
+            </form>
+          </div>
+          <p className="sub text-sm">{mastered} of {ids.length} stages mastered</p>
+          <div className="progress" role="progressbar" aria-label="Stages mastered" aria-valuemin={0} aria-valuemax={ids.length} aria-valuenow={mastered}>
+            <i style={{ width: `${ids.length ? (mastered / ids.length) * 100 : 0}%` }} />
+          </div>
+        </div>
+      </div>
+      {ahead > 0 && (
+        <>
+          <ol className="trail canopy">{rows.slice(0, ahead).map(row)}</ol>
+          <svg className="wave" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 0H390V10C325 30 260 2 195 14S65 28 0 12z" />
+          </svg>
+        </>
+      )}
+      <ol className="trail">{rows.slice(ahead).map((item, index) => row(item, ahead + index))}</ol>
+      {ids.length === 0 && <p className="sub p-6 text-center">No stages yet.</p>}
+      <PathEffects />
+    </main>
+  );
+}

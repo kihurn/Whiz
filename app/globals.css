@@ -2,27 +2,151 @@
 @source not "../legacy";
 @source not "../docs";
 
+/* Meadow tokens, from docs/design.md "Visual direction". The colours are fixed. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-canvas: #FAF9F5; --bg-surface: #FFFFFF; --bg-surface-subtle: #F3F1EA;
+  --border-default: #E5E3DC; --border-lip: #D4D1C7;
+  --ink-primary: #3C3C3C; --ink-secondary: #75736C; --ink-muted: #9E9B93;
+  --stone-surface: #E7E6E0; --stone-border: #D5D3CB; --stone-lip: #C2C0B6; --stone-ink: #8C8A82;
+  --green-primary: #48B84E; --green-lip: #36963B; --green-tint: #EAF8EB; --green-border: #9EE0A2; --green-ink: #1F5E24;
+  --coral-soft: #FF8E8E; --coral-lip: #E26D6D; --coral-tint: #FFF3F3; --coral-ink: #7D2E2E;
+  --amber-warm: #F5A623; --amber-tint: #FFF8EB; --amber-border: #F2D8A7;
+  --font-display: var(--font-nunito), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+  --radius: 16px; --shadow: 0 2px 6px rgba(40, 38, 30, .04);
+  --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+  --tap: 150ms; --move: 320ms;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@layer base {
+  * { -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg-canvas); overscroll-behavior-y: none; }
+  body { font: 16px/1.45 var(--font-body); color: var(--ink-primary); overscroll-behavior-y: none; }
+  ::selection { background: var(--green-tint); }
+  h1, h2 { font-family: var(--font-display); font-weight: 800; line-height: 1.25; letter-spacing: -.015em; text-wrap: balance; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.3rem; }
+  p { text-wrap: pretty; }
+  button { cursor: pointer; }
+  button, a { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--green-lip); outline-offset: 3px; }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer components {
+  .sub { color: var(--ink-secondary); }
+  svg.art { display: block; width: 100%; height: auto; overflow: visible; }
+
+  /* Tactile controls: 2px border plus a 5px lip that the press closes. */
+  .btn, .train, .label {
+    border: 2px solid var(--border-default); background: var(--bg-surface); border-radius: var(--radius);
+    box-shadow: 0 5px 0 var(--border-lip), var(--shadow);
+    transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out), background-color var(--tap), border-color var(--tap);
   }
+  .btn { display: block; width: 100%; min-height: 56px; padding: 10px 16px; text-align: center; font-family: var(--font-display); font-weight: 800; }
+  .btn.primary { background: var(--green-primary); border-color: var(--green-primary); color: #fff; box-shadow: 0 5px 0 var(--green-lip), var(--shadow); }
+  .btn:active, .train:active, .stage:active .label { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
+  .card { background: var(--bg-surface); border: 2px solid var(--border-default); border-radius: var(--radius); box-shadow: 0 2px 0 var(--border-lip), var(--shadow); }
+
+  dialog {
+    margin: auto; width: min(340px, calc(100% - 32px)); padding: 22px 18px; text-align: center;
+    border: 2px solid var(--border-default); border-radius: var(--radius); color: var(--ink-primary); background: var(--bg-surface);
+  }
+  dialog[open] { animation: settle var(--move) var(--ease-out); }
+  dialog::backdrop { background: rgba(60, 60, 60, .4); }
+
+  /* Path: climbs upward, and what is still ahead sits under the canopy. */
+  .head { position: sticky; top: 0; z-index: 4; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; background: var(--bg-canvas); }
+  .progress { height: 12px; margin-top: 8px; border-radius: 99px; background: var(--bg-surface-subtle); overflow: hidden; }
+  .progress i { display: block; height: 100%; border-radius: 99px; background: var(--green-primary); }
+  .trail { position: relative; padding-bottom: calc(52px + env(safe-area-inset-bottom)); }
+  .trail li { position: relative; }
+  .canopy { background: rgba(231, 230, 224, .42); padding-top: 20px; }
+  .wave { display: block; width: 100%; height: 28px; fill: rgba(231, 230, 224, .42); }
+  .row { display: flex; align-items: center; gap: 8px; padding: 0 14px; position: relative; }
+  .row.flip, .row.flip .stage { flex-direction: row-reverse; }
+  .stage { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; border-radius: var(--radius); }
+  .plant { position: relative; width: 112px; flex: none; }
+  .plant .art { position: relative; transition: transform var(--tap) var(--ease-out); }
+  .stage:active .plant .art { transform: translateY(2px); }
+  .label { display: block; flex: 1; min-width: 0; padding: 10px 12px; font-size: 13px; line-height: 1.35; color: var(--ink-secondary); }
+  .label b { display: block; font: 800 1rem/1.25 var(--font-display); color: var(--ink-primary); }
+  .label small { display: block; font-size: 13px; margin-top: 2px; }
+  .train { position: relative; z-index: 1; display: block; width: 44px; height: 44px; flex: none; border-radius: 50%; padding: 8px; background: var(--green-primary); border-color: var(--green-primary); box-shadow: 0 5px 0 var(--green-lip); color: #fff; }
+  .shadowed .label, .shadowed .train { background: var(--stone-surface); border-color: var(--stone-border); box-shadow: 0 5px 0 var(--stone-lip); color: var(--stone-ink); }
+  .shadowed .label b { color: var(--stone-ink); }
+  .shadowed .marker { filter: grayscale(1); opacity: .75; }
+  .stones { height: 46px; position: relative; }
+  .stones i { position: absolute; z-index: 1; width: 14px; height: 9px; border-radius: 50%; background: var(--stone-surface); box-shadow: 0 3px 0 var(--stone-lip); }
+  .stones i:nth-child(1) { left: 32%; top: 8px; }
+  .stones i:nth-child(2) { left: 47%; top: 21px; }
+  .stones i:nth-child(3) { left: 62%; top: 30px; }
+  .stones.mirror i:nth-child(1) { left: 64%; }
+  .stones.mirror i:nth-child(2) { left: 49%; }
+  .stones.mirror i:nth-child(3) { left: 34%; }
+  .pulse { position: absolute; left: 2%; right: 2%; bottom: -2%; height: 42%; border-radius: 50%; background: var(--green-border); animation: soft-pulse 2.2s cubic-bezier(.4, 0, .6, 1) infinite; }
+  .next { position: absolute; z-index: 1; top: -20px; left: 50%; translate: -50% 0; padding: 5px 12px 4px; border-bottom: 5px solid var(--green-lip); border-radius: 10px; background: var(--green-primary); color: #fff; font: 900 .78rem/1.2 var(--font-display); letter-spacing: .04em; text-transform: uppercase; box-shadow: 0 3px 8px rgba(0, 0, 0, .06); animation: float 2.4s ease-in-out infinite; }
+  .next::after { content: ''; position: absolute; bottom: -7px; left: 50%; width: 8px; height: 8px; translate: -50% 0; rotate: 45deg; background: var(--green-primary); z-index: -1; }
+  .sleeping .label { background: var(--amber-tint); border-color: var(--amber-border); box-shadow: 0 5px 0 var(--amber-border), var(--shadow); }
+  .sleeping .plant { animation: breathe 2.6s var(--ease-in-out) infinite; }
+  .decor { position: absolute; z-index: 0; pointer-events: none; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn:not(.primary):hover, .stage:hover .label { border-color: var(--border-lip); }
+    .btn.primary:hover { filter: brightness(1.03); }
+    .sleeping .stage:hover .label { border-color: var(--amber-border); }
+  }
+
+  /* Living art: slow loops on everything except locked stages. */
+  .sway, .droop, .seedling { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 4.6s ease-in-out var(--d, 0s) infinite; }
+  .droop { animation: droop 5.5s ease-in-out infinite; }
+  .seedling { animation-duration: 5.5s; }
+  .locked .seedling { animation: none; }
+  .flag { transform-box: fill-box; transform-origin: 0 50%; animation: flag 2.8s ease-in-out infinite; }
+  .halo { animation: halo 3.2s ease-in-out infinite; }
+  .glint { animation: glint 3.6s var(--ease-in-out) infinite; }
+  .twinkle { animation: twinkle 2.4s ease-in-out var(--d, 0s) infinite; }
+  .aozame { animation: aozame 3.6s ease-in-out infinite; }
+  .glow { animation: glow 4s ease-in-out infinite; }
+  .drop { animation: bob 3s ease-in-out infinite; }
+  .flutter { transform-box: fill-box; transform-origin: 50% 50%; animation: flutter 3.4s ease-in-out infinite; }
+  .paused, .paused * { animation-play-state: paused !important; }
+
+  /* One-off art motion, switched on by a .bloom, .filling or .grown ancestor. */
+  .bloom .stem { stroke-dasharray: 1; animation: grow 420ms var(--ease-out) backwards; }
+  .bloom .petal { animation: open 500ms var(--ease-out) backwards; }
+  .bloom .heart-of { animation: pop 380ms var(--ease-out) 620ms backwards; }
+  .bloom .leaf { animation: fade 400ms var(--ease-out) 200ms backwards; }
+  .bloom .sparkle { animation: pop 400ms var(--ease-out) 800ms backwards; }
+  .seg { stroke-dasharray: 1; }
+  .filling .seg-new { animation: draw 600ms var(--ease-out) 250ms backwards; }
+  .grown .tier:last-of-type { transform-box: fill-box; transform-origin: 50% 100%; animation: pop 400ms var(--ease-out) 150ms backwards; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes settle { from { opacity: 0; transform: scale(.95); } }
+@keyframes soft-pulse { 0%, 100% { transform: scale(1); opacity: .55; } 50% { transform: scale(1.12); opacity: .18; } }
+@keyframes float { 50% { transform: translateY(-3px); } }
+@keyframes breathe { 50% { transform: scale(1.04); } }
+@keyframes sway { 0%, 100% { rotate: -2.5deg; } 50% { rotate: 2.5deg; } }
+@keyframes droop { 50% { rotate: 3deg; translate: 0 1.5px; } }
+@keyframes flag { 50% { scale: .9 1; rotate: 3deg; } }
+@keyframes halo { 0%, 100% { opacity: .45; scale: .92; } 50% { opacity: 1; scale: 1.08; } }
+@keyframes glint { 0%, 45% { translate: 0 0; } 85%, 100% { translate: 160px 0; } }
+@keyframes twinkle { 0%, 100% { opacity: .15; scale: .5; } 50% { opacity: 1; scale: 1.1; } }
+@keyframes aozame { 50% { opacity: .7; } }
+@keyframes glow { 0%, 100% { opacity: .75; scale: .96; } 50% { opacity: 1; scale: 1.04; } }
+@keyframes bob { 50% { translate: 0 -3px; } }
+@keyframes flutter { 50% { translate: -4px -5px; rotate: -8deg; } }
+@keyframes grow { from { stroke-dashoffset: 1; opacity: 0; } }
+@keyframes open { from { transform: scale(.3) rotate(-28deg); opacity: 0; } }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes dim { 50% { opacity: .7; } }
+
+/* Unlayered and last, so it wins: loops stop and movement becomes fades. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-property: opacity, background-color, border-color, color !important; }
+  .btn:active, .train:active, .stage:active { filter: brightness(.95); }
+  dialog[open] { animation: fade 250ms ease !important; }
+  .sleeping .plant { animation: dim 2.6s ease-in-out infinite !important; }
 }

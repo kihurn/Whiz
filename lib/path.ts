@@ -1,3 +1,5 @@
+import type { Status } from './progress.ts';
+
 export type Node =
   | { kind: 'stage'; chapterId: string }
   // `block` counts from 0.
@@ -36,4 +38,20 @@ export function unlocked(
     || afterPassed.includes(index)
     || passed.some(test => test.includes(id))
     || skipped.includes(id)));
+}
+
+// The chapters each passed test covered, for unlocked().
+export function passedTests(chapterIds: string[], sessions: { kind: 'test' | 'final'; block: number | null }[]): string[][] {
+  const tests = buildPath(chapterIds).filter(node => node.kind === 'test');
+  return sessions.flatMap(session => {
+    if (session.kind === 'final') return [chapterIds];
+    const node = tests.find(test => test.block === session.block);
+    return node ? [node.chapterIds] : [];
+  });
+}
+
+// The stage that carries the "Next" bubble: new ground first, then a refresh, then a part-done stage.
+export function nextStage(chapterIds: string[], open: Set<string>, statuses: Record<string, Status>): string | null {
+  const first = (...wanted: Status[]) => chapterIds.find(id => open.has(id) && wanted.includes(statuses[id]));
+  return first('not-started', 'learning') ?? first('refresh') ?? first('getting-there') ?? null;
 }

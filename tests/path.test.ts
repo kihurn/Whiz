@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockSizes, buildPath, unlocked } from '../lib/path.ts';
+import { blockSizes, buildPath, unlocked, nextStage, passedTests } from '../lib/path.ts';
 
 const ids = ['a', 'b', 'c', 'd'];
 const open = (...args: Parameters<typeof unlocked>) => [...unlocked(...args)];
@@ -65,4 +65,26 @@ test('numbers the tests of a 12-stage path', () => {
 
 test('opens a passed test saved in another order', () => {
   assert.deepEqual(open(ids, {}, [['b', 'a']]), ['a', 'b', 'c']);
+});
+
+const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']; // tests after stage 4
+
+test('a passed block test covers its block and the final covers all', () => {
+  assert.deepEqual(passedTests(eight, [{ kind: 'test', block: 0 }]), [['a', 'b', 'c', 'd']]);
+  assert.deepEqual(passedTests(eight, [{ kind: 'final', block: null }]), [eight]);
+  // A block that no longer exists after the content changed is ignored.
+  assert.deepEqual(passedTests(eight, [{ kind: 'test', block: 5 }]), []);
+});
+
+test('the next stage is the lowest open one with under two clears', () => {
+  const open = new Set(['a', 'b', 'c', 'd']);
+  const statuses = { a: 'mastered', b: 'refresh', c: 'getting-there', d: 'learning', e: 'not-started' } as const;
+  assert.equal(nextStage(['a', 'b', 'c', 'd', 'e'], open, statuses), 'd');
+});
+
+test('with nothing new open, a refresh comes before a part-done stage', () => {
+  const open = new Set(['a', 'b', 'c']);
+  assert.equal(nextStage(['a', 'b', 'c'], open, { a: 'getting-there', b: 'refresh', c: 'mastered' }), 'b');
+  assert.equal(nextStage(['a', 'b', 'c'], open, { a: 'getting-there', b: 'mastered', c: 'mastered' }), 'a');
+  assert.equal(nextStage(['a'], open, { a: 'mastered' }), null);
 });
