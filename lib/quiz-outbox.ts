@@ -5,6 +5,12 @@ type Result<S> = { saved?: S }; // {} = the send failed and will be retried
 
 // The game being played, one per user and chapter. It stays until its save is settled and she leaves Results.
 export const activeKey = (userId: string, chapterId: string) => `quiz:${userId}:${chapterId}`;
+// How long a settled, finished game may sit in storage and still greet a reload with its Results.
+export const STALE_MS = 10 * 60_000;
+export function staleGame(game: { saved?: unknown; finishedAt?: number }, now: number): boolean {
+  return game.saved !== undefined && (game.finishedAt === undefined || now - game.finishedAt > STALE_MS);
+}
+
 const outboxPrefix = (userId: string) => `quiz-save:${userId}:`;
 
 export function createOutbox<F extends { sessionId: string; chapterId: string }, S>(
@@ -54,7 +60,7 @@ export function createOutbox<F extends { sessionId: string; chapterId: string },
       request = (async () => {
         try {
           const finished = unstored.get(key) ?? read<F>(key);
-          if (!finished) return;
+          if (!finished) return void keep(key, null); // gone or corrupt: nothing to send
           const saved = await save(finished);
           unstored.delete(key);
           keep(key, null);

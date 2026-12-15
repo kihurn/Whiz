@@ -7,7 +7,7 @@ import { WhizMascot } from '@/components/whiz-mascot';
 import { WhizStreak } from '@/components/whiz-streak';
 import { ART } from '@/lib/art';
 import { MASTER_CLEARS, type Status } from '@/lib/progress';
-import { activeKey } from '@/lib/quiz-outbox';
+import { activeKey, staleGame } from '@/lib/quiz-outbox';
 import { STAGE_HEARTS, answer, heartsLeft, newRound, outcome, resultCue, streak, type Round } from '@/lib/round';
 import { shuffle } from '@/lib/selection';
 import { outbox } from '../quiz-sync';
@@ -24,7 +24,7 @@ type Question = {
 type Saved = Awaited<ReturnType<typeof saveQuiz>>;
 // A round with its own questions, so a reload shows the same ones in the same order.
 // `saved` is what the server said: undefined until it answers, null if it refused the round.
-type Game = { round: Round; questions: Question[]; startedAt: number; saved?: Saved };
+type Game = { round: Round; questions: Question[]; startedAt: number; finishedAt?: number; saved?: Saved };
 type Props = {
   userId: string;
   chapterId: string;
@@ -46,7 +46,11 @@ const reshuffled = (questions: Question[]) => shuffle(questions).map(q => ({ ...
 // The game a reload resumes: mid-round, or a finished one still showing its results.
 function stored(key: string): Game | null {
   const game = outbox.read<Game>(key);
-  return game && game.round.questionIds.every((id, i) => game.questions[i]?.id === id) ? game : null;
+  if (!Array.isArray(game?.round?.questionIds) || !Array.isArray(game.questions)
+    || !game.round.questionIds.every((id, i) => game.questions[i]?.id === id)) return null;
+  if (!staleGame(game, Date.now())) return game;
+  outbox.keep(key, null); // left long ago: do not show old Results again
+  return null;
 }
 
 // Outside the component, so each focuses once, when its element appears.
@@ -104,7 +108,7 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
 
   const choose = (questionId: string, optionId: string, correct: boolean, ms: number) => {
     const next = answer(round, { questionId, optionId, correct, ms });
-    if (next !== round) setGame({ ...game, round: next });
+    if (next !== round) setGame({ ...game, round: next, finishedAt: outcome(next) === 'playing' ? undefined : Date.now() });
   };
 
   // Leaving Results with the save settled lets the game go. Unsettled, it stays, so nothing she was shown is lost.
@@ -114,7 +118,7 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
 
   // A reload asks the server for a set that knows about this round. Without that answer, deal from here.
   const again = () => {
-    if (result?.saved) {
+    if (navigator.onLine && result?.saved) {
       leave();
       return location.reload();
     }

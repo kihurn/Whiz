@@ -13,8 +13,13 @@ export function QuizSync({ userId }: { userId: string }) {
   useEffect(() => {
     const sync = () => void outbox.sync(userId);
     sync();
+    const visible = () => document.visibilityState === 'visible' && sync();
     window.addEventListener('online', sync);
-    return () => window.removeEventListener('online', sync);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      window.removeEventListener('online', sync);
+      document.removeEventListener('visibilitychange', visible);
+    };
   }, [userId]);
   return null;
 }
