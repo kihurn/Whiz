@@ -140,6 +140,9 @@ test('the result cue follows the stage status', () => {
   assert.equal(resultCue(most, 'not-started', 'learning').title, 'Round cleared');
   assert.equal(resultCue(all, 'getting-there', 'mastered').title, 'You\u2019ve got this chapter');
   assert.equal(resultCue(most, 'refresh', 'mastered').title, 'Fresh and blooming');
+  // The server refused the round: nothing reads as a success.
+  assert.equal(resultCue(all, 'learning', 'learning', true).title, 'Round not saved');
+  assert.equal(resultCue(play(newRound('s', ids, 3), 'xxx'), 'learning', 'learning', true).kind, 'ended');
   // Already mastered: an ordinary clear.
   assert.equal(resultCue(most, 'mastered', 'mastered').title, 'Round cleared');
 });

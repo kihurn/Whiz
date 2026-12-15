@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { stageStatus } from '../lib/progress.ts';
+import { stageStatus, statusAround } from '../lib/progress.ts';
 
 const tz = 'Australia/Sydney';
 const d = (s: string) => new Date(s);
@@ -37,4 +37,13 @@ test('counts days across a daylight saving change', () => {
 
 test('masters three clears across exactly two days', () => {
   assert.equal(status(['2026-03-01T01:00:00Z', '2026-03-01T02:00:00Z', '2026-03-02T01:00:00Z'], '2026-03-02T02:00:00Z'), 'mastered');
+});
+
+test('the status around one clear ignores that clear and any later one', () => {
+  const clears = ['2026-01-01T10:00:00Z', '2026-01-02T10:00:00Z', '2026-01-03T10:00:00Z', '2026-02-01T10:00:00Z'].map(d => new Date(d));
+  // A retried save finds its own clear already stored, and must still read as the one that mastered.
+  assert.deepEqual(statusAround(clears, clears[2], 'UTC'), { before: 'getting-there', status: 'mastered', clears: 3 });
+  assert.deepEqual(statusAround(clears, clears[3], 'UTC'), { before: 'refresh', status: 'mastered', clears: 4 });
+  // A round that was not cleared added nothing.
+  assert.deepEqual(statusAround(clears.slice(0, 1), clears[1], 'UTC'), { before: 'learning', status: 'learning', clears: 1 });
 });

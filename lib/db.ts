@@ -153,3 +153,9 @@ export async function loadRotation(userId: string, chapterId: string) {
     hideScores: Boolean(users[0]?.hide_scores),
   };
 }
+
+// When this user's round was saved, or null if it has not been.
+export async function sessionFinishedAt(userId: string, sessionId: string): Promise<Date | null> {
+  const rows = await db()`select finished_at from quiz_sessions where id = ${sessionId} and user_id = ${userId}`;
+  return rows[0] ? new Date(rows[0].finished_at as string) : null;
+}

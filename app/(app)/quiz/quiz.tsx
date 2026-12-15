@@ -7,7 +7,10 @@ import { WhizMascot } from '@/components/whiz-mascot';
 import { WhizStreak } from '@/components/whiz-streak';
 import { ART } from '@/lib/art';
 import { MASTER_CLEARS, type Status } from '@/lib/progress';
+import { activeKey } from '@/lib/quiz-outbox';
 import { STAGE_HEARTS, answer, heartsLeft, newRound, outcome, resultCue, streak, type Round } from '@/lib/round';
+import { shuffle } from '@/lib/selection';
+import { outbox } from '../quiz-sync';
 import { useStudyTime } from '../use-study-time';
 import type { Finished, saveQuiz } from './actions';
 
@@ -18,9 +21,10 @@ type Question = {
   correct: string;
   explanation: string | null;
 };
-// A round with its own questions, so a reload shows the same ones in the same order.
-type Game = { round: Round; questions: Question[]; startedAt: number };
 type Saved = Awaited<ReturnType<typeof saveQuiz>>;
+// A round with its own questions, so a reload shows the same ones in the same order.
+// `saved` is what the server said: undefined until it answers, null if it refused the round.
+type Game = { round: Round; questions: Question[]; startedAt: number; saved?: Saved };
 type Props = {
   userId: string;
   chapterId: string;
@@ -30,61 +34,19 @@ type Props = {
   status: Status;
   clears: number;
   hideScores: boolean;
-  save: typeof saveQuiz;
 };
-
-// The round being played, one per chapter.
-const activeKey = (userId: string, chapterId: string) => `quiz:${userId}:${chapterId}`;
-// Finished rounds waiting to reach the server, one per round, so a new round never overwrites one.
-const outbox = (userId: string) => `quiz-save:${userId}:`;
-
-// Finished rounds still here when storage is blocked or full.
-const unstored = new Map<string, Finished>();
-const sending = new Map<string, Promise<Saved>>();
-
-function keep(key: string, value: unknown) {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(value));
-  } catch (error) {
-    console.error(error); // storage blocked or full: the round still plays
-  }
-}
-
-function waiting(userId: string): string[] {
-  const keys = new Set(unstored.keys());
-  try {
-    for (const key of Object.keys(localStorage)) keys.add(key);
-  } catch {}
-  return [...keys].filter(key => key.startsWith(outbox(userId)));
-}
-
-// One request per round at a time. The entry goes once the server has answered.
-function send(key: string, save: Props['save']): Promise<Saved> {
-  let request = sending.get(key);
-  if (!request) {
-    request = (async () => {
-      const saved = await save(unstored.get(key) ?? JSON.parse(localStorage.getItem(key)!));
-      unstored.delete(key);
-      keep(key, null);
-      return saved;
-    })().finally(() => sending.delete(key));
-    sending.set(key, request);
-  }
-  return request;
-}
 
 function deal(questions: Question[]): Game {
   return { round: newRound(crypto.randomUUID(), questions.map(q => q.id), STAGE_HEARTS), questions, startedAt: Date.now() };
 }
 
+// The same questions again, in another order, for when the server cannot give a new set.
+const reshuffled = (questions: Question[]) => shuffle(questions).map(q => ({ ...q, options: shuffle(q.options) }));
+
+// The game a reload resumes: mid-round, or a finished one still showing its results.
 function stored(key: string): Game | null {
-  try {
-    const game = JSON.parse(localStorage.getItem(key) ?? 'null') as Game | null;
-    return game && outcome(game.round) === 'playing' && game.round.questionIds.every((id, i) => game.questions[i].id === id) ? game : null;
-  } catch {
-    return null;
-  }
+  const game = outbox.read<Game>(key);
+  return game && game.round.questionIds.every((id, i) => game.questions[i]?.id === id) ? game : null;
 }
 
 // Outside the component, so each focuses once, when its element appears.
@@ -106,65 +68,57 @@ export function Quiz(props: Props) {
   return inBrowser ? <Player {...props} /> : <main className="flex-1" />;
 }
 
-function Player({ userId, chapterId, title, backHref, questions, status, clears, hideScores, save }: Props) {
+function Player({ userId, chapterId, title, backHref, questions, status, clears, hideScores }: Props) {
   const key = activeKey(userId, chapterId);
   const [game, setGame] = useState<Game>(() => stored(key) ?? deal(questions));
   const { round } = game;
   // The question on screen. It moves on the tap, not on the answer.
   const [index, setIndex] = useState(round.answers.length);
   const [review, setReview] = useState(false);
-  // What the save of this round said. No `saved` field means it did not get through.
-  const [sent, setSent] = useState<{ id: string; saved?: Saved }>();
   const done = outcome(round) !== 'playing';
   const over = done && index >= round.answers.length;
   useStudyTime(userId, round.sessionId, over ? null : index);
 
-  // Kept while it is played. A finished round lives on in the outbox until the server has it.
+  // What the shared outbox heard about this round, or what a reload found stored with it.
+  const heard = useSyncExternalStore(outbox.subscribe, () => outbox.result(round.sessionId), () => undefined);
+  const result = heard?.saved !== undefined || game.saved === undefined ? heard : { saved: game.saved };
+
+  // The game is kept while it is played. A finished one stays, with its save marked on it, until she leaves Results.
   useEffect(() => {
-    keep(key, done ? null : game);
+    if (!done) outbox.keep(key, game);
   }, [key, game, done]);
 
-  // Sends what is waiting: on load, when this round finishes, and on reconnect.
+  // A finished round goes to the outbox, which the layout also empties on every page and on reconnect.
   useEffect(() => {
-    const sync = () => {
-      for (const item of waiting(userId)) {
-        const id = item.slice(outbox(userId).length);
-        const current = id === round.sessionId;
-        send(item, save)
-          .then(saved => { if (current) setSent({ id, saved }); })
-          .catch(error => {
-            if (current) setSent({ id });
-            console.error(error);
-          });
-      }
-    };
-    sync();
-    window.addEventListener('online', sync);
-    return () => window.removeEventListener('online', sync);
-  }, [userId, round.sessionId, done, save]);
+    if (!done || game.saved !== undefined || outbox.result(round.sessionId)?.saved !== undefined) return;
+    outbox.keep(key, game);
+    outbox.put(userId, {
+      sessionId: round.sessionId,
+      chapterId,
+      startedAt: game.startedAt,
+      questionIds: round.questionIds,
+      picks: round.answers.map(a => ({ questionId: a.questionId, optionId: a.optionId, ms: a.ms })),
+    } satisfies Finished);
+    void outbox.sync(userId);
+  }, [userId, chapterId, key, game, round, done]);
 
   const choose = (questionId: string, optionId: string, correct: boolean, ms: number) => {
     const next = answer(round, { questionId, optionId, correct, ms });
-    if (next === round) return;
-    if (outcome(next) !== 'playing') {
-      const finished: Finished = {
-        sessionId: next.sessionId,
-        chapterId,
-        startedAt: game.startedAt,
-        questionIds: next.questionIds,
-        picks: next.answers.map(a => ({ questionId: a.questionId, optionId: a.optionId, ms: a.ms })),
-      };
-      // Put there before the effects run, so the sender finds it.
-      unstored.set(outbox(userId) + next.sessionId, finished);
-      keep(outbox(userId) + next.sessionId, finished);
-    }
-    setGame({ ...game, round: next });
+    if (next !== round) setGame({ ...game, round: next });
   };
 
-  // A reload asks the server for a set that knows about this round. Offline, replay the set in hand.
+  // Leaving Results with the save settled lets the game go. Unsettled, it stays, so nothing she was shown is lost.
+  const leave = () => {
+    if (result?.saved !== undefined) outbox.keep(key, null);
+  };
+
+  // A reload asks the server for a set that knows about this round. Without that answer, deal from here.
   const again = () => {
-    if (navigator.onLine) return location.reload();
-    setGame(deal(game.questions));
+    if (result?.saved) {
+      leave();
+      return location.reload();
+    }
+    setGame(deal(reshuffled(game.questions)));
     setIndex(0);
     setReview(false);
   };
@@ -180,10 +134,11 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
         status={status}
         clears={clears}
         hideScores={hideScores}
-        sent={sent?.id === round.sessionId ? sent : undefined}
+        result={result}
         review={review}
         onReview={() => setReview(true)}
         onAgain={again}
+        onLeave={leave}
       />
     );
   }
@@ -313,7 +268,7 @@ function Burst({ count, radius, stars = false }: { count: number; radius: number
   );
 }
 
-function Results({ round, questions, chapterId, title, backHref, status, clears, hideScores, sent, review, onReview, onAgain }: {
+function Results({ round, questions, chapterId, title, backHref, status, clears, hideScores, result, review, onReview, onAgain, onLeave }: {
   round: Round;
   questions: Question[];
   chapterId: string;
@@ -322,37 +277,40 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
   status: Status;
   clears: number;
   hideScores: boolean;
-  sent: { saved?: Saved } | undefined;
+  result: { saved?: Saved } | undefined;
   review: boolean;
   onReview: () => void;
   onAgain: () => void;
+  onLeave: () => void;
 }) {
   // What the page loaded with, until the save answers: saving refreshes the page's own props.
   const [atStart] = useState({ status, clears });
-  const saved = sent?.saved;
+  const saved = result?.saved;
+  // The server refused the round: it counts for nothing, so the stage stays as it was.
+  const refused = saved === null;
   const before = saved?.before ?? atStart.status;
   const after = saved?.status ?? before;
-  const cue = resultCue(round, before, after);
+  const cue = resultCue(round, before, after, refused);
   const ended = cue.kind === 'ended';
   const bloomed = cue.kind === 'mastered' || cue.kind === 'revived';
   const missed = questions.filter(q => round.answers.some(a => a.questionId === q.id && !a.correct));
-  const count = saved?.clears ?? atStart.clears + 1;
-  const shown = after === 'not-started' ? 'learning' : after;
+  const count = saved?.clears ?? (refused ? atStart.clears : atStart.clears + 1);
+  const shown = after === 'not-started' ? (refused ? 'stone' : 'learning') : after;
   const ring = shown === 'learning' || shown === 'getting-there' ? Math.min(count, MASTER_CLEARS - 1) : undefined;
   // Until the save answers, the stage status is not known, so say nothing about it.
-  const line = !saved ? '' : {
+  const line = refused ? 'This round could not be saved, so the stage is as it was.' : !saved ? '' : {
     'not-started': '',
     learning: `One of ${MASTER_CLEARS} clears for this stage.`,
     'getting-there': count < MASTER_CLEARS ? `${count} of ${MASTER_CLEARS} clears for this stage.` : 'One more on another day masters it.',
     mastered: cue.kind === 'mastered' ? 'Your flower is fully open.' : cue.kind === 'revived' ? 'Good to have it back.' : 'Every later clear adds to this stage.',
     refresh: '',
   }[saved.status];
-  const done = <Link className={`btn${bloomed ? ' primary' : ''}`} href={backHref}>Done</Link>;
+  const done = <Link className={`btn${bloomed ? ' primary' : ''}`} href={backHref} onClick={onLeave}>Done</Link>;
   // Waits for the save to answer, so the next set knows about this round.
   const next = (label: string) => (
-    <button type="button" className={`btn${bloomed ? '' : ' primary'}`} disabled={!sent} onClick={onAgain}>{label}</button>
+    <button type="button" className={`btn${bloomed ? '' : ' primary'}`} disabled={!result} onClick={onAgain}>{label}</button>
   );
-  const note = sent && sent.saved === undefined && (
+  const note = ended && refused ? <p className="sub mt-3 text-sm">{line}</p> : result && saved === undefined && (
     <p className="sub mt-3 text-sm" role="status">Saved on this device. It will sync when you are back online.</p>
   );
   const pad = 'px-4 pt-[calc(18px+env(safe-area-inset-top))] pb-[calc(36px+env(safe-area-inset-bottom))]';
@@ -369,7 +327,7 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
           </div>
         ))}
         {note}
-        <div className="actions">{next('Start a fresh set')}{done}</div>
+        <div className="actions">{refused ? done : <>{next('Start a fresh set')}{done}</>}</div>
       </main>
     );
   }
@@ -381,12 +339,12 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
           <div className="stars" aria-hidden="true">{[0, 1, 2].map(i => <Art key={i} svg={ART.star()} />)}</div>
         )}
         {/* Keyed so the plant plays its change when the save brings it. */}
-        <div key={shown} className={`scene ${ended ? '' : bloomed ? 'bloom' : 'filling'}`}>
+        <div key={shown} className={`scene ${ended || refused ? '' : bloomed ? 'bloom' : 'filling'}`}>
           <Art svg={ended ? ART.rest() : ART.stage(shown, { id: chapterId, clears: ring, tier: count - MASTER_CLEARS })} />
           {ended && <div className="buddy"><WhizMascot pose="encouraging" prop="magnifier" size={88} /></div>}
           {cue.kind === 'mastered' && <div className="buddy"><WhizMascot pose="celebrating" prop="star" size={88} /></div>}
           {cue.kind === 'revived' && <Reviver />}
-          {!ended && <Burst count={cue.kind === 'all' ? 16 : bloomed ? 14 : 8} radius={cue.kind === 'all' ? 165 : bloomed ? 160 : 120} stars={cue.kind === 'all'} />}
+          {!ended && !refused && <Burst count={cue.kind === 'all' ? 16 : bloomed ? 14 : 8} radius={cue.kind === 'all' ? 165 : bloomed ? 160 : 120} stars={cue.kind === 'all'} />}
         </div>
         <h1 className="outline-none" tabIndex={-1} ref={focusOnMount}>{cue.title}</h1>
         {/* Speaks the new label when the save turns a clear into mastery. */}
@@ -395,7 +353,7 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
           ? <p className="sub mt-1.5">Have a look at the {missed.length} you missed first. No rush.</p>
           : (
             <>
-              {!hideScores && <p className="sub mt-1.5">{round.answers.filter(a => a.correct).length} of {round.questionIds.length} right</p>}
+              {!hideScores && !refused && <p className="sub mt-1.5">{round.answers.filter(a => a.correct).length} of {round.questionIds.length} right</p>}
               <p className="sub mt-1.5">{line}</p>
               {bloomed && <p className="status">{title}: Mastered</p>}
             </>
@@ -405,9 +363,9 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
           {ended ? (
             <>
               <button type="button" className="btn primary" onClick={onReview}>Show me</button>
-              <Link className="btn" href={backHref}>Back to path</Link>
+              <Link className="btn" href={backHref} onClick={onLeave}>Back to path</Link>
             </>
-          ) : bloomed ? <>{done}{next('Keep going')}</> : <>{next('Keep going')}{done}</>}
+          ) : refused ? done : bloomed ? <>{done}{next('Keep going')}</> : <>{next('Keep going')}{done}</>}
         </div>
       </div>
     </main>

@@ -5,7 +5,6 @@ import { openStages } from '@/lib/path';
 import { stageStatus } from '@/lib/progress';
 import { STAGE_SIZE } from '@/lib/round';
 import { selectQuestions, shuffle } from '@/lib/selection';
-import { saveQuiz } from './actions';
 import { Quiz } from './quiz';
 
 export default async function QuizPage({ searchParams }: { searchParams: Promise<{ chapter?: string | string[] }> }) {
@@ -34,7 +33,6 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
       status={stageStatus(clears, new Date(), stage.path.timeZone)}
       clears={clears.length}
       hideScores={hideScores}
-      save={saveQuiz}
     />
   );
 }

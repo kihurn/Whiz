@@ -18,3 +18,11 @@ export function stageStatus(clears: Date[], now: Date, timeZone: string): Status
   if (clears.length < MASTER_CLEARS || new Set(days).size < 2) return 'getting-there';
   return localDay(now) - Math.max(...days) >= REFRESH_DAYS ? 'refresh' : 'mastered';
 }
+
+// The stage status just before and just after one clear, however late it is read again.
+// A clear made at the same instant as `at` is that round's own.
+export function statusAround(clears: Date[], at: Date, timeZone: string) {
+  const before = clears.filter(clear => clear < at);
+  const after = clears.filter(clear => clear <= at);
+  return { before: stageStatus(before, at, timeZone), status: stageStatus(after, at, timeZone), clears: after.length };
+}
