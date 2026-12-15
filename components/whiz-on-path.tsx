@@ -5,11 +5,27 @@ import { useEffect, useRef, useState } from 'react';
 import { plantChange } from './plant-motion';
 import { WhizMascot, type WhizPose, type WhizProp } from './whiz-mascot';
 import styles from './whiz-on-path.module.css';
-import { clearNoteKey, lookBefore, planVisit, type PathSnapshot } from './whiz-visit';
+import { CLEAR_EVENT, clearNoteKey, lookBefore, noteExpired, planVisit, type PathSnapshot } from './whiz-visit';
 
 const SIZE = 72;
 const OVERHANG = 16; // matches .perch: how far Whiz leans out towards the plant
 const HOP_MS = 900;
+
+const lookKey = (plant: PathSnapshot['plants'][number]) => `${plant.id}:${plant.state}:${plant.clears}:${plant.tier}`;
+
+// The looks before the clears the quiz has saved and this path has not shown yet. Expired notes are dropped,
+// and so are those of a change that already played here.
+function clearNotes(today: PathSnapshot, played: Set<string>) {
+  try {
+    return today.plants.flatMap(plant => {
+      const key = clearNoteKey(plant.id);
+      const note = JSON.parse(localStorage.getItem(key) ?? 'null');
+      if (!note) return [];
+      if (noteExpired(note, Date.now()) || played.has(lookKey(plant))) { localStorage.removeItem(key); return []; }
+      return [lookBefore(plant.id, note)];
+    });
+  } catch { return []; }
+}
 
 /**
  * Whiz on the card of the next stage. Render it inside that card, which must be `position: relative`.
@@ -24,20 +40,25 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
   const skip = useRef<() => void>(undefined);
   const [act, setAct] = useState<{ pose: WhizPose; prop: WhizProp; plantSide: 'left' | 'right' }>();
   const snapshot = JSON.stringify({ at, plants });
+  const latest = useRef(snapshot);
+  // Plants whose change has played here, so a note that arrives after it does not play it twice.
+  const played = useRef(new Set<string>());
+  const [late, setLate] = useState(0);
+
+  // The save can land after this path rendered (Done tapped early, or saved offline and synced later).
+  useEffect(() => { latest.current = snapshot; }, [snapshot]);
+  useEffect(() => {
+    const onNote = () => { if (clearNotes(JSON.parse(latest.current), played.current).length) setLate(n => n + 1); };
+    window.addEventListener(CLEAR_EVENT, onNote);
+    return () => window.removeEventListener(CLEAR_EVENT, onNote);
+  }, []);
 
   useEffect(() => {
     const el = perch.current!;
     const key = `whiz-plants:${pathId}`;
     const today: PathSnapshot = JSON.parse(snapshot);
     // A clear the quiz has saved but this path has not shown yet. It does not need the last visit, which a new tab lacks.
-    const notes = (() => {
-      try {
-        return today.plants.flatMap(plant => {
-          const note = JSON.parse(localStorage.getItem(clearNoteKey(plant.id)) ?? 'null');
-          return note ? [lookBefore(plant.id, note)] : [];
-        });
-      } catch { return []; }
-    })();
+    const notes = clearNotes(today, played.current);
     const { water, grown, from } = planVisit(JSON.parse(sessionStorage.getItem(key) ?? 'null'), today, notes);
     const row = (id?: string) => id ? document.querySelector<HTMLElement>(`[data-stage="${CSS.escape(id)}"]`) : null;
     const start = row(from);
@@ -67,7 +88,11 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
       await wait(450);
       if (!live) return;
       sessionStorage.setItem(key, snapshot);
-      try { for (const note of notes) localStorage.removeItem(clearNoteKey(note.id)); } catch {} // shown now
+      // Shown now. A note whose plant has not changed here yet stays for when it does.
+      for (const step of [...(water ? [water] : []), ...grown]) {
+        played.current.add(lookKey(step.to));
+        try { localStorage.removeItem(clearNoteKey(step.to.id)); } catch {}
+      }
       setAct(undefined); // in case the path changed again mid-play
       if (still) return;
 
@@ -108,7 +133,7 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
     };
     skip.current = () => { stop(); setAct(undefined); };
     return stop;
-  }, [pathId, snapshot, still]);
+  }, [pathId, snapshot, still, late]);
 
   return (
     // The card is a link. Tapping Whiz greets him, and ends whatever is playing, instead of opening the stage.

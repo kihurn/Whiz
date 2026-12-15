@@ -14,7 +14,13 @@ const better = (from: PlantLook, to: PlantLook) =>
 export const clearNoteKey = (chapterId: string) => `whiz-cleared:${chapterId}`;
 
 /** What a saved stage round reports (see saveQuiz): the status before it and the clears after it. */
-export type ClearNote = { before: string; clears: number };
+export type ClearNote = { before: string; clears: number; at?: number };
+
+/** Fired on window when the quiz writes a ClearNote after the path has already rendered (a slow or offline save). */
+export const CLEAR_EVENT = 'whiz-cleared';
+/** A note nobody showed within this long is dropped, so an old one cannot play a clear that is long past. */
+export const NOTE_MS = 10 * 60_000;
+export const noteExpired = (note: ClearNote, now: number) => note.at !== undefined && now - note.at > NOTE_MS;
 
 /** How that stage's plant looked before the clear. */
 export function lookBefore(id: string, note: ClearNote): PlantLook {

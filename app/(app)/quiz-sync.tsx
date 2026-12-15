@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { clearNoteKey } from '@/components/whiz-visit';
+import { CLEAR_EVENT, clearNoteKey } from '@/components/whiz-visit';
 import { createOutbox } from '@/lib/quiz-outbox';
 import { saveQuiz, type Finished } from './quiz/actions';
 import { saveTest, type FinishedTest } from './test/actions';
@@ -14,7 +14,10 @@ async function saveStage(finished: Finished) {
   const saved = await saveQuiz(finished);
   try {
     const key = clearNoteKey(finished.chapterId);
-    if (saved && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ before: saved.before, clears: saved.clears }));
+    if (saved && !localStorage.getItem(key)) {
+      localStorage.setItem(key, JSON.stringify({ before: saved.before, clears: saved.clears, at: Date.now() }));
+      window.dispatchEvent(new Event(CLEAR_EVENT)); // a path that is already on screen plays it now
+    }
   } catch {} // storage blocked: the path falls back to the last visit
   return saved;
 }
