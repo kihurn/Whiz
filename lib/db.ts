@@ -226,3 +226,64 @@ export async function saveSettings(userId: string, s: { hideScores: boolean; tim
     on conflict (id) do update set timezone = excluded.timezone, hide_scores = excluded.hide_scores,
       daily_goal_minutes = excluded.daily_goal_minutes`;
 }
+
+export type ReminderSlot = 'morning' | 'afternoon' | 'evening';
+
+export async function loadReminderSlot(userId: string): Promise<ReminderSlot> {
+  const rows = await db()`select reminder_slot from users where id = ${userId}`;
+  return (rows[0]?.reminder_slot as ReminderSlot) ?? 'evening';
+}
+
+// Values must be validated by the caller.
+export async function saveReminderSlot(userId: string, slot: ReminderSlot): Promise<void> {
+  await saveUser(userId, null);
+  await db()`update users set reminder_slot = ${slot} where id = ${userId}`;
+}
+
+// Keys are validated by the caller. A device that signs in as someone else moves to that user.
+export async function saveSubscription(userId: string, endpoint: string, p256dh: string, auth: string): Promise<void> {
+  await saveUser(userId, null);
+  await db()`insert into push_subscriptions (endpoint, user_id, p256dh, auth)
+    values (${endpoint}, ${userId}, ${p256dh}, ${auth})
+    on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`;
+}
+
+export async function deleteSubscription(userId: string, endpoint: string): Promise<void> {
+  await db()`delete from push_subscriptions where endpoint = ${endpoint} and user_id = ${userId}`;
+}
+
+// The cron route trusts its own secret, not a user: the endpoint alone names the row.
+export async function dropSubscription(endpoint: string): Promise<void> {
+  await db()`delete from push_subscriptions where endpoint = ${endpoint}`;
+}
+
+// Learners with a subscription and this slot, with their own local day, today's time and last study day.
+// joined_day: the later of sign-up and the first subscription, so turning reminders on is not "away".
+export async function loadReminderCandidates(slot: ReminderSlot) {
+  const rows = await db()`select u.id, u.daily_goal_minutes, (now() at time zone u.timezone)::date::text as today,
+      u.last_reminded_on::text as last_reminded_on,
+      coalesce((select sum(l.ms) from study_log l where l.user_id = u.id
+        and (l.studied_at at time zone u.timezone)::date = (now() at time zone u.timezone)::date), 0)::int as today_ms,
+      (select max((l.studied_at at time zone u.timezone)::date)::text from study_log l
+        where l.user_id = u.id and l.ms > 0) as last_study_day,
+      greatest((u.created_at at time zone u.timezone)::date,
+        (select (min(s.created_at) at time zone u.timezone)::date from push_subscriptions s where s.user_id = u.id))::text as joined_day
+    from users u
+    where u.reminder_slot = ${slot} and exists (select 1 from push_subscriptions s where s.user_id = u.id)`;
+  return rows as {
+    id: string; daily_goal_minutes: number; today: string; last_reminded_on: string | null;
+    today_ms: number; last_study_day: string | null; joined_day: string;
+  }[];
+}
+
+export async function loadSubscriptions(userIds: string[]) {
+  const rows = await db()`select user_id, endpoint, p256dh, auth from push_subscriptions where user_id = any(${userIds})`;
+  return rows as { user_id: string; endpoint: string; p256dh: string; auth: string }[];
+}
+
+// True for the one run that records the day: a repeated cron run gets false and sends nothing.
+export async function claimReminderDay(userId: string, day: string): Promise<boolean> {
+  const rows = await db()`update users set last_reminded_on = ${day}::date
+    where id = ${userId} and last_reminded_on is distinct from ${day}::date returning id`;
+  return rows.length > 0;
+}
