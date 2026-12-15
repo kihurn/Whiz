@@ -81,7 +81,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     const note = locked ? 'Locked' : {
       'not-started': 'Not started',
       learning: `Learning · ${shown} of ${MASTER_CLEARS}`,
-      'getting-there': `Getting there · ${shown} of ${MASTER_CLEARS}`,
+      'getting-there': `Getting there · ${count < MASTER_CLEARS ? `${shown} of ${MASTER_CLEARS}` : 'one more on another day'}`,
       mastered: 'Mastered',
       refresh: 'Ready for a light refresh',
     }[status];
