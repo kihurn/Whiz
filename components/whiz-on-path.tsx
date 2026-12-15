@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { plantChange } from './plant-motion';
 import { WhizMascot, type WhizPose, type WhizProp } from './whiz-mascot';
 import styles from './whiz-on-path.module.css';
-import { planVisit, type PathSnapshot } from './whiz-visit';
+import { clearNoteKey, lookBefore, planVisit, type PathSnapshot } from './whiz-visit';
 
 const SIZE = 72;
 const OVERHANG = 16; // matches .perch: how far Whiz leans out towards the plant
@@ -15,6 +15,7 @@ const HOP_MS = 900;
  * Whiz on the card of the next stage. Render it inside that card, which must be `position: relative`.
  * Every row needs `data-stage`. When the path changed since the last visit, Whiz waters a thirsty
  * plant or cheers for one that grew, then hops over. Tapping him skips to the end.
+ * Every stage clear plays once: the wand sweeps over the plant, the plant changes, Whiz hops, then he settles.
  */
 export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnapshot & { pathId: string; flip: boolean; prop?: WhizProp }) {
   const still = useReducedMotion() ?? false;
@@ -28,7 +29,16 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
     const el = perch.current!;
     const key = `whiz-plants:${pathId}`;
     const today: PathSnapshot = JSON.parse(snapshot);
-    const { water, grown, from } = planVisit(JSON.parse(sessionStorage.getItem(key) ?? 'null'), today);
+    // A clear the quiz has saved but this path has not shown yet. It does not need the last visit, which a new tab lacks.
+    const notes = (() => {
+      try {
+        return today.plants.flatMap(plant => {
+          const note = JSON.parse(localStorage.getItem(clearNoteKey(plant.id)) ?? 'null');
+          return note ? [lookBefore(plant.id, note)] : [];
+        });
+      } catch { return []; }
+    })();
+    const { water, grown, from } = planVisit(JSON.parse(sessionStorage.getItem(key) ?? 'null'), today, notes);
     const row = (id?: string) => id ? document.querySelector<HTMLElement>(`[data-stage="${CSS.escape(id)}"]`) : null;
     const start = row(from);
     const side = row(from ?? today.at)?.classList.contains('flip') ? 'right' : 'left';
@@ -36,9 +46,8 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
       const plant = row(step.to.id)?.querySelector<HTMLElement>('.plant');
       return plant ? [plantChange(plant, step.from, step.to)] : [];
     };
-    // Both show the old plants at once, so nothing gives the change away early.
-    const watered = water && !still ? change(water) : [];
-    const growing = still ? [] : grown.flatMap(change);
+    // All show the old plants at once, so nothing gives the change away early.
+    const changing = still ? [] : [...(water ? [water] : []), ...grown].flatMap(change);
     const moves: Animation[] = [];
     let live = true;
     const wait = (ms: number) => new Promise(done => setTimeout(done, ms));
@@ -58,20 +67,19 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
       await wait(450);
       if (!live) return;
       sessionStorage.setItem(key, snapshot);
+      try { for (const note of notes) localStorage.removeItem(clearNoteKey(note.id)); } catch {} // shown now
       setAct(undefined); // in case the path changed again mid-play
       if (still) return;
 
-      if (watered.length || growing.length) {
+      if (changing.length) {
         (start ?? el).scrollIntoView({ block: 'center', behavior: 'smooth' });
-        if (watered.length) {
-          setAct({ pose: 'reviving', prop: 'wateringCan', plantSide: side });
-          await wait(1900); // the water lands
-          if (!live) return;
-          await Promise.all(watered.map(plant => plant.play()));
-          if (!live) return;
-        }
+        setAct({ pose: 'reviving', prop: 'wand', plantSide: side }); // the sweep, glow and sparkles end on the plant
+        await wait(1900);
+        if (!live) return;
+        await Promise.all(changing.map(plant => plant.play()));
+        if (!live) return;
         setAct({ pose: 'celebrating', prop: 'wand', plantSide: side });
-        await Promise.all([wait(820), ...growing.map(plant => plant.play())]); // at least one hop
+        await wait(1700); // two hops
         if (!live) return;
         setAct(undefined);
       }
@@ -96,7 +104,7 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
     const stop = () => {
       live = false;
       el.style.transform = '';
-      for (const thing of [...watered, ...growing, ...moves]) thing.cancel();
+      for (const thing of [...changing, ...moves]) thing.cancel();
     };
     skip.current = () => { stop(); setAct(undefined); };
     return stop;

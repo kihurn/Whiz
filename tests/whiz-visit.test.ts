@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planVisit } from '../components/whiz-visit.ts';
+import { lookBefore, planVisit } from '../components/whiz-visit.ts';
 
 type Look = Parameters<typeof planVisit>[1]['plants'][number];
 const look = (id: string, state: Look['state'], clears?: number, tier = 0): Look => ({ id, state, tier, clears });
@@ -38,4 +38,13 @@ test('going thirsty, or staying thirsty, plays nothing', () => {
     const plan = planVisit(at('b', look('a', before)), at('b', look('a', 'refresh', undefined, 1)));
     assert.deepEqual(plan, { water: undefined, grown: [], from: undefined });
   }
+});
+
+test('a clear that was not seen yet plays even without a last visit', () => {
+  const now = at('a', look('a', 'learning', 1, -2));
+  const before = lookBefore('a', { before: 'not-started', clears: 1 });
+  assert.deepEqual(before, look('a', 'stone', undefined, -3));
+  assert.equal(planVisit(null, now, [before]).grown.length, 1);
+  assert.equal(planVisit(null, now).grown.length, 0);
+  assert.deepEqual(lookBefore('a', { before: 'getting-there', clears: 3 }), look('a', 'getting-there', 2, -1));
 });
