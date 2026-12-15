@@ -42,11 +42,11 @@ node --env-file=.env.local scripts/migrate.ts
 node --env-file=.env.local scripts/seed.ts
 ```
 
-Both can be run again safely. Migrations are in `db/`.
+Both can be run again safely. Migrations are in `db/migrations/`.
 
 ## Who can sign in
 
-Sign-in is open at the auth provider, so the app keeps its own gate: only emails in `ALLOWED_EMAILS` get in. Every listed email must already have an account, created on the sign-up page, because the app does not create accounts. Anyone signed in with an email that is not listed is signed out again. Add an email to the list and give it an account together.
+Only emails in `ALLOWED_EMAILS` get in. Every listed email must already have an account in Neon Auth, because the app does not create accounts. Anyone signed in with an email that is not listed is signed out again. Add an email to the list and give it an account together.
 
 ## Deploy
 
