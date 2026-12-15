@@ -1,9 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { NEXT_STEP, Sheet } from './sheet';
+import { createSubject } from '@/app/(app)/notes/actions';
+import { Sheet } from './sheet';
+import { UploadPanel } from './upload-panel';
+import { useLectureWork } from './use-lecture-work';
 
 // `on` lists the path prefixes that light each tab.
 const TABS = {
@@ -26,20 +29,45 @@ function TabLink({ tab, on }: { tab: keyof typeof TABS; on: boolean }) {
 }
 
 type Step = 'menu' | 'pick' | 'new' | 'pdf';
-const NOTICE = {
-  new: 'Adding a subject by name arrives in the next step. Your subjects are safe.',
-  pdf: 'Adding a lecture PDF arrives in the next step. Your subjects are safe.',
-};
 
 export function AppNav({ subjects }: { subjects: { id: string; name: string }[] }) {
   const path = usePathname();
+  const router = useRouter();
   const sheet = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<Step>('menu');
+  const [subjectId, setSubjectId] = useState('');
+  const [name, setName] = useState('');
+  const [problem, setProblem] = useState('');
+  const [creating, setCreating] = useState(false);
+  const work = useLectureWork();
   if (HIDDEN.some(p => path === p || path.startsWith(`${p}/`))) return null;
   const here = (tab: keyof typeof TABS) => TABS[tab].on.some(p => (p === '/' ? path === '/' : path === p || path.startsWith(`${p}/`)));
-  const open = () => { setStep('menu'); sheet.current?.showModal(); };
   const close = () => sheet.current?.close();
-  const heading = step === 'menu' ? 'Add something' : step === 'pick' ? 'Add a lecture PDF' : step === 'new' ? 'New subject' : 'Add a lecture PDF';
+  // An upload in progress keeps its step when the sheet is opened again.
+  const open = () => { if (!work.isBusy()) { setStep('menu'); setProblem(''); } sheet.current?.showModal(); };
+  const toPdf = (id: string) => { setSubjectId(id); work.resetUpload(); void work.loadInfo(); setStep('pdf'); };
+  const heading = step === 'menu' ? 'Add something' : step === 'new' ? 'New subject' : 'Add a lecture PDF';
+  const subjectName = subjects.find(s => s.id === subjectId)?.name;
+
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (creating) return;
+    setCreating(true);
+    setProblem('');
+    try {
+      const r = await createSubject(name);
+      if (!r.ok) return setProblem(r.message);
+      setName('');
+      close();
+      router.push(`/path/${r.subjectId}`);
+      router.refresh();
+    } catch {
+      setProblem('We could not add that subject. Your files are safe, so try again.');
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <>
       <nav aria-label="Main" className="bnav">
@@ -47,30 +75,59 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
         <button type="button" className="plus" aria-label="Add a subject or lecture PDF" aria-haspopup="dialog" onClick={open}>{ICONS.plus}</button>
         <TabLink tab="practice" on={here('practice')} />
       </nav>
+      {work.reading.phase !== 'idle' && (
+        <div className="rstatus" role="status">
+          {work.reading.phase === 'reading' ? (
+            <>
+              <p className="font-bold">{work.reading.title}</p>
+              <p className="sub text-sm">{work.reading.label}</p>
+              <div className="pbar mt-2" role="progressbar" aria-label="Reading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={work.reading.percent}><i style={{ width: `${work.reading.percent}%` }} /></div>
+            </>
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm"><b>{work.reading.title}</b><br />{work.reading.text}</p>
+              <button type="button" className="btn small" onClick={work.dismissReading}>Got it</button>
+            </div>
+          )}
+        </div>
+      )}
       <Sheet dialogRef={sheet} label={heading}>
         <h2>{heading}</h2>
         {step === 'menu' && (
           <>
-            <button type="button" className="opt" onClick={() => setStep('new')}>New subject</button>
-            <button type="button" className="opt" onClick={() => setStep(subjects.length > 1 ? 'pick' : 'pdf')}>Add lecture PDF</button>
+            <button type="button" className="opt" onClick={() => { setName(''); setProblem(''); setStep('new'); }}>New subject</button>
+            <button type="button" className="opt" disabled={subjects.length === 0} onClick={() => (subjects.length > 1 ? setStep('pick') : toPdf(subjects[0].id))}>Add lecture PDF</button>
+            {subjects.length === 0 && <p className="sub text-sm mt-2">Make a subject first, then add its lecture PDFs.</p>}
             <button type="button" className="btn mt-4" onClick={close}>Cancel</button>
           </>
         )}
         {step === 'pick' && (
           <>
             <p className="sub text-sm">Which subject is it for?</p>
-            {subjects.map(s => <button key={s.id} type="button" className="opt" onClick={() => setStep('pdf')}>{s.name}</button>)}
+            {subjects.map(s => <button key={s.id} type="button" className="opt" onClick={() => toPdf(s.id)}>{s.name}</button>)}
             <button type="button" className="btn mt-4" onClick={() => setStep('menu')}>Back</button>
           </>
         )}
-        {(step === 'new' || step === 'pdf') && (
-          <>
-            <p className="font-bold">{NEXT_STEP}</p>
-            <p className="sub text-sm">{NOTICE[step]}</p>
+        {step === 'new' && (
+          <form onSubmit={create}>
+            <label className="sub text-sm" htmlFor="subject-name">Name</label>
+            <input id="subject-name" className="tfield" value={name} maxLength={60} autoComplete="off" placeholder="For example, Cell biology" onChange={e => setName(e.target.value)} />
+            {problem && <p className="frow soft text-sm" role="alert">{problem}</p>}
             <div className="mt-4 grid grid-cols-2 gap-3">
               <button type="button" className="btn" onClick={() => setStep('menu')}>Back</button>
-              <button type="button" className="btn primary" onClick={close}>Got it</button>
+              <button type="submit" className="btn primary" disabled={creating || name.trim() === ''}>{creating ? 'Adding…' : 'Create subject'}</button>
             </div>
+          </form>
+        )}
+        {step === 'pdf' && (
+          <>
+            {subjectName && <p className="sub text-sm">For {subjectName}</p>}
+            <UploadPanel
+              info={work.info} infoError={work.infoError} upload={work.upload} reading={work.reading}
+              onFile={f => void work.choose(f, subjectId)} onReset={work.resetUpload} onRetryInfo={() => void work.loadInfo()}
+              onRead={work.startRead} onClose={close}
+              onOpenPath={() => { close(); router.push(`/path/${subjectId}`); }}
+            />
           </>
         )}
       </Sheet>
