@@ -14,7 +14,7 @@ import { outbox } from '../quiz-sync';
 import { useStudyTime } from '../use-study-time';
 import type { Finished, saveQuiz } from './actions';
 
-type Question = {
+export type Question = {
   id: string;
   prompt: string;
   options: { id: string; text: string }[];
@@ -44,7 +44,7 @@ function deal(questions: Question[]): Game {
 const reshuffled = (questions: Question[]) => shuffle(questions).map(q => ({ ...q, options: shuffle(q.options) }));
 
 // The game a reload resumes: mid-round, or a finished one still showing its results.
-function stored(key: string): Game | null {
+export function stored(key: string): Game | null {
   const game = outbox.read<Game>(key);
   if (!Array.isArray(game?.round?.questionIds) || !Array.isArray(game.questions)
     || !game.round.questionIds.every((id, i) => game.questions[i]?.id === id)) return null;
@@ -54,7 +54,7 @@ function stored(key: string): Game | null {
 }
 
 // Outside the component, so each focuses once, when its element appears.
-const focusOnMount = (element: HTMLElement | null) => element?.focus();
+export const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 const noSubscribe = () => () => {};
 
@@ -84,7 +84,7 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
   useStudyTime(userId, round.sessionId, over ? null : index);
 
   // What the shared outbox heard about this round, or what a reload found stored with it.
-  const heard = useSyncExternalStore(outbox.subscribe, () => outbox.result(round.sessionId), () => undefined);
+  const heard = useSyncExternalStore(outbox.subscribe, () => outbox.result(round.sessionId) as { saved?: Saved } | undefined, () => undefined);
   const result = heard?.saved !== undefined || game.saved === undefined ? heard : { saved: game.saved };
 
   // The game is kept while it is played. A finished one stays, with its save marked on it, until she leaves Results.
@@ -160,7 +160,7 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
   );
 }
 
-function Art({ svg, className = '' }: { svg: string; className?: string }) {
+export function Art({ svg, className = '' }: { svg: string; className?: string }) {
   return <span className={`block ${className}`} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
@@ -171,7 +171,7 @@ const tick = (
   </svg>
 );
 
-function Question({ question, round, index, backHref, onChoose, onNext }: {
+export function Question({ question, round, index, backHref, onChoose, onNext }: {
   question: Question;
   round: Round;
   index: number;
@@ -181,19 +181,21 @@ function Question({ question, round, index, backHref, onChoose, onNext }: {
 }) {
   const [shownAt] = useState(() => performance.now());
   const picked = round.answers.find(a => a.questionId === question.id);
-  const hearts = heartsLeft(round)!;
+  const hearts = heartsLeft(round); // null in a test
 
   return (
     <main className="quiz">
       <div className="flex-1 px-4 pt-[calc(14px+env(safe-area-inset-top))] pb-5">
         <div className="bar">
           <Link className="btn" href={backHref}>Close</Link>
-          <div className="hearts" role="status">
-            <span>{hearts === 1 ? '1 heart' : `${hearts} hearts`} left</span>
-            {Array.from({ length: STAGE_HEARTS }, (_, i) => (
-              <span key={i} className={`slot${i >= hearts ? ' gone' : ''}`}><Art svg={ART.heart(false)} /><Art svg={ART.heart(true)} /></span>
-            ))}
-          </div>
+          {hearts !== null && (
+            <div className="hearts" role="status">
+              <span>{hearts === 1 ? '1 heart' : `${hearts} hearts`} left</span>
+              {Array.from({ length: STAGE_HEARTS }, (_, i) => (
+                <span key={i} className={`slot${i >= hearts ? ' gone' : ''}`}><Art svg={ART.heart(false)} /><Art svg={ART.heart(true)} /></span>
+              ))}
+            </div>
+          )}
         </div>
         <QuizProgress answered={round.answers.length} total={round.questionIds.length} streak={streak(round)} />
         <p className="sub mt-2 mb-1.5">Question {index + 1} of {round.questionIds.length}</p>

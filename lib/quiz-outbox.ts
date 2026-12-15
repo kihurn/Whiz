@@ -13,10 +13,12 @@ export function staleGame(game: { saved?: unknown; finishedAt?: number }, now: n
 
 const outboxPrefix = (userId: string) => `quiz-save:${userId}:`;
 
-export function createOutbox<F extends { sessionId: string; chapterId: string }, S>(
+export function createOutbox<F extends { sessionId: string }, S>(
   store: () => Store,
   // Resolves with what the server said, or throws when it could not be reached.
   save: (finished: F) => Promise<S>,
+  // Which game a round belongs to: a chapter for a stage round, a test for a test round.
+  slot: (finished: F) => string = finished => (finished as unknown as { chapterId: string }).chapterId,
 ) {
   const unstored = new Map<string, F>();
   const sending = new Map<string, Promise<void>>();
@@ -65,7 +67,7 @@ export function createOutbox<F extends { sessionId: string; chapterId: string },
           unstored.delete(key);
           keep(key, null);
           // Marks the game so a reload still knows how the save went.
-          const gameKey = activeKey(userId, finished.chapterId);
+          const gameKey = activeKey(userId, slot(finished));
           const game = read<{ round: { sessionId: string } }>(gameKey);
           if (game?.round.sessionId === id) keep(gameKey, { ...game, saved });
           publish(id, { saved });

@@ -159,3 +159,42 @@ export async function sessionFinishedAt(userId: string, sessionId: string): Prom
   const rows = await db()`select finished_at from quiz_sessions where id = ${sessionId} and user_id = ${userId}`;
   return rows[0] ? new Date(rows[0].finished_at as string) : null;
 }
+
+// Every question a test of this subject may draw, with its topic, plus what a new attempt needs.
+// Null when the subject is not this user's. `which` is a block (0-based) or 'final'.
+export async function loadTestPool(userId: string, subjectId: string, which: number | 'final') {
+  const sql = db();
+  const [path, questions, attempts, sessions, users] = await Promise.all([
+    loadPath(userId, subjectId),
+    sql`select q.id, q.chapter_id, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty
+      from questions q join chapters c on c.id = q.chapter_id join subjects s on s.id = c.subject_id
+      where s.id = ${subjectId} and s.user_id = ${userId}
+        and q.type = 'mcq' and q.status = 'approved' and not q.is_bonus
+        and q.options is not null and q.correct_answer is not null`,
+    sql`select a.question_id from attempts a
+      join quiz_sessions s on s.id = a.session_id
+      where s.user_id = ${userId} and s.subject_id = ${subjectId} order by a.answered_at`,
+    // Past scores of this very test, oldest first.
+    sql`select id, score from quiz_sessions
+      where user_id = ${userId} and subject_id = ${subjectId} and finished_at is not null
+        and kind = ${which === 'final' ? 'final' : 'test'} and block is not distinct from ${which === 'final' ? null : which}
+      order by finished_at`,
+    sql`select hide_scores from users where id = ${userId}`,
+  ]);
+  if (!path) return null;
+  return {
+    path,
+    questions: questions.map(row => ({
+      id: row.id as string,
+      chapterId: row.chapter_id as string,
+      prompt: row.prompt as string,
+      options: row.options as { id: string; text: string }[],
+      correct: row.correct_answer as string,
+      explanation: row.explanation as string | null,
+      difficulty: row.difficulty as 1 | 2 | 3,
+    })),
+    seen: attempts.map(row => row.question_id as string),
+    history: sessions.map(row => ({ sessionId: row.id as string, score: Number(row.score) })),
+    hideScores: Boolean(users[0]?.hide_scores),
+  };
+}

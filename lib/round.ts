@@ -57,14 +57,16 @@ export function regrade(
   questionIds: unknown,
   picks: unknown,
   pool: Map<string, { correct: string; options: string[] }>,
+  // A test has no hearts and draws up to its own size.
+  rules: { max: number; hearts: number | null } = { max: STAGE_SIZE, hearts: STAGE_HEARTS },
 ): { attempts: Round['answers']; cleared: boolean; score: number } | null {
-  const size = Math.min(STAGE_SIZE, pool.size);
+  const size = Math.min(rules.max, pool.size);
   // shortcut: a round dealt before a re-seed changed the size of a topic under 10 questions is dropped.
   if (size === 0 || !Array.isArray(questionIds) || questionIds.length !== size
     || new Set(questionIds).size !== size || !questionIds.every(id => pool.has(id))
     || !Array.isArray(picks) || picks.length > size) return null;
 
-  let round = newRound(sessionId, questionIds, STAGE_HEARTS);
+  let round = newRound(sessionId, questionIds, rules.hearts);
   for (const pick of picks) {
     const { questionId, optionId, ms } = pick ?? {};
     const question = pool.get(questionId);
