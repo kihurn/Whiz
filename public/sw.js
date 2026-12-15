@@ -1,5 +1,6 @@
 // Caches static assets and one offline page only. Never auth, /api, POST, RSC or signed-in HTML.
-const CACHE = 'whiz-static-v1';
+// Bump this whenever a file under /mascot changes: those are cached first-hit-wins.
+const CACHE = 'whiz-static-v2';
 const OFFLINE = '/offline.html';
 const STATIC = /^\/(_next\/static|mascot)\//;
 
