@@ -33,7 +33,12 @@ export function Cards({ userId, cards }: { userId: string; cards: Card[] }) {
 
   return (
     <>
-      <p className="sub text-center text-sm">{queue.length === 1 ? '1 card' : `${queue.length} cards`} left</p>
+      <div>
+        <p className="sub text-center text-sm">{queue.length === 1 ? '1 card' : `${queue.length} cards`} left</p>
+        <div className="progress" role="progressbar" aria-label="Cards done" aria-valuemin={0} aria-valuemax={cards.length} aria-valuenow={cards.length - queue.length}>
+          <i style={{ width: `${((cards.length - queue.length) / cards.length) * 100}%` }} />
+        </div>
+      </div>
       {/* The one announcement of each side. The button keeps a fixed name, so it is not read twice. */}
       <p className="sr-only" role="status">{flipped ? `Answer: ${card.answer ?? ''} ${card.explanation ?? ''}` : `Question: ${card.prompt}`}</p>
       {/* Cards still to come peek out from under this one. */}
@@ -58,7 +63,7 @@ export function Cards({ userId, cards }: { userId: string; cards: Card[] }) {
         </button>
       </div>
       <div className={`flex gap-3${flipped ? '' : ' invisible'}`}>
-        <button type="button" className="btn big" onClick={() => move(false)}>Again</button>
+        <button type="button" className="btn big" onClick={() => move(false)}>Missed it</button>
         <button type="button" className="btn primary big" onClick={() => move(true)}>Got it</button>
       </div>
     </>
