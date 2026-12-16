@@ -1,16 +1,5 @@
-.data/
-.learner-work/
-.admin-work/
-node_modules/
-.playwright-mcp/
-.claude/
-.plans/
-study-app-plan.md
-
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -19,37 +8,45 @@ study-app-plan.md
 !.yarn/releases
 !.yarn/versions
 
-# testing
-/coverage
-
-# next.js
+# next.js & build outputs
 /.next/
 /out/
+/build/
+/coverage/
+*.tsbuildinfo
+next-env.d.ts
 
-# production
-/build
-
-# misc
-.DS_Store
+# environment & secrets
+.env*
+!.env.example
 *.pem
 
-# debug
+# local databases, storage & runtime data
+.neon/
+.blob-dev/
+.data/
+.learner-work/
+.admin-work/
+
+# internal docs, legacy & planning artifacts
+/docs/
+/legacy/
+.plans/
+study-app-plan.md
+
+# AI tooling & local editor/agent caches
+.claude/
+.playwright-mcp/
+.opencode/
+.cursor/
+
+# vercel
+.vercel/
+
+# OS & logs
+.DS_Store
+Thumbs.db
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env*
-!.env.example
-
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-.neon
-
-# local stand-in for the private Blob store (development only)
-.blob-dev/
