@@ -22,6 +22,7 @@ export type TrailRow = {
   train: string[];
   look?: PlantLook;
   hasWhiz?: boolean;
+  flip?: boolean;
 };
 
 export type DecorItem = {
@@ -68,7 +69,7 @@ function TrailStageRow({
   whizAt: string | undefined;
   whizPlants: PlantLook[];
 }) {
-  const flip = index % 2 === 1;
+  const flip = item.flip ?? index % 2 === 1;
   const content = (
     <>
       <span className={`plant${item.kind === 'stage' ? '' : ' marker'}`}>
@@ -186,91 +187,121 @@ export function PathTrail({
   };
 
   return (
-    <div className="flex flex-col gap-3 px-3 pt-2 pb-[calc(52px+env(safe-area-inset-bottom))]">
-      {units.map(unit => {
-        const isOpen = Boolean(expanded[unit.key]);
-        const isCompleted = unit.state === 'completed';
-        const isUpcoming = unit.state === 'upcoming';
-        return (
-          <section key={unit.key} className="flex flex-col gap-2" aria-label={unit.title}>
-            <button
-              type="button"
-              aria-expanded={isOpen}
-              onClick={() => toggle(unit.key)}
-              className={`flex w-full items-center gap-3 border-2 border-b-4 rounded-2xl px-4 py-3 text-left transition-colors ${
-                isCompleted
-                  ? 'border-[var(--green-border)] bg-[var(--green-tint)] text-[var(--green-ink)]'
-                  : isUpcoming
-                    ? 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-secondary)]'
-                    : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
-              }`}
-            >
-              <div className="min-w-0 flex-1">
-                <b className="block font-[family-name:var(--font-display)] text-base leading-snug wrap-anywhere">
-                  {unit.title}
-                </b>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold tabular-nums opacity-85">
-                    {unit.masteredCount} of {unit.stageCount} {unit.stageCount === 1 ? 'stage' : 'stages'}
-                  </span>
-                  {isCompleted && (
-                    <span className="inline-flex items-center rounded-full border border-[var(--green-border)] bg-white/80 px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--green-ink)]">
-                      Completed ✓
-                    </span>
-                  )}
-                </div>
-              </div>
-              <svg
-                viewBox="0 0 20 20"
-                width={20}
-                height={20}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className={`shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-              >
-                <path d="M5 7.5l5 5 5-5" />
-              </svg>
-            </button>
-
-            {isOpen && (
-              <ol className="trail !pb-2 pt-2">
-                {unit.rows.map((item, idx) => (
-                  <TrailStageRow
-                    key={item.key}
-                    item={item}
-                    index={idx}
-                    last={idx === unit.rows.length - 1}
-                    nextRowMastered={unit.rows[idx + 1]?.status === 'mastered'}
-                    subjectId={subjectId}
-                    prop={whizProp}
-                    whizAt={whizAt}
-                    whizPlants={whizPlants}
-                  />
-                ))}
-              </ol>
-            )}
-          </section>
-        );
-      })}
-
+    <div className="flex flex-col pb-[calc(52px+env(safe-area-inset-bottom))]">
       {finalRow && (
-        <ol className="trail !pb-2 pt-1">
-          <TrailStageRow
-            item={finalRow}
-            index={0}
-            last
-            nextRowMastered={false}
-            subjectId={subjectId}
-            prop={whizProp}
-            whizAt={whizAt}
-            whizPlants={whizPlants}
-          />
-        </ol>
+        finalRow.shadowed ? (
+          <>
+            <ol className="trail canopy !pb-2">
+              <TrailStageRow
+                item={finalRow}
+                index={0}
+                last
+                nextRowMastered={false}
+                subjectId={subjectId}
+                prop={whizProp}
+                whizAt={whizAt}
+                whizPlants={whizPlants}
+              />
+            </ol>
+            <svg className="wave" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 0H390V10C325 30 260 2 195 14S65 28 0 12z" />
+            </svg>
+          </>
+        ) : (
+          <ol className={`trail !pb-2 ${finalRow.hasWhiz ? 'whiztop' : 'pt-2'}`}>
+            <TrailStageRow
+              item={finalRow}
+              index={0}
+              last
+              nextRowMastered={false}
+              subjectId={subjectId}
+              prop={whizProp}
+              whizAt={whizAt}
+              whizPlants={whizPlants}
+            />
+          </ol>
+        )
       )}
+
+      <div className="flex flex-col gap-3 px-3 pt-2">
+        {units.map(unit => {
+          const isOpen = Boolean(expanded[unit.key]);
+          const isCompleted = unit.state === 'completed';
+          const isUpcoming = unit.state === 'upcoming';
+          return (
+            <section key={unit.key} className="flex flex-col gap-2" aria-label={unit.title}>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => toggle(unit.key)}
+                className={`flex w-full items-center gap-3 border-2 border-b-4 rounded-2xl px-4 py-3 text-left transition-colors ${
+                  isCompleted
+                    ? 'border-[var(--green-border)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                    : isUpcoming
+                      ? 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-secondary)]'
+                      : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <b className="block font-[family-name:var(--font-display)] text-base leading-snug wrap-anywhere">
+                    {unit.title}
+                  </b>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold tabular-nums opacity-85">
+                      {unit.masteredCount} of {unit.stageCount} {unit.stageCount === 1 ? 'stage' : 'stages'}
+                    </span>
+                    {isCompleted && (
+                      <span className="inline-flex items-center rounded-full border border-[var(--green-border)] bg-white/80 px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--green-ink)]">
+                        Completed ✓
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <svg
+                  viewBox="0 0 20 20"
+                  width={20}
+                  height={20}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className={`shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                >
+                  <path d="M5 7.5l5 5 5-5" />
+                </svg>
+              </button>
+
+              {isOpen && (
+                <ol
+                  className={`trail !pb-2 ${
+                    unit.rows[0]?.hasWhiz
+                      ? 'whiztop'
+                      : unit.rows[0]?.current
+                        ? 'pt-7'
+                        : 'pt-2'
+                  }`}
+                >
+                  {unit.rows.map((item, idx) => (
+                    <TrailStageRow
+                      key={item.key}
+                      item={item}
+                      index={idx}
+                      last={idx === unit.rows.length - 1}
+                      nextRowMastered={unit.rows[idx + 1]?.status === 'mastered'}
+                      subjectId={subjectId}
+                      prop={whizProp}
+                      whizAt={whizAt}
+                      whizPlants={whizPlants}
+                    />
+                  ))}
+                </ol>
+              )}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

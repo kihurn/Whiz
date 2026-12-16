@@ -112,7 +112,7 @@ Rules:
 - Scale difficulty progressively across the stages within a chapter: Stage 1 should focus on foundational recognition and core mechanisms (40% easy, 45% medium, 15% hard); Stage 2 should focus on cause-and-effect and comparisons (20% easy, 45% medium, 35% hard); Stages 3–4 should focus on complex application, clinical/experimental scenarios, and multi-mark structured synthesis (10% easy, 30% medium, 60% hard). Never repeat the same concept or phrasing across questions.
 - Every stem, template, and flashcard front MUST be 100% self-contained (never write vague shorthand like "the tube" instead of "the neural tube").
 - Keep all MCQ/scenario/multi options plausible, grammatically parallel, within ±15% of the same length, and free of keyword giveaways or absolute words ("always", "never", "only") unless also in the correct option.
-- Ground every claim strictly in the slides and include accurate 1-based page numbers.;
+- Ground every claim strictly in the slides and include accurate 1-based page numbers.`;
 
 export type ImportedSection = {
   heading: string;
@@ -267,10 +267,10 @@ function stripTrailingCommas(input: string): string {
   return out;
 }
 
-/** Strips markdown code fences and leading/trailing prose outside the outermost `{ ... } `. */
+/** Strips markdown code fences and leading/trailing prose outside the outermost `{ ... }`. */
 export function extractJsonBlock(raw: string): string {
   let text = raw.replace(/^\uFEFF/, '').trim();
-  const openFence = text.match(/```(?: jsonc ?| javascript | js) ?\s * (?=\{)/i);
+  const openFence = text.match(/```(?:jsonc?|javascript|js)?\s*(?=\{)/i);
   if (openFence && openFence.index !== undefined) {
     text = text.slice(openFence.index + openFence[0].length);
     const closeFence = text.lastIndexOf('```');

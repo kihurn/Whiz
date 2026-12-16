@@ -169,23 +169,29 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
           ? 'completed'
           : 'upcoming';
 
-      const rows: ChapterUnit['rows'] = groupNodes.map((item, idx) => ({
-        key: item.key,
-        kind: item.kind,
-        name: item.name,
-        note: item.note,
-        locked: 'locked' in item ? item.locked : false,
-        current: 'current' in item ? item.current : false,
-        status: 'status' in item ? item.status : undefined,
-        shadowed: item.shadowed,
-        href: item.href,
-        art: item.art,
-        trainArt,
-        train: item.train,
-        look: 'look' in item ? item.look : undefined,
-        hasWhiz: item.key === whizKey,
-        ...makeDecor(idx, idx % 2 === 1),
-      }));
+      // Bottom-to-top climbing order: Stage 1 sits at the bottom, climbing up to the chapter test.
+      const reversedNodes = [...groupNodes].reverse();
+      const rows: ChapterUnit['rows'] = reversedNodes.map((item, idx) => {
+        const flip = (reversedNodes.length - 1 - idx) % 2 === 0;
+        return {
+          key: item.key,
+          kind: item.kind,
+          name: item.name,
+          note: item.note,
+          locked: 'locked' in item ? item.locked : false,
+          current: 'current' in item ? item.current : false,
+          status: 'status' in item ? item.status : undefined,
+          shadowed: item.shadowed,
+          href: item.href,
+          art: item.art,
+          trainArt,
+          train: item.train,
+          look: 'look' in item ? item.look : undefined,
+          hasWhiz: item.key === whizKey,
+          flip,
+          ...makeDecor(idx, flip),
+        };
+      });
 
       return {
         key: `unit-${gIdx}-${group.ids[0]}`,
@@ -201,6 +207,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     if (current === null && !units.some(u => u.state === 'active') && units.length > 0) {
       units[units.length - 1].state = 'active';
     }
+    units.reverse();
 
     const rawFinal = nodeItems.find(item => item.kind === 'final');
     const finalRow: TrailRow | null = rawFinal
@@ -215,6 +222,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
           trainArt,
           train: rawFinal.train,
           hasWhiz: rawFinal.key === whizKey,
+          flip: false,
         }
       : null;
 
@@ -234,7 +242,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
             <div className="mt-3"><PathPills subjectId={subjectId} owner={isOwner(user.email)} /></div>
           </div>
         </div>
-        <div className="flex-1 flex flex-col">
+        <div className="pathbody">
           {ids.length >= 1 && ids.length <= 3 && <AddLectureCard subjectId={subjectId} />}
           <PathTrail
             subjectId={subjectId}
