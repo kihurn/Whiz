@@ -70,6 +70,16 @@ test('stageTitle comes from the file name', () => {
   assert.equal(stageTitle('x'.repeat(200) + '.pdf').length, 80);
 });
 
+test('stageTitle drops copy suffixes and turns underscores into spaces', () => {
+  assert.equal(stageTitle('Lecture_6_Ethics_Secure_Software_Emerging_Tech (1).pdf'), 'Lecture 6 Ethics Secure Software Emerging Tech');
+  assert.equal(stageTitle('Notes - Copy.pdf'), 'Notes');
+  assert.equal(stageTitle('Notes - Copy (2).pdf'), 'Notes');
+  assert.equal(stageTitle('Notes (copy).pdf'), 'Notes');
+  assert.equal(stageTitle('Notes (1) (2).pdf'), 'Notes');
+  assert.equal(stageTitle('Review (2024).pdf'), 'Review (2024)');
+  assert.equal(stageTitle('Copy.pdf'), 'Lecture');
+});
+
 test('parseRange', () => {
   assert.deepEqual(parseRange('bytes=0-99', 1000), { start: 0, end: 99 });
   assert.deepEqual(parseRange('bytes=900-', 1000), { start: 900, end: 999 });

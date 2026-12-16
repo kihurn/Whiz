@@ -41,7 +41,12 @@ export function cleanSubjectName(raw: unknown): string | null {
   return name.length >= 1 && name.length <= 60 ? name : null;
 }
 
+// A default stage title from the file name: no extension, no copy suffix, underscores as spaces.
 export function stageTitle(fileName: string): string {
-  const base = fileName.replace(/\.pdf\s*$/i, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim();
+  const base = fileName
+    .replace(/\.pdf\s*$/i, '')
+    .replace(/_/g, ' ')
+    .replace(/(\s*[-–]?\s*\(?\bcopy\b\)?(\s*\(?\d{1,2}\)?)?|\s*\(\d{1,2}\))+\s*$/i, '')
+    .replace(/\s+/g, ' ').trim().slice(0, 80).trim();
   return base || 'Lecture';
 }
