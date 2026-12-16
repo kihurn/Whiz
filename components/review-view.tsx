@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { deleteLecture, markReviewed, saveEditedPage } from '@/app/(app)/notes/actions';
 import type { PageKind } from '@/lib/note-quality';
 import type { PageLink } from '@/lib/page-links';
-import { CHIP_WORD, NEEDS_LOOK, THUMB_WORD, chipKind, type ChipKind } from '@/lib/notes-view';
+import { CHIP_WORD, NEEDS_LOOK, THUMB_WORD, chipKind, generatorText, type ChipKind } from '@/lib/notes-view';
 import { BackLink } from './back-link';
 import { ICONS } from './notes-icons';
 import { PageImage } from './page-image';
@@ -169,7 +169,7 @@ export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start:
           <div className="flex flex-col gap-3">
             <div className="meta"><h2 className="text-[1.1rem]">Page {at + 1} text</h2><span className={chipClass(kind)}>{NEEDS_LOOK.includes(kind) ? ICONS.look : ICONS.check}{CHIP_WORD[kind]}</span></div>
             {(kind === 'check' || kind === 'little') && <p className="text-sm" style={{ color: '#7A4E07' }}><b>Why:</b> {rows[at].why}</p>}
-            {rows[at].kind === 'picture' && <p className="text-sm" style={{ color: '#7A4E07' }}>{source[at] === 'edited' ? 'Your note is used for this picture slide.' : 'Nothing could be read from this picture slide, so it is not used for questions. Write a note below if it matters.'}</p>}
+            {rows[at].kind === 'picture' && generatorText(rows[at]) === null && <p className="text-sm" style={{ color: '#7A4E07' }}>{source[at] === 'edited' ? 'Your note is used for this picture slide.' : 'Nothing could be read from this picture slide, so it is not used for questions. Write a note below if it matters.'}</p>}
             <VideoLinks links={rows[at].links} />
             <textarea className={`ta${NEEDS_LOOK.includes(kind) ? ' check' : ''}`} aria-label={rows[at].kind === 'picture' ? `Note for picture slide ${at + 1}` : `Text of page ${at + 1}`} placeholder={rows[at].kind === 'picture' ? 'What does this slide show or teach?' : undefined} value={text[at]} onChange={e => edit(e.target.value)} onBlur={() => void flush()} />
             <div className="meta">

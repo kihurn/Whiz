@@ -48,6 +48,12 @@ test('a question source needs a subtopic and a page', () => {
   assert.equal(readSource({ subtopicId: 'a', pageNumber: 1.5 }), null);
 });
 
+test('a picture-like page with real measurements under its title is usable', () => {
+  const page = { kind: 'picture', source: 'layer' };
+  assert.ok(generatorText({ ...page, text: 'Brain Weight\n350g 1000g 1200-1400g' }));
+  for (const text of ['Gyrus & Sulcus', 'Lecture 3\n12', 'Topic 2 in 10 days', 'Any\nquestions?']) assert.equal(generatorText({ ...page, text }), null, text);
+});
+
 test('a flagged title-only page says why', () => {
   assert.match(whyFlagged('Only a title'), /picture/);
 });

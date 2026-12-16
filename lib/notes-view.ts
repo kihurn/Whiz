@@ -4,6 +4,8 @@ import { isFlagged } from './notes-read.ts';
 
 const TITLE_MAX = 60;
 const PILL_MAX = 22;
+// A number with a unit or a percent sign.
+const MEASURE = /\d\s*(?:%|°C|(?:kg|mg|µg|g|km|cm|mm|µm|nm|mL|ml|L|ms|Hz|kHz|mV|years?|months?|weeks?|days?|hours?|billion|million|thousand)(?!\p{L}))/u;
 
 const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '').trimEnd() || s.slice(0, max - 1)}…`);
 
@@ -43,11 +45,12 @@ export function chipKind(source: string, quality: number, kind: PageKind = 'clea
 
 // The text a generator may use for a page, or null. A picture slide has no reviewed text until the owner writes a note
 // (source 'edited'), so nothing is ever made up from its title; an empty page gives null too.
+// A few words with real measurements under the title are content ("Brain weight / 350g 1000g"), not a picture slide.
 export function generatorText(page: { text: string; source: string; kind: string }): string | null {
   const text = page.text.trim();
   if (!text) return null;
   const pictureLike = page.kind === 'picture' || checkPage(text).reason === 'title-only'; // a video slide with only a title counts too
-  return pictureLike && page.source !== 'edited' ? null : text;
+  return pictureLike && page.source !== 'edited' && !MEASURE.test(text.split('\n').slice(1).join('\n')) ? null : text;
 }
 
 const WHY: Record<PageReason, string> = {
