@@ -213,18 +213,18 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     const rawFinal = nodeItems.find(item => item.kind === 'final');
     const finalRow: TrailRow | null = rawFinal
       ? {
-          key: rawFinal.key,
-          kind: 'final',
-          name: rawFinal.name,
-          note: rawFinal.note,
-          shadowed: rawFinal.shadowed,
-          href: rawFinal.href,
-          art: rawFinal.art,
-          trainArt,
-          train: rawFinal.train,
-          hasWhiz: rawFinal.key === whizKey,
-          flip: false,
-        }
+        key: rawFinal.key,
+        kind: 'final',
+        name: rawFinal.name,
+        note: rawFinal.note,
+        shadowed: rawFinal.shadowed,
+        href: rawFinal.href,
+        art: rawFinal.art,
+        trainArt,
+        train: rawFinal.train,
+        hasWhiz: rawFinal.key === whizKey,
+        flip: false,
+      }
       : null;
 
     return (
@@ -246,6 +246,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
         <div className="pathbody">
           {ids.length >= 1 && ids.length <= 3 && <AddLectureCard subjectId={subjectId} />}
           <PathTrail
+            userId={user.id}
             subjectId={subjectId}
             units={units}
             finalRow={finalRow}
@@ -324,23 +325,23 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
         </div>
       </div>
       <div className="pathbody">
-      {ids.length >= 1 && ids.length <= 3 && <AddLectureCard subjectId={subjectId} />}
-      {ahead > 0 && (
-        <>
-          <ol className="trail canopy">{rows.slice(0, ahead).map(row)}</ol>
-          <svg className="wave" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 0H390V10C325 30 260 2 195 14S65 28 0 12z" />
-          </svg>
-        </>
-      )}
-      <ol className={`trail${ahead === 0 && whiz.at === rows[0]?.key ? ' whiztop' : ''}`}>{rows.slice(ahead).map((item, index) => row(item, ahead + index))}</ol>
-      {ids.length === 0 && (
-        <div className="lec empty mx-4 mt-4 !w-auto">
-          <Seed />
-          <b className="font-[family-name:var(--font-display)] text-[1.05rem] font-extrabold">Your path is empty</b>
-          <p className="sub mt-1 text-sm">Tap the green + below and choose Add study material to add notes and questions for your stages.</p>
-        </div>
-      )}
+        {ids.length >= 1 && ids.length <= 3 && <AddLectureCard subjectId={subjectId} />}
+        {ahead > 0 && (
+          <>
+            <ol className="trail canopy">{rows.slice(0, ahead).map(row)}</ol>
+            <svg className="wave" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 0H390V10C325 30 260 2 195 14S65 28 0 12z" />
+            </svg>
+          </>
+        )}
+        <ol className={`trail${ahead === 0 && whiz.at === rows[0]?.key ? ' whiztop' : ''}`}>{rows.slice(ahead).map((item, index) => row(item, ahead + index))}</ol>
+        {ids.length === 0 && (
+          <div className="lec empty mx-4 mt-4 !w-auto">
+            <Seed />
+            <b className="font-[family-name:var(--font-display)] text-[1.05rem] font-extrabold">Your path is empty</b>
+            <p className="sub mt-1 text-sm">Tap the green + below and choose Add study material to add notes and questions for your stages.</p>
+          </div>
+        )}
       </div>
       <RememberSubject id={subjectId} />
       <PathEffects />

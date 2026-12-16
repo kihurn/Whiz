@@ -1,10 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type CSSProperties } from 'react';
+import { useRouter } from 'next/navigation';
+import { useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import type { PlantLook } from '@/components/plant-motion';
+import { Sheet } from '@/components/sheet';
 import { WhizOnPath } from '@/components/whiz-on-path';
 import type { Status } from '@/lib/progress';
+import { activeKey } from '@/lib/quiz-outbox';
+import { entry, savedSlots, type Entry } from '@/lib/quiz-slot';
+import { outbox } from '../../quiz-sync';
 import { LockedStage } from './locked-stage';
 
 export type TrailRow = {
@@ -59,6 +64,7 @@ function TrailStageRow({
   prop,
   whizAt,
   whizPlants,
+  onOpenNode,
 }: {
   item: ChapterUnit['rows'][number];
   index: number;
@@ -68,6 +74,7 @@ function TrailStageRow({
   prop: 'wand' | 'mug';
   whizAt: string | undefined;
   whizPlants: PlantLook[];
+  onOpenNode: (e: MouseEvent<HTMLAnchorElement>, item: TrailRow) => void;
 }) {
   const flip = item.flip ?? index % 2 === 1;
   const content = (
@@ -94,6 +101,7 @@ function TrailStageRow({
           <Link
             className="stage rounded-2xl border-2 border-dashed border-[var(--amber-border)] bg-[var(--amber-tint)]/75 p-2"
             href={item.href}
+            onClick={e => onOpenNode(e, item)}
           >
             {content}
           </Link>
@@ -125,7 +133,7 @@ function TrailStageRow({
       >
         {item.locked
           ? <LockedStage chapterId={item.key}>{content}</LockedStage>
-          : <Link className="stage" href={item.href}>{content}</Link>}
+          : <Link className="stage" href={item.href} onClick={e => onOpenNode(e, item)}>{content}</Link>}
         <Link className="train" href={`/train?chapters=${item.train.join(',')}`} aria-label={`Training: ${item.name}`}>
           <Art svg={item.trainArt} />
         </Link>
@@ -164,6 +172,7 @@ function TrailStageRow({
 }
 
 export function PathTrail({
+  userId,
   subjectId,
   units,
   finalRow,
@@ -171,6 +180,7 @@ export function PathTrail({
   whizAt,
   whizPlants,
 }: {
+  userId: string;
   subjectId: string;
   units: ChapterUnit[];
   finalRow: ChapterUnit['rows'][number] | null;
@@ -178,6 +188,9 @@ export function PathTrail({
   whizAt: string | undefined;
   whizPlants: PlantLook[];
 }) {
+  const router = useRouter();
+  const gateDialog = useRef<HTMLDialogElement>(null);
+  const [pending, setPending] = useState<{ gate: Entry; targetHref: string; targetKey: string } | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(units.map(u => [u.key, u.state === 'active' || u.rows.some(r => r.hasWhiz)])),
   );
@@ -185,6 +198,29 @@ export function PathTrail({
   const toggle = (key: string) => {
     setExpanded(prev => ({ ...prev, [key]: !prev[key] }));
   };
+
+  const handleOpenNode = (e: MouseEvent<HTMLAnchorElement>, item: TrailRow) => {
+    if (typeof localStorage === 'undefined') return;
+    const validSlots = savedSlots(localStorage, userId).filter(s => s.answered > 0);
+    if (validSlots.length === 0) return;
+
+    const targetId = item.kind === 'stage' ? item.key : `${subjectId}:${item.key}`;
+    const found = entry(validSlots, targetId);
+    if (found.kind === 'resume' || found.kind === 'overwrite') {
+      e.preventDefault();
+      setPending({ gate: found, targetHref: item.href, targetKey: targetId });
+      gateDialog.current?.showModal();
+    }
+  };
+
+  const closeSheet = () => {
+    gateDialog.current?.close();
+    setPending(null);
+  };
+
+  const resuming = pending?.gate.kind === 'resume';
+  const otherSlot = pending?.gate.kind === 'overwrite' ? pending.gate.slots[0] : undefined;
+  const activeSlot = resuming && pending?.gate.kind === 'resume' ? pending.gate.slot : otherSlot;
 
   return (
     <div className="flex flex-col pb-[calc(52px+env(safe-area-inset-bottom))]">
@@ -201,6 +237,7 @@ export function PathTrail({
                 prop={whizProp}
                 whizAt={whizAt}
                 whizPlants={whizPlants}
+                onOpenNode={handleOpenNode}
               />
             </ol>
             <svg className="wave" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true">
@@ -218,6 +255,7 @@ export function PathTrail({
               prop={whizProp}
               whizAt={whizAt}
               whizPlants={whizPlants}
+              onOpenNode={handleOpenNode}
             />
           </ol>
         )
@@ -234,13 +272,12 @@ export function PathTrail({
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => toggle(unit.key)}
-                className={`flex w-full items-center gap-3 border-2 border-b-4 rounded-2xl px-4 py-3 text-left transition-colors ${
-                  isCompleted
+                className={`flex w-full items-center gap-3 border-2 border-b-4 rounded-2xl px-4 py-3 text-left transition-colors ${isCompleted
                     ? 'border-[var(--green-border)] bg-[var(--green-tint)] text-[var(--green-ink)]'
                     : isUpcoming
                       ? 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-secondary)]'
                       : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
-                }`}
+                  }`}
               >
                 <div className="min-w-0 flex-1">
                   <b className="block font-[family-name:var(--font-display)] text-base leading-snug wrap-anywhere">
@@ -275,13 +312,12 @@ export function PathTrail({
 
               {isOpen && (
                 <ol
-                  className={`trail !pb-2 ${
-                    unit.rows[0]?.hasWhiz
+                  className={`trail !pb-2 ${unit.rows[0]?.hasWhiz
                       ? 'whiztop'
                       : unit.rows[0]?.current
                         ? 'pt-7'
                         : 'pt-2'
-                  }`}
+                    }`}
                 >
                   {unit.rows.map((item, idx) => (
                     <TrailStageRow
@@ -294,6 +330,7 @@ export function PathTrail({
                       prop={whizProp}
                       whizAt={whizAt}
                       whizPlants={whizPlants}
+                      onOpenNode={handleOpenNode}
                     />
                   ))}
                 </ol>
@@ -302,6 +339,83 @@ export function PathTrail({
           );
         })}
       </div>
+
+      <Sheet dialogRef={gateDialog} label={resuming ? 'Pick up where you left off?' : 'Replace your unfinished quiz?'}>
+        {pending && activeSlot && (
+          <>
+            <h2>{resuming ? 'Pick up where you left off?' : 'Replace your unfinished quiz?'}</h2>
+            <p className="sub mt-1.5">
+              {resuming
+                ? `You paused this stage after ${activeSlot.answered} of ${activeSlot.total} questions. Resume or restart from scratch.`
+                : `You have an unfinished quiz${activeSlot.title ? ` in ${activeSlot.title}` : ''} (${activeSlot.answered} of ${activeSlot.total} questions). Starting this will discard that progress.`}
+            </p>
+            <div className="actions mt-5">
+              {resuming ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => {
+                      const href = pending.targetHref;
+                      closeSheet();
+                      router.push(href);
+                    }}
+                  >
+                    Resume (Question {activeSlot.answered + 1} of {activeSlot.total})
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      outbox.keep(activeKey(userId, pending.targetKey), null);
+                      const href = pending.targetHref;
+                      closeSheet();
+                      router.push(href);
+                    }}
+                  >
+                    Restart from scratch
+                  </button>
+                  <button type="button" className="btn" onClick={closeSheet}>
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => {
+                      const chapter = activeSlot.chapterId;
+                      closeSheet();
+                      router.push(`/quiz?chapter=${chapter}`);
+                    }}
+                  >
+                    Continue {activeSlot.title || 'unfinished quiz'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      if (pending.gate.kind === 'overwrite') {
+                        pending.gate.slots.forEach(s => outbox.keep(s.key, null));
+                      }
+                      outbox.keep(activeKey(userId, pending.targetKey), null);
+                      const href = pending.targetHref;
+                      closeSheet();
+                      router.push(href);
+                    }}
+                  >
+                    Start new &amp; discard old
+                  </button>
+                  <button type="button" className="btn" onClick={closeSheet}>
+                    Cancel
+                  </button>
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </Sheet>
     </div>
   );
 }
