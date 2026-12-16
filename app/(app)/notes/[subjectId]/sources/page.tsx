@@ -6,7 +6,7 @@ import { mayGenerate } from '@/lib/core-client';
 import { isUuid } from '@/lib/db';
 import { exec } from '@/lib/jobs-server';
 import { subjectSources, usedBytes } from '@/lib/notes-db';
-import { latestNotesJobs } from '@/lib/notes-gen';
+import { latestJobs } from '@/lib/notes-gen';
 import { storageMeter } from '@/lib/notes-rules';
 
 // Manage sources (owner only): storage, every lecture PDF of the subject, review and delete.
@@ -16,7 +16,9 @@ export default async function ManageSources({ params }: { params: Promise<{ subj
   const data = isUuid(subjectId) ? await subjectSources(user.id, subjectId) : null;
   if (!data) notFound();
   const meter = storageMeter(await usedBytes(user.id));
-  const jobs = mayGenerate(user.email) ? await latestNotesJobs(exec, user.id) : null; // null: the writer is off
+  const on = mayGenerate(user.email); // null jobs: the writer is off
+  const jobs = on ? await latestJobs(exec, user.id, 'notes') : null;
+  const questionJobs = on ? await latestJobs(exec, user.id, 'questions') : null;
   return (
     <main className="flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-6">
       <div className="flex items-center gap-2">
@@ -27,7 +29,7 @@ export default async function ManageSources({ params }: { params: Promise<{ subj
         <h1>Manage sources</h1>
         <p className="sub text-sm">Your lecture PDFs, their notes, and storage.</p>
       </div>
-      <SourceList subjectId={subjectId} sources={data.sources} meter={meter} jobs={jobs} />
+      <SourceList subjectId={subjectId} sources={data.sources} meter={meter} jobs={jobs} questionJobs={questionJobs} />
     </main>
   );
 }

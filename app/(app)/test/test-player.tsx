@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ART } from '@/lib/art';
 import { PASS, answer, newRound, outcome, testScore, type Round } from '@/lib/round';
 import { activeKey } from '@/lib/quiz-outbox';
-import { shuffle } from '@/lib/selection';
+import { shuffle, shuffleOptions } from '@/lib/selection';
 import { scoreLabel, topicVerdicts } from '@/lib/test-block';
 import { Art, focusOnMount, Question, stored, type Question as Q } from '../quiz/quiz';
 import { outbox, testSlot } from '../quiz-sync';
@@ -26,8 +26,10 @@ type Props = {
   hideScores: boolean;
 };
 
-const deal = (questions: Q[]): Game =>
-  ({ round: newRound(crypto.randomUUID(), questions.map(q => q.id), null), questions, startedAt: Date.now() });
+const deal = (questions: Q[]): Game => {
+  const sessionId = crypto.randomUUID();
+  return { round: newRound(sessionId, questions.map(q => q.id), null), questions: shuffleOptions(questions, sessionId), startedAt: Date.now() };
+};
 const noSubscribe = () => () => {};
 
 export function TestPlayer(props: Props) {
@@ -87,7 +89,7 @@ function Player({ userId, subjectId, block, title, backHref, questions, topics, 
       leave();
       return location.reload();
     }
-    setGame(deal(shuffle(game.questions).map(q => ({ ...q, options: shuffle(q.options) }))));
+    setGame(deal(shuffle(game.questions)));
     setIndex(0);
   };
 

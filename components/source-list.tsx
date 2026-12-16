@@ -15,7 +15,7 @@ import { RescanButton } from './rescan-button';
 
 const mb = (bytes: number) => `${Math.max(0.1, Math.round(bytes / MB * 10) / 10)} MB`;
 
-export function SourceList({ subjectId, sources, meter, jobs }: { subjectId: string; sources: SourceRow[]; meter: ReturnType<typeof storageMeter>; jobs: NotesJob[] | null }) {
+export function SourceList({ subjectId, sources, meter, jobs, questionJobs }: { subjectId: string; sources: SourceRow[]; meter: ReturnType<typeof storageMeter>; jobs: NotesJob[] | null; questionJobs: NotesJob[] | null }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [target, setTarget] = useState<SourceRow | null>(null);
@@ -88,6 +88,7 @@ export function SourceList({ subjectId, sources, meter, jobs }: { subjectId: str
                       <button type="button" className="btn small" aria-label={`Delete ${s.title}`} onClick={() => { setTarget(s); setProblem(''); dialog.current?.showModal(); }}>Delete</button>
                     </span>
                     {status === 'reviewed' && jobs && <GenerateNotes documentId={s.id} draftHref={`/notes/${subjectId}/${s.id}/draft`} job={jobs.find(j => j.documentId === s.id)} />}
+                    {s.ready && questionJobs && <GenerateNotes kind="questions" documentId={s.id} draftHref={`/notes/${subjectId}/${s.id}/questions`} job={questionJobs.find(j => j.documentId === s.id)} />}
                   </span>
                 </li>
               );

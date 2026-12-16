@@ -165,12 +165,12 @@ export function notesHandler(sql: Exec, send: typeof chat = chat): Handler {
 
 export type NotesJob = { id: string; documentId: string; status: string; total: number; done: number; pauseReason: string | null; retryAfter: string | null };
 
-// The newest notes job of each of this user's lectures.
-export async function latestNotesJobs(sql: Exec, userId: string): Promise<NotesJob[]> {
+// The newest job of one kind for each of this user's lectures.
+export async function latestJobs(sql: Exec, userId: string, kind: 'notes' | 'questions' = 'notes'): Promise<NotesJob[]> {
   const rows = await sql(
     `select distinct on (document_id) id, document_id, status, total, done, pause_reason, retry_after from generation_jobs
-     where user_id = $1 and kind = 'notes' and document_id is not null order by document_id, created_at desc`,
-    [userId],
+     where user_id = $1 and kind = $2 and document_id is not null order by document_id, created_at desc`,
+    [userId, kind],
   );
   return rows.map(r => ({
     id: r.id as string, documentId: r.document_id as string, status: r.status as string, total: r.total as number, done: r.done as number,

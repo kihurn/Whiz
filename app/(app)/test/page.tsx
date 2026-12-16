@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth/server';
 import { isUuid, loadTestPool } from '@/lib/db';
-import { selectAcross, shuffle } from '@/lib/selection';
+import { selectAcross } from '@/lib/selection';
 import { coveredChapters, FINAL_SIZE, TEST_SIZE } from '@/lib/test-block';
 import { TestPlayer } from './test-player';
 
@@ -20,12 +20,12 @@ export default async function TestPage({ searchParams }: { searchParams: Promise
   const covered = which === null ? null : coveredChapters(ids, which);
   if (!covered) redirect(`/path/${subjectId}`);
 
-  // Dealt and shuffled here. The player keeps what it starts with, so a later refresh cannot swap it.
+  // Dealt here; the player shuffles options from its session id. The player keeps what it starts with, so a later refresh cannot swap it.
   const dealt = selectAcross(
     covered.map(id => test.questions.filter(q => q.chapterId === id)),
     isFinal ? FINAL_SIZE : TEST_SIZE,
     test.seen,
-  ).map(q => ({ id: q.id, prompt: q.prompt, options: shuffle(q.options), correct: q.correct, explanation: q.explanation }));
+  ).map(q => ({ id: q.id, prompt: q.prompt, options: q.options, correct: q.correct, explanation: q.explanation }));
   const titles = new Map(test.path.chapters.map(chapter => [chapter.id, chapter.title]));
 
   return (

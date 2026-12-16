@@ -6,7 +6,7 @@ import {
   cancelJob, claimBatch, createJob, failsJob, getJob, isPauseReason, nextBatchNumber, openJobIds, pauseJob,
   releaseBatch, resumeJob, retryDelayMs, runNextBatch, saveBatch, type Exec,
 } from '../lib/jobs.ts';
-import { latestNotesJobs, notesHandler, planNotes } from '../lib/notes-gen.ts';
+import { latestJobs, notesHandler, planNotes } from '../lib/notes-gen.ts';
 
 test('pause reasons pause, bad output does not', () => {
   for (const r of ['approval_needed', 'gpu_busy', 'queue_busy', 'rate_limited', 'engine_offline', 'unreachable']) assert.equal(isPauseReason(r), true, r);
@@ -178,5 +178,5 @@ dbTest('notes: a second trigger waits, sections are saved once with the batch', 
   const rows = await sql(`select batch_number, position::int, heading, source_pages, check_flag, status, body from note_sections where job_id = $1`, [id]);
   assert.deepEqual(rows.map(r => [r.batch_number, r.position, r.heading, r.source_pages, r.check_flag, r.status]), [[1, 1, 'Myelin', [2], false, 'draft']]);
   assert.deepEqual((rows[0].body as { bullets: string[] }).bullets, ['Myelin speeds up impulses.']);
-  assert.deepEqual((await latestNotesJobs(sql, u)).map(j => [j.id, j.documentId, j.done, j.total]), [[id, documentId, 1, 2]]);
+  assert.deepEqual((await latestJobs(sql, u)).map(j => [j.id, j.documentId, j.done, j.total]), [[id, documentId, 1, 2]]);
 });

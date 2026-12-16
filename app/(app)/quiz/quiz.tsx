@@ -13,7 +13,7 @@ import { activeKey, staleGame } from '@/lib/quiz-outbox';
 import { entry, savedSlots, type Entry } from '@/lib/quiz-slot';
 import { STAGE_HEARTS, answer, heartsLeft, newRound, outcome, resultCue, streak, type Round } from '@/lib/round';
 import type { QuestionSource } from '@/lib/notes-view';
-import { shuffle } from '@/lib/selection';
+import { shuffle, shuffleOptions } from '@/lib/selection';
 import { outbox } from '../quiz-sync';
 import { useStudyTime } from '../use-study-time';
 import type { Finished, saveQuiz } from './actions';
@@ -45,11 +45,12 @@ type Props = {
 };
 
 function deal(questions: Question[], title: string): Game {
-  return { round: newRound(crypto.randomUUID(), questions.map(q => q.id), STAGE_HEARTS), questions, startedAt: Date.now(), title };
+  const sessionId = crypto.randomUUID();
+  return { round: newRound(sessionId, questions.map(q => q.id), STAGE_HEARTS), questions: shuffleOptions(questions, sessionId), startedAt: Date.now(), title };
 }
 
 // The same questions again, in another order, for when the server cannot give a new set.
-const reshuffled = (questions: Question[]) => shuffle(questions).map(q => ({ ...q, options: shuffle(q.options) }));
+const reshuffled = (questions: Question[]) => shuffle(questions);
 
 // The game a reload resumes: mid-round, or a finished one still showing its results.
 export function stored(key: string): Game | null {

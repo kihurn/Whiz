@@ -85,7 +85,7 @@ export async function nextBatchNumber(sql: Exec, jobId: string): Promise<number 
 
 // ONE statement (one transaction): the batch must still be running under the caller's unexpired lease.
 // Writes the result, marks it done and bumps jobs.done. Returns false for an expired lease or a repeat save.
-// A result with `sections` (draft notes) is written to note_sections by the same statement.
+// A result with `sections` (draft notes) or `questions` (draft questions) is written out by the same statement.
 export async function saveBatch(sql: Exec, jobId: string, batchNumber: number, token: string, result: unknown): Promise<boolean> {
   const rows = await sql(
     `with b as (
@@ -105,7 +105,16 @@ export async function saveBatch(sql: Exec, jobId: string, batchNumber: number, t
          array(select p::int from jsonb_array_elements_text(s.value->'sourcePages') p), (s.value->>'checkFlag')::boolean, s.value->>'checkReason'
        from j, jsonb_array_elements(coalesce($4::jsonb->'sections', '[]'::jsonb)) with ordinality as s(value, position)
        where j.document_id is not null
-       on conflict (job_id, batch_number, position) do nothing)
+       on conflict (job_id, batch_number, position) do nothing),
+     q as (
+       insert into questions (chapter_id, legacy_id, type, prompt, options, correct_answer, explanation, difficulty, status, source, source_ref)
+       select d.chapter_id, 'gen:' || j.id || ':' || ($2::int) || ':' || s.position, s.value->>'type', s.value->>'prompt',
+         nullif(s.value->'options', 'null'::jsonb), s.value->>'correctAnswer', s.value->>'explanation',
+         (s.value->>'difficulty')::smallint, 'draft', 'generated', s.value->'sourceRef'
+       from j join documents d on d.id = j.document_id,
+         jsonb_array_elements(coalesce($4::jsonb->'questions', '[]'::jsonb)) with ordinality as s(value, position)
+       where d.chapter_id is not null
+       on conflict (chapter_id, legacy_id) do nothing)
      select id from j`,
     [jobId, batchNumber, token, JSON.stringify(result ?? null)],
   );
