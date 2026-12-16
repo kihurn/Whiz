@@ -2,11 +2,12 @@ import 'server-only';
 import { db } from './db';
 import { mayGenerate } from './core-client';
 import { createJob, getJob, openJobIds, resumeJob, runNextBatch, type Exec, type Handler } from './jobs';
+import { notesHandler } from './notes-gen';
 
 export const exec: Exec = async (text, values = []) => (await db().query(text, values)) as Record<string, unknown>[];
 
-// Per job kind. E3 registers the notes writer here.
-const handlers: Record<string, Handler> = {};
+// Per job kind.
+const handlers: Record<string, Handler> = { notes: notesHandler(exec) };
 
 // Starting a job is for the owner only, and only while the generator is on.
 export async function startJob(email: string, job: Parameters<typeof createJob>[1]): Promise<string | null> {

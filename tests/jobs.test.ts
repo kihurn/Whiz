@@ -6,6 +6,7 @@ import {
   cancelJob, claimBatch, createJob, failsJob, getJob, isPauseReason, nextBatchNumber, openJobIds, pauseJob,
   releaseBatch, resumeJob, retryDelayMs, runNextBatch, saveBatch, type Exec,
 } from '../lib/jobs.ts';
+import { latestNotesJobs, notesHandler, planNotes } from '../lib/notes-gen.ts';
 
 test('pause reasons pause, bad output does not', () => {
   for (const r of ['approval_needed', 'gpu_busy', 'queue_busy', 'rate_limited', 'engine_offline', 'unreachable']) assert.equal(isPauseReason(r), true, r);
@@ -22,7 +23,7 @@ test('a job fails only after 3 bad outputs', () => {
   assert.deepEqual([0, 1, 2, 3].map(failsJob), [false, false, false, true]);
 });
 
-// The SQL tests need a database with migration 0005. Each runs in a transaction that is rolled back.
+// The SQL tests need a database with migrations up to 0007. Each runs in a transaction that is rolled back.
 // Run: node --env-file=.env.local --test tests/jobs.test.ts
 const url = process.env.DATABASE_URL;
 const dbTest = (name: string, fn: (sql: Exec, userId: string) => Promise<void>) =>
@@ -148,4 +149,34 @@ dbTest('cancel stops a job; release gives a batch back', async (sql, u) => {
   assert.equal(await cancelJob(sql, id), true);
   assert.equal((await getJob(sql, id))?.status, 'failed');
   assert.equal(await cancelJob(sql, id), false);
+});
+
+dbTest('notes: a second trigger waits, sections are saved once with the batch', async (sql, u) => {
+  const [subject] = await sql(`insert into subjects (user_id, name) values ($1, 'Notes test') returning id`, [u]);
+  const [doc] = await sql(
+    `insert into documents (user_id, subject_id, title, blob_path, file_hash, pages, bytes) values ($1, $2, 't', 'p', 'h', 2, 1) returning id`,
+    [u, subject.id],
+  );
+  const documentId = doc.id as string;
+  await sql(
+    `insert into note_pages (document_id, page_no, text, source, quality) values
+     ($1, 2, 'Myelin is the fatty sheath that covers the axons of some neurons and speeds up impulses.', 'layer', 1)`,
+    [documentId],
+  );
+  const groups = await planNotes(sql, u, documentId);
+  assert.deepEqual(groups, [[2]]);
+  assert.deepEqual(await planNotes(sql, 'somebody-else', documentId), []);
+  const id = await createJob(sql, { userId: u, documentId, kind: 'notes', total: 2, params: { groups: [...groups, ...groups] } });
+  const answer = {
+    sections: [{ heading: 'Myelin', paragraphs: [], bullets: ['Myelin speeds up impulses.'], keyTerms: [], tables: [], sourcePages: [2] }],
+  };
+  const handler = notesHandler(sql, async <T>() => answer as T);
+  const held = (await claimBatch(sql, id, 1))!;
+  assert.equal(await runNextBatch(sql, id, handler), 'idle'); // batch 2 waits for batch 1
+  await releaseBatch(sql, id, 1, held.token, false);
+  assert.equal(await runNextBatch(sql, id, handler), 'saved');
+  const rows = await sql(`select batch_number, position::int, heading, source_pages, check_flag, status, body from note_sections where job_id = $1`, [id]);
+  assert.deepEqual(rows.map(r => [r.batch_number, r.position, r.heading, r.source_pages, r.check_flag, r.status]), [[1, 1, 'Myelin', [2], false, 'draft']]);
+  assert.deepEqual((rows[0].body as { bullets: string[] }).bullets, ['Myelin speeds up impulses.']);
+  assert.deepEqual((await latestNotesJobs(sql, u)).map(j => [j.id, j.documentId, j.done, j.total]), [[id, documentId, 1, 2]]);
 });

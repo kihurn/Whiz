@@ -85,17 +85,28 @@ export async function nextBatchNumber(sql: Exec, jobId: string): Promise<number 
 
 // ONE statement (one transaction): the batch must still be running under the caller's unexpired lease.
 // Writes the result, marks it done and bumps jobs.done. Returns false for an expired lease or a repeat save.
+// A result with `sections` (draft notes) is written to note_sections by the same statement.
 export async function saveBatch(sql: Exec, jobId: string, batchNumber: number, token: string, result: unknown): Promise<boolean> {
   const rows = await sql(
     `with b as (
        update generation_batches set status = 'done', result = $4::jsonb, lease_until = null
        where job_id = $1 and batch_number = $2 and status = 'running' and lease_token = $3 and lease_until > now()
-       returning job_id)
-     update generation_jobs set done = done + 1, updated_at = now(),
-       status = case when done + 1 >= total then 'done' else 'running' end,
-       pause_reason = null, retry_after = null
-     where id in (select job_id from b) and status in ('queued', 'running')
-     returning id`,
+       returning job_id),
+     j as (
+       update generation_jobs set done = done + 1, updated_at = now(),
+         status = case when done + 1 >= total then 'done' else 'running' end,
+         pause_reason = null, retry_after = null
+       where id in (select job_id from b) and status in ('queued', 'running')
+       returning id, document_id),
+     n as (
+       insert into note_sections (document_id, job_id, batch_number, position, heading, body, source_pages, check_flag, check_reason)
+       select j.document_id, j.id, $2, s.position, s.value->>'heading',
+         jsonb_build_object('paragraphs', s.value->'paragraphs', 'bullets', s.value->'bullets', 'keyTerms', s.value->'keyTerms', 'tables', s.value->'tables'),
+         array(select p::int from jsonb_array_elements_text(s.value->'sourcePages') p), (s.value->>'checkFlag')::boolean, s.value->>'checkReason'
+       from j, jsonb_array_elements(coalesce($4::jsonb->'sections', '[]'::jsonb)) with ordinality as s(value, position)
+       where j.document_id is not null
+       on conflict (job_id, batch_number, position) do nothing)
+     select id from j`,
     [jobId, batchNumber, token, JSON.stringify(result ?? null)],
   );
   return rows.length > 0;
@@ -166,6 +177,9 @@ export type StepResult = 'saved' | 'finished' | 'paused' | 'failed' | 'idle' | '
 export async function runNextBatch(sql: Exec, jobId: string, handler: Handler): Promise<StepResult> {
   const job = await getJob(sql, jobId);
   if (!job || (job.status !== 'queued' && job.status !== 'running')) return 'stopped';
+  // One batch of a job at a time: a second trigger waits while a lease is live.
+  const live = await sql(`select 1 from generation_batches where job_id = $1 and status = 'running' and lease_until >= now()`, [jobId]);
+  if (live.length) return 'idle';
   const number = await nextBatchNumber(sql, jobId);
   const claim = number === null ? null : await claimBatch(sql, jobId, number);
   if (number === null || !claim) return 'idle';
