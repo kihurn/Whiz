@@ -70,7 +70,7 @@ export function GenerateNotes({ documentId, job: first }: { documentId: string; 
         <>
           <span className="pbar w-full" role="progressbar" aria-label="Writing notes" aria-valuemin={0} aria-valuemax={job.total} aria-valuenow={job.done}><i style={{ width: `${(job.done / Math.max(1, job.total)) * 100}%` }} /></span>
           <span className="sub text-sm" role="status">
-            {job.status === 'paused' ? `Paused at ${job.done} of ${job.total}. ${PAUSED[job.pauseReason ?? ''] ?? ''}` : `Writing draft notes: ${job.done} of ${job.total} parts done. Keep this page open.`}
+            {job.status === 'paused' ? `Paused at ${job.done} of ${job.total}. ${PAUSED[job.pauseReason ?? ''] ?? 'Press Resume to continue.'}` : `Writing draft notes: ${job.done} of ${job.total} parts done. Keep this page open.`}
           </span>
           {job.status === 'paused' && <button type="button" className="btn small" onClick={() => void resume()}>Resume</button>}
         </>
