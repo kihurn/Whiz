@@ -1,12 +1,9 @@
-```markdown
 <div align="center">
-  <img src="public/mascot/whiz.svg" alt="Whiz Mascot" width="110" />
+  <img src="public/mascot/peek.svg" alt="Whiz Mascot" width="120" />
   <br />
-  <img src="public/logo.svg" alt="Whiz Logo" width="160" />
+  <img src="public/mascot/wordmark.svg" alt="Whiz" width="190" />
   <p><strong>A gentle, chapter-grouped study path with spaced mastery, structured notes, and flashcards.</strong></p>
 </div>
-
----
 
 ## Overview
 
