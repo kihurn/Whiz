@@ -6,7 +6,7 @@ import { WhizOnPath } from '@/components/whiz-on-path';
 import { ART, type Decor } from '@/lib/art';
 import { isOwner, requireUser } from '@/lib/auth/server';
 import { isUuid, loadPath } from '@/lib/db';
-import { buildPath, groupConsecutiveChapters, nextStage, openStages, pathProgress, type Node } from '@/lib/path';
+import { buildPath, groupConsecutiveChapters, nextStage, openStages, pathProgress, recentActivityKey, type Node } from '@/lib/path';
 import { MASTER_CLEARS, stageStatus, type Status } from '@/lib/progress';
 import { BackLink } from '@/components/back-link';
 import { RememberSubject } from '@/components/remember-subject';
@@ -71,6 +71,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
 
   const prog = pathProgress(subject.chapters, mastered, subject.passed, ids.filter(id => statuses[id] === 'refresh').length);
   const nodes: Node[] = ids.length ? buildPath(subject.chapters) : [];
+  const recentKey = recentActivityKey(nodes, subject.progress, subject.recentSessions);
   // The lit part of the path reaches the current stage or the furthest one cleared.
   const reached = current === null
     ? nodes.length - 1
@@ -136,7 +137,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     const groups = groupConsecutiveChapters(subject.chapters);
     const nodeItems = nodes.map((node, index) => ({ ...view(node), shadowed: index > reached, rawNode: node }));
     const whizPlants = nodeItems.flatMap(item => ('look' in item && item.look ? [item.look] : []));
-    const whizKey = current ?? nodeItems[0]?.key;
+    const whizKey = recentKey ?? current ?? nodeItems[0]?.key;
     const trainArt = ART.train();
 
     const makeDecor = (rowIdx: number, flip: boolean): Pick<ChapterUnit['rows'][number], 'topBed' | 'bottomBed' | 'scatter'> => ({
@@ -261,7 +262,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
 
   // Legacy bottom-up trail for subjects whose stages have not been organized into chapters yet.
   const rows = nodes.map((node, index) => ({ ...view(node), shadowed: index > reached })).reverse();
-  const whiz = { at: current ?? rows[0]?.key, plants: rows.flatMap(item => 'look' in item && item.look ? [item.look] : []) };
+  const whiz = { at: recentKey ?? current ?? rows[0]?.key, plants: rows.flatMap(item => 'look' in item && item.look ? [item.look] : []) };
 
   const row = (item: (typeof rows)[number], index: number) => {
     const flip = index % 2 === 1;

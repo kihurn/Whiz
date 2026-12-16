@@ -45,7 +45,7 @@ export function isUuid(value: unknown): value is string {
 // Everything the path screen shows. Null when the subject does not exist.
 export async function loadPath(userId: string, subjectId: string) {
   const sql = db();
-  const [subjects, chapters, progress, sessions, users] = await Promise.all([
+  const [subjects, chapters, progress, sessions, recent, users] = await Promise.all([
     sql`select name from subjects where id = ${subjectId}`,
     sql`select c.id, c.title, c.unit_title from chapters c join subjects s on s.id = c.subject_id
       where s.id = ${subjectId} order by c.order_index, c.id`,
@@ -55,6 +55,9 @@ export async function loadPath(userId: string, subjectId: string) {
     sql`select kind, covered_chapter_ids from quiz_sessions
       where user_id = ${userId} and subject_id = ${subjectId} and kind in ('test', 'final')
         and finished_at is not null and score >= ${PASS}`,
+    sql`select kind, chapter_id, block, finished_at from quiz_sessions
+      where user_id = ${userId} and subject_id = ${subjectId} and finished_at is not null
+      order by finished_at desc limit 10`,
     sql`select timezone from users where id = ${userId}`,
   ]);
   if (!subjects[0]) return null;
@@ -71,6 +74,12 @@ export async function loadPath(userId: string, subjectId: string) {
       skipped: row.skipped as boolean,
     })),
     passed: sessions.map(row => ({ kind: row.kind as 'test' | 'final', covered: (row.covered_chapter_ids as string[] | null) ?? [] })),
+    recentSessions: recent.map(row => ({
+      kind: row.kind as 'stage' | 'test' | 'final',
+      chapterId: (row.chapter_id as string | null) ?? null,
+      block: (row.block as number | null) ?? null,
+      at: new Date(row.finished_at as string | Date),
+    })),
     timeZone: (users[0]?.timezone as string) ?? 'Asia/Kuala_Lumpur',
   };
 }

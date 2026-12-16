@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockSizes, buildPath, unlocked, nextStage, passedTests, coverage, stageIndexInChapter } from '../lib/path.ts';
+import { blockSizes, buildPath, unlocked, nextStage, passedTests, coverage, recentActivityKey, stageIndexInChapter } from '../lib/path.ts';
 
 const ids = ['a', 'b', 'c', 'd'];
 const open = (...args: Parameters<typeof unlocked>) => [...unlocked(...args)];
@@ -93,11 +93,42 @@ test('the next stage is the lowest open one with under two clears', () => {
   assert.equal(nextStage(['a', 'b', 'c', 'd', 'e'], open, statuses), 'd');
 });
 
-test('with nothing new open, a refresh comes before a part-done stage', () => {
-  const open = new Set(['a', 'b', 'c']);
-  assert.equal(nextStage(['a', 'b', 'c'], open, { a: 'getting-there', b: 'refresh', c: 'mastered' }), 'b');
-  assert.equal(nextStage(['a', 'b', 'c'], open, { a: 'getting-there', b: 'mastered', c: 'mastered' }), 'a');
-  assert.equal(nextStage(['a'], open, { a: 'mastered' }), null);
+test('with nothing new open, a refresh comes before a part-done stage, and picks the latest stage', () => {
+  const open = new Set(['a', 'b', 'c', 'd']);
+  assert.equal(nextStage(['a', 'b', 'c'], new Set(['a', 'b', 'c']), { a: 'getting-there', b: 'refresh', c: 'mastered' }), 'b');
+  assert.equal(nextStage(['a', 'b', 'c'], new Set(['a', 'b', 'c']), { a: 'getting-there', b: 'mastered', c: 'mastered' }), 'a');
+  assert.equal(nextStage(['a'], new Set(['a']), { a: 'mastered' }), null);
+  assert.equal(nextStage(['a', 'b', 'c', 'd'], open, { a: 'getting-there', b: 'getting-there', c: 'getting-there', d: 'getting-there' }), 'd');
+  assert.equal(nextStage(['a', 'b', 'c', 'd'], open, { a: 'getting-there', b: 'not-started', c: 'getting-there', d: 'not-started' }), 'd');
+});
+
+test('recentActivityKey picks the newest session or clear timestamp that still exists on the path', () => {
+  const nodes = buildPath(['a', 'b', 'c', 'd']);
+  assert.equal(
+    recentActivityKey(
+      nodes,
+      [
+        { chapterId: 'a', clears: [new Date('2026-12-16T01:00:00Z')] },
+        { chapterId: 'c', clears: [new Date('2026-12-16T03:00:00Z')] },
+      ],
+      [
+        { kind: 'stage', chapterId: 'deleted', block: null, at: new Date('2026-12-16T05:00:00Z') },
+        { kind: 'test', chapterId: null, block: 0, at: new Date('2026-12-16T04:00:00Z') },
+      ],
+    ),
+    'test-0',
+  );
+  assert.equal(
+    recentActivityKey(
+      nodes,
+      [
+        { chapterId: 'a', clears: [new Date('2026-12-16T01:00:00Z')] },
+        { chapterId: 'c', clears: [new Date('2026-12-16T03:00:00Z')] },
+      ],
+    ),
+    'c',
+  );
+  assert.equal(recentActivityKey(nodes, []), null);
 });
 
 import { pathProgress } from '../lib/path.ts';

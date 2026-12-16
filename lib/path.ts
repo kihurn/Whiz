@@ -112,10 +112,52 @@ export function passedTests(chapterIds: string[], sessions: PassedTest[]): strin
     .filter(covered => covered.length > 0);
 }
 
-// The stage that carries the "Next" bubble: new ground first, then a refresh, then a part-done stage.
+// The stage that carries the "Next" bubble: start at Stage 1 if nothing is started yet,
+// otherwise the latest open unstarted stage, then latest learning, refresh, or getting-there stage.
 export function nextStage(chapterIds: string[], open: Set<string>, statuses: Record<string, Status>): string | null {
-  const first = (...wanted: Status[]) => chapterIds.find(id => open.has(id) && wanted.includes(statuses[id]));
-  return first('not-started', 'learning') ?? first('refresh') ?? first('getting-there') ?? null;
+  const anyStarted = chapterIds.some(id => statuses[id] && statuses[id] !== 'not-started');
+  const unstarted = anyStarted
+    ? chapterIds.findLast(id => open.has(id) && statuses[id] === 'not-started')
+    : chapterIds.find(id => open.has(id) && statuses[id] === 'not-started');
+  const last = (wanted: Status) => chapterIds.findLast(id => open.has(id) && statuses[id] === wanted);
+  return unstarted ?? last('learning') ?? last('refresh') ?? last('getting-there') ?? null;
+}
+
+export type ActivitySession = {
+  kind: 'stage' | 'test' | 'final';
+  chapterId: string | null;
+  block: number | null;
+  at: Date;
+};
+
+// Key of the path node (stage id, `test-<block>`, or `final`) with the most recent activity.
+export function recentActivityKey(
+  nodes: Node[],
+  progress: { chapterId: string; clears: Date[] }[],
+  sessions: ActivitySession[] = [],
+): string | null {
+  const validKeys = new Set(
+    nodes.map(n => (n.kind === 'stage' ? n.chapterId : n.kind === 'final' ? 'final' : `test-${n.block}`)),
+  );
+  for (const s of [...sessions].sort((a, b) => b.at.getTime() - a.at.getTime())) {
+    const key = s.kind === 'stage'
+      ? s.chapterId
+      : s.kind === 'final'
+        ? 'final'
+        : s.block !== null
+          ? `test-${s.block}`
+          : null;
+    if (key && validKeys.has(key)) return key;
+  }
+  let latest: { key: string; at: number } | null = null;
+  for (const row of progress) {
+    if (!validKeys.has(row.chapterId)) continue;
+    for (const d of row.clears) {
+      const t = d.getTime();
+      if (!latest || t > latest.at) latest = { key: row.chapterId, at: t };
+    }
+  }
+  return latest?.key ?? null;
 }
 
 // unlocked() from what loadPath returns: the same inputs the path page gives it.

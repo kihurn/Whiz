@@ -179,7 +179,7 @@ export function PathTrail({
   whizPlants: PlantLook[];
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(units.map(u => [u.key, u.state === 'active'])),
+    Object.fromEntries(units.map(u => [u.key, u.state === 'active' || u.rows.some(r => r.hasWhiz)])),
   );
 
   const toggle = (key: string) => {
