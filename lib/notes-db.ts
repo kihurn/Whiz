@@ -97,23 +97,55 @@ export async function unreadDocuments() {
   return rows.map(r => ({ id: r.id as string, title: r.title as string, pages: r.pages as number }));
 }
 
-export type StageNotes = { chapterId: string; title: string; doc: { id: string; pages: number; saved: number; flagged: number; reviewed: boolean; ready: boolean } | null };
+export type StageNotes = {
+  chapterId: string;
+  title: string;
+  chapterTitle: string;
+  doc: { id: string; pages: number; saved: number; flagged: number; reviewed: boolean; ready: boolean } | null;
+};
 
 // The subject's stages, each with its lecture if it has one. Null when the subject does not exist.
 export async function subjectStages(subjectId: string) {
   const sql = db();
   const [subject] = await sql`select name from subjects where id = ${subjectId}`;
   if (!subject) return null;
-  const rows = await sql`select c.id as chapter_id, c.title, d.id as doc_id, d.pages, d.reviewed, exists (select 1 from note_sections x where x.document_id = d.id) as ready,
+  const rows = await sql`select c.id as chapter_id, c.title, coalesce(nullif(trim(c.unit_title), ''), c.title) as chapter_title,
+      d.id as doc_id, d.pages, d.reviewed, exists (select 1 from note_sections x where x.document_id = d.id) as ready,
       (select count(*) from note_pages n where n.document_id = d.id)::int as saved,
       (select count(*) from note_pages n where n.document_id = d.id and n.source in ('layer', 'ocr') and n.quality < 0.5)::int as flagged
     from chapters c left join documents d on d.chapter_id = c.id
-    where c.subject_id = ${subjectId} order by c.order_index`;
+    where c.subject_id = ${subjectId} order by c.order_index, c.id`;
   const stages: StageNotes[] = rows.map(r => ({
-    chapterId: r.chapter_id as string, title: r.title as string,
+    chapterId: r.chapter_id as string,
+    title: r.title as string,
+    chapterTitle: r.chapter_title as string,
     doc: r.doc_id ? { id: r.doc_id as string, pages: r.pages as number, saved: r.saved as number, flagged: r.flagged as number, reviewed: r.reviewed as boolean, ready: r.ready as boolean } : null,
   }));
   return { name: subject.name as string, stages };
+}
+
+export async function loadChapterDocuments(subjectId: string, chapterTitle: string) {
+  const sql = db();
+  const [subject] = await sql`select name from subjects where id = ${subjectId}`;
+  if (!subject) return null;
+  const docs = await sql`select c.id as chapter_id, c.title as stage_title, d.id as doc_id, d.pages, d.reviewed, d.blob_path
+    from chapters c
+    left join documents d on d.chapter_id = c.id
+    where c.subject_id = ${subjectId}
+      and coalesce(nullif(trim(c.unit_title), ''), c.title) = ${chapterTitle}
+    order by c.order_index, c.id`;
+  if (docs.length === 0) return null;
+  return {
+    subjectName: subject.name as string,
+    chapterTitle,
+    items: docs.map(d => ({
+      chapterId: d.chapter_id as string,
+      stageTitle: d.stage_title as string,
+      docId: (d.doc_id as string | null) ?? null,
+      pages: (d.pages as number | null) ?? 0,
+      hasPdf: d.blob_path ? !(d.blob_path as string).startsWith('imported:') : false,
+    })),
+  };
 }
 
 export type SourceRow = { id: string; title: string; pages: number; saved: number; flagged: number; reviewed: boolean; ready: boolean; bytes: number; hasPdf: boolean };

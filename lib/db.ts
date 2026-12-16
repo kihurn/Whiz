@@ -2,7 +2,7 @@ import 'server-only';
 import { neon } from '@neondatabase/serverless';
 import { missedIds } from './missed.ts';
 import type { QuestionSource } from './notes-view.ts';
-import { answerText, PASS, type Round } from './round.ts';
+import { formatQuestionAnswer, PASS, type QuestionKind, type QuizQuestion, type Round } from './round.ts';
 
 // Created per call so that a build without DATABASE_URL can still load this module.
 export function db() {
@@ -47,7 +47,7 @@ export async function loadPath(userId: string, subjectId: string) {
   const sql = db();
   const [subjects, chapters, progress, sessions, users] = await Promise.all([
     sql`select name from subjects where id = ${subjectId}`,
-    sql`select c.id, c.title from chapters c join subjects s on s.id = c.subject_id
+    sql`select c.id, c.title, c.unit_title from chapters c join subjects s on s.id = c.subject_id
       where s.id = ${subjectId} order by c.order_index, c.id`,
     sql`select p.chapter_id, p.clear_times, p.skipped from chapter_progress p
       join chapters c on c.id = p.chapter_id
@@ -60,7 +60,11 @@ export async function loadPath(userId: string, subjectId: string) {
   if (!subjects[0]) return null;
   return {
     name: subjects[0].name as string,
-    chapters: chapters as { id: string; title: string }[],
+    chapters: chapters.map(row => ({
+      id: row.id as string,
+      title: row.title as string,
+      unitTitle: (row.unit_title as string | null) ?? null,
+    })),
     progress: progress.map(row => ({
       chapterId: row.chapter_id as string,
       clears: (row.clear_times as (string | Date)[]).map(time => new Date(time)),
@@ -107,41 +111,131 @@ export async function loadCards(userId: string, chapterIds: string[]) {
   };
 }
 
+function hydrateQuestion(row: Record<string, unknown>): QuizQuestion | null {
+  const type = row.type as QuestionKind;
+  const id = row.id as string;
+  const prompt = row.prompt as string;
+  const explanation = (row.explanation as string | null) ?? null;
+  const difficulty = (row.difficulty as 1 | 2 | 3) ?? 2;
+  const source = (row.source as QuestionSource | null) ?? null;
+
+  if (type === 'structured') {
+    const modelAnswer = (row.model_answer as string | null) ?? '';
+    const mp = row.marking_points as { marks?: unknown; keyPoints?: unknown } | string[] | null;
+    let keyPoints: string[] = [];
+    let marks = 1;
+    if (Array.isArray(mp)) {
+      keyPoints = mp.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
+      marks = Math.max(1, keyPoints.length);
+    } else if (mp && typeof mp === 'object') {
+      if (Array.isArray(mp.keyPoints)) {
+        keyPoints = mp.keyPoints.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
+      }
+      marks = typeof mp.marks === 'number' && mp.marks > 0 ? mp.marks : Math.max(1, keyPoints.length);
+    }
+    if (keyPoints.length === 0 && modelAnswer) keyPoints = [modelAnswer];
+    if (!modelAnswer && keyPoints.length === 0) return null;
+    return {
+      id,
+      type: 'structured',
+      prompt,
+      options: [],
+      correct: 'rubric',
+      explanation,
+      difficulty,
+      source,
+      marks,
+      modelAnswer,
+      keyPoints,
+    };
+  }
+
+  if (type === 'matching') {
+    const opts = row.options as { left?: { id: string; text: string }[]; right?: { id: string; text: string }[] } | null;
+    const correct = (row.correct_answer as string | null) ?? '';
+    if (!opts || !Array.isArray(opts.left) || !Array.isArray(opts.right) || opts.left.length < 2 || !correct) return null;
+    return {
+      id,
+      type: 'matching',
+      prompt,
+      options: [],
+      leftItems: opts.left,
+      rightItems: opts.right,
+      correct,
+      explanation,
+      difficulty,
+      source,
+    };
+  }
+
+  if (type === 'cloze') {
+    const opts = row.options as { template?: string; blanks?: string[]; distractors?: string[] } | null;
+    if (!opts || typeof opts.template !== 'string' || !Array.isArray(opts.blanks) || opts.blanks.length === 0) return null;
+    const distractors = Array.isArray(opts.distractors) ? opts.distractors : [];
+    const bank = [...opts.blanks, ...distractors].map((text, idx) => ({ id: `w${idx}`, text }));
+    return {
+      id,
+      type: 'cloze',
+      prompt,
+      options: [],
+      template: opts.template,
+      blanks: opts.blanks,
+      distractors,
+      bank,
+      correct: JSON.stringify(opts.blanks),
+      explanation,
+      difficulty,
+      source,
+    };
+  }
+
+  const options = row.options as { id: string; text: string }[] | null;
+  const correct = row.correct_answer as string | null;
+  if (!Array.isArray(options) || options.length < 2 || !correct) return null;
+  return {
+    id,
+    type: type === 'multi' || type === 'scenario' ? type : 'mcq',
+    prompt,
+    options,
+    correct,
+    explanation,
+    difficulty,
+    multi: type === 'multi',
+    source,
+  };
+}
+
 // A stage round's chapter: its path (for lock and status) and every question a round may draw.
 // Null when the chapter does not exist.
 export async function loadStage(userId: string, chapterId: string) {
   const sql = db();
-  const chapters = await sql`select c.subject_id, c.title from chapters c where c.id = ${chapterId}`;
+  const chapters = await sql`select c.subject_id, c.title, c.unit_title from chapters c where c.id = ${chapterId}`;
   if (!chapters[0]) return null;
   const subjectId = chapters[0].subject_id as string;
-  const [path, questions] = await Promise.all([
+  const [path, rawQuestions] = await Promise.all([
     loadPath(userId, subjectId),
     // `source`: the notes section a question points at, else one holding its page, else none.
-    sql`select q.id, q.type, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty,
+    sql`select q.id, q.type, q.prompt, q.options, q.correct_answer, q.model_answer, q.marking_points, q.explanation, q.difficulty,
         (select jsonb_build_object('sectionId', x.id, 'pageNumber', (q.source_ref->>'pageNumber')::int)
           from note_sections x join documents d on d.id = x.document_id
           where d.chapter_id = q.chapter_id
             and (q.source_ref->>'pageNumber')::int = any(x.source_pages)
           order by (x.id::text = q.source_ref->>'sectionId') desc, x.batch_number, x.position limit 1) as source
       from questions q
-      where q.chapter_id = ${chapterId} and q.type in ('mcq', 'scenario', 'multi') and q.status = 'approved' and not q.is_bonus
-        and q.options is not null and q.correct_answer is not null`,
+      where q.chapter_id = ${chapterId}
+        and q.type in ('mcq', 'scenario', 'multi', 'structured', 'matching', 'cloze')
+        and q.status = 'approved' and not q.is_bonus`,
   ]);
   if (!path) return null;
+  const questions = rawQuestions
+    .map(r => hydrateQuestion(r as Record<string, unknown>))
+    .filter((q): q is QuizQuestion => q !== null);
   return {
     subjectId,
     title: chapters[0].title as string,
+    unitTitle: (chapters[0].unit_title as string | null) ?? null,
     path,
-    questions: questions.map(row => ({
-      id: row.id as string,
-      prompt: row.prompt as string,
-      options: row.options as { id: string; text: string }[],
-      correct: row.correct_answer as string,
-      explanation: row.explanation as string | null,
-      difficulty: row.difficulty as 1 | 2 | 3,
-      multi: row.type === 'multi',
-      source: row.source as QuestionSource | null,
-    })),
+    questions,
   };
 }
 
@@ -170,13 +264,13 @@ export async function sessionFinishedAt(userId: string, sessionId: string): Prom
 // Null when the subject is not this user's. `which` is a block (0-based) or 'final'.
 export async function loadTestPool(userId: string, subjectId: string, which: number | 'final') {
   const sql = db();
-  const [path, questions, attempts, sessions, users] = await Promise.all([
+  const [path, rawQuestions, attempts, sessions, users] = await Promise.all([
     loadPath(userId, subjectId),
-    sql`select q.id, q.type, q.chapter_id, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty
+    sql`select q.id, q.type, q.chapter_id, q.prompt, q.options, q.correct_answer, q.model_answer, q.marking_points, q.explanation, q.difficulty
       from questions q join chapters c on c.id = q.chapter_id join subjects s on s.id = c.subject_id
       where s.id = ${subjectId}
-        and q.type in ('mcq', 'scenario', 'multi') and q.status = 'approved' and not q.is_bonus
-        and q.options is not null and q.correct_answer is not null`,
+        and q.type in ('mcq', 'scenario', 'multi', 'structured', 'matching', 'cloze')
+        and q.status = 'approved' and not q.is_bonus`,
     sql`select a.question_id from attempts a
       join quiz_sessions s on s.id = a.session_id
       where s.user_id = ${userId} and s.subject_id = ${subjectId} order by a.answered_at`,
@@ -188,18 +282,15 @@ export async function loadTestPool(userId: string, subjectId: string, which: num
     sql`select hide_scores from users where id = ${userId}`,
   ]);
   if (!path) return null;
+  const questions = rawQuestions
+    .map(r => {
+      const hydrated = hydrateQuestion(r as Record<string, unknown>);
+      return hydrated ? { ...hydrated, chapterId: r.chapter_id as string } : null;
+    })
+    .filter((q): q is QuizQuestion & { chapterId: string } => q !== null);
   return {
     path,
-    questions: questions.map(row => ({
-      id: row.id as string,
-      chapterId: row.chapter_id as string,
-      prompt: row.prompt as string,
-      options: row.options as { id: string; text: string }[],
-      correct: row.correct_answer as string,
-      explanation: row.explanation as string | null,
-      difficulty: row.difficulty as 1 | 2 | 3,
-      multi: row.type === 'multi',
-    })),
+    questions,
     seen: attempts.map(row => row.question_id as string),
     history: sessions.map(row => ({ sessionId: row.id as string, score: Number(row.score) })),
     hideScores: Boolean(users[0]?.hide_scores),
@@ -320,35 +411,77 @@ export async function loadDecks(userId: string) {
   }));
 }
 
-// A deck's flashcards, plus the missed questions of that subject as cards (a multiple choice
-// question shows its right answer). Null when the subject does not exist.
+export type DeckCard = {
+  id: string;
+  chapterId: string;
+  stageTitle: string;
+  chapterTitle: string;
+  prompt: string;
+  answer: string | null;
+  explanation: string | null;
+};
+
+// A deck's flashcards, plus the missed questions of that subject as cards (every question type
+// formats a concise answer). Null when the subject does not exist.
 export async function loadDeck(userId: string, subjectId: string) {
   const sql = db();
-  const [subjects, rows, attempts] = await Promise.all([
+  const [subjects, chapters, rows, attempts] = await Promise.all([
     sql`select name from subjects where id = ${subjectId}`,
-    sql`select q.id, q.type, q.prompt, q.options, q.correct_answer, q.model_answer, q.explanation
+    sql`select c.id, c.title, coalesce(nullif(trim(c.unit_title), ''), c.title) as chapter_title
+      from chapters c where c.subject_id = ${subjectId} order by c.order_index, c.id`,
+    sql`select q.id, q.type, q.chapter_id, c.title as stage_title, coalesce(nullif(trim(c.unit_title), ''), c.title) as chapter_title,
+        q.prompt, q.options, q.correct_answer, q.model_answer, q.marking_points, q.explanation, q.difficulty
       from questions q join chapters c on c.id = q.chapter_id join subjects s on s.id = c.subject_id
       where s.id = ${subjectId} and q.status = 'approved'
-        and (q.type = 'flashcard' or (q.type in ('mcq', 'scenario', 'multi') and q.options is not null and q.correct_answer is not null))`,
+        and q.type in ('flashcard', 'mcq', 'scenario', 'multi', 'structured', 'matching', 'cloze')
+      order by c.order_index, q.id`,
     loadMissed(userId, subjectId),
   ]);
   if (!subjects[0]) return null;
-  const card = (r: (typeof rows)[number]) => {
-    const options = r.options as { id: string; text: string }[] | null;
-    return {
+
+  const toCard = (r: (typeof rows)[number]): DeckCard | null => {
+    const base = {
       id: r.id as string,
+      chapterId: r.chapter_id as string,
+      stageTitle: r.stage_title as string,
+      chapterTitle: r.chapter_title as string,
       prompt: r.prompt as string,
-      answer: (options && r.type !== 'flashcard' && r.type !== 'structured'
-        ? answerText(options, r.correct_answer as string, r.type === 'multi')
-        : (r.correct_answer ?? r.model_answer)) as string | null,
       explanation: r.explanation as string | null,
     };
+    if (r.type === 'flashcard') {
+      return {
+        ...base,
+        answer: ((r.correct_answer ?? r.model_answer) as string | null) ?? null,
+      };
+    }
+    const q = hydrateQuestion(r as Record<string, unknown>);
+    if (!q) return null;
+    return {
+      ...base,
+      prompt: q.type === 'cloze' && q.template ? `${q.prompt}\n\n${q.template.replace(/\{\{(\d+)\}\}/g, '___')}` : q.prompt,
+      answer: formatQuestionAnswer(q),
+    };
   };
-  const byId = new Map(rows.map(r => [r.id as string, r]));
+
+  const byId = new Map<string, DeckCard>();
+  for (const r of rows) {
+    if (r.type !== 'flashcard') {
+      const card = toCard(r);
+      if (card) byId.set(card.id, card);
+    }
+  }
+
+  const chapterList: string[] = [];
+  for (const c of chapters) {
+    const label = c.chapter_title as string;
+    if (!chapterList.includes(label)) chapterList.push(label);
+  }
+
   return {
     name: subjects[0].name as string,
-    cards: rows.filter(r => r.type === 'flashcard').map(card),
-    missed: missedIds(attempts).flatMap(id => (byId.has(id) ? [card(byId.get(id)!)] : [])),
+    chapters: chapterList,
+    cards: rows.filter(r => r.type === 'flashcard').map(toCard).filter((c): c is DeckCard => c !== null),
+    missed: missedIds(attempts).flatMap(id => (byId.has(id) ? [byId.get(id)!] : [])),
   };
 }
 

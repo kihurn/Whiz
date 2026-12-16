@@ -164,3 +164,67 @@ test('the result cue follows the stage status', () => {
   // Already mastered: an ordinary clear.
   assert.equal(resultCue(most, 'mastered', 'mastered').title, 'Round cleared');
 });
+
+import { formatQuestionAnswer, toRegradeEntry } from '../lib/round.ts';
+
+test('regrade validates structured rubric self-grade (>= 60% passes)', () => {
+  const q = toRegradeEntry({
+    id: 'st1',
+    type: 'structured',
+    prompt: 'Describe neurulation.',
+    options: [],
+    correct: 'rubric',
+    explanation: null,
+    keyPoints: ['Plate thickens', 'Folds elevate', 'Tube closes', 'Crest migrates', 'Anterior becomes brain'],
+    modelAnswer: 'Neural plate folds into tube.',
+  });
+  const mp = new Map([['st1', q]]);
+  const rules = { max: 10, hearts: 3 };
+  // 3/5 = 60% -> pass
+  const pass = regrade('s', ['st1'], [{ questionId: 'st1', optionId: JSON.stringify({ text: 'ok', checked: [0, 2, 4] }), ms: 500 }], mp, rules);
+  assert.equal(pass?.attempts[0].correct, true);
+  // 2/5 = 40% -> fail
+  const fail = regrade('s', ['st1'], [{ questionId: 'st1', optionId: JSON.stringify({ text: 'ok', checked: [0, 1] }), ms: 500 }], mp, rules);
+  assert.equal(fail?.attempts[0].correct, false);
+  // out of range index rejected
+  assert.equal(regrade('s', ['st1'], [{ questionId: 'st1', optionId: JSON.stringify({ text: 'ok', checked: [99] }), ms: 500 }], mp, rules), null);
+});
+
+test('regrade validates matching pairs regardless of submission order', () => {
+  const full = {
+    id: 'm1',
+    type: 'matching' as const,
+    prompt: 'Match.',
+    options: [],
+    leftItems: [{ id: 'l0', text: 'A' }, { id: 'l1', text: 'B' }],
+    rightItems: [{ id: 'r1', text: '2' }, { id: 'r0', text: '1' }],
+    correct: 'l0:r0,l1:r1',
+    explanation: null,
+  };
+  const mp = new Map([['m1', toRegradeEntry(full)]]);
+  const rules = { max: 10, hearts: 3 };
+  assert.equal(regrade('s', ['m1'], [{ questionId: 'm1', optionId: 'l1:r1,l0:r0', ms: 100 }], mp, rules)?.attempts[0].correct, true);
+  assert.equal(regrade('s', ['m1'], [{ questionId: 'm1', optionId: 'l0:r1,l1:r0', ms: 100 }], mp, rules)?.attempts[0].correct, false);
+  assert.equal(regrade('s', ['m1'], [{ questionId: 'm1', optionId: 'l0:r0,l0:r1', ms: 100 }], mp, rules), null);
+  assert.equal(formatQuestionAnswer(full), 'A → 1; B → 2');
+});
+
+test('regrade validates cloze word-bank fills and rejects non-bank words', () => {
+  const full = {
+    id: 'c1',
+    type: 'cloze' as const,
+    prompt: 'Fill in.',
+    options: [],
+    template: 'The {{0}} encloses the {{1}}.',
+    blanks: ['dura mater', 'brain'],
+    distractors: ['axon'],
+    correct: '["dura mater","brain"]',
+    explanation: null,
+  };
+  const mp = new Map([['c1', toRegradeEntry(full)]]);
+  const rules = { max: 10, hearts: 3 };
+  assert.equal(regrade('s', ['c1'], [{ questionId: 'c1', optionId: JSON.stringify(['Dura Mater', 'brain']), ms: 100 }], mp, rules)?.attempts[0].correct, true);
+  assert.equal(regrade('s', ['c1'], [{ questionId: 'c1', optionId: JSON.stringify(['axon', 'brain']), ms: 100 }], mp, rules)?.attempts[0].correct, false);
+  assert.equal(regrade('s', ['c1'], [{ questionId: 'c1', optionId: JSON.stringify(['hacked', 'brain']), ms: 100 }], mp, rules), null);
+  assert.equal(formatQuestionAnswer(full), 'The dura mater encloses the brain.');
+});

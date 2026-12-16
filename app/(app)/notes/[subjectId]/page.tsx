@@ -6,16 +6,28 @@ import { requireUser } from '@/lib/auth/server';
 import { isUuid } from '@/lib/db';
 import { exec } from '@/lib/jobs-server';
 import { lectureStatus } from '@/lib/lecture-status';
-import { subjectStages } from '@/lib/notes-db';
+import { subjectStages, type StageNotes } from '@/lib/notes-db';
 import { latestJobs } from '@/lib/notes-gen';
 
-// The learner's Lecture notes: one row per stage with its lecture and where its notes are.
+// Lecture notes grouped into Chapter Note Cards (Subject -> Chapter -> Topics/Stages).
 export default async function LectureNotes({ params }: { params: Promise<{ subjectId: string }> }) {
   await requireUser();
   const { subjectId } = await params;
   const data = isUuid(subjectId) ? await subjectStages(subjectId) : null;
   if (!data) notFound();
   const [notes, questions] = await Promise.all([latestJobs(exec, 'notes'), latestJobs(exec, 'questions')]);
+
+  const groups: { chapterTitle: string; stages: StageNotes[] }[] = [];
+  const byName = new Map<string, StageNotes[]>();
+  for (const st of data.stages) {
+    let bucket = byName.get(st.chapterTitle);
+    if (!bucket) {
+      bucket = [];
+      byName.set(st.chapterTitle, bucket);
+      groups.push({ chapterTitle: st.chapterTitle, stages: bucket });
+    }
+    bucket.push(st);
+  }
 
   return (
     <main className="flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-6">
@@ -27,7 +39,7 @@ export default async function LectureNotes({ params }: { params: Promise<{ subje
         <h1>Lecture notes</h1>
         <Link href={`/notes/${subjectId}/import`} className="btn small whitespace-nowrap">Add study material</Link>
       </div>
-      {data.stages.length === 0 ? (
+      {groups.length === 0 ? (
         <div className="lec empty">
           <Seed />
           <b className="font-[family-name:var(--font-display)] text-[1.05rem] font-extrabold">No study material yet</b>
@@ -35,24 +47,54 @@ export default async function LectureNotes({ params }: { params: Promise<{ subje
         </div>
       ) : (
         <ul className="flex flex-col gap-4">
-          {data.stages.map(({ chapterId, title, doc }) => {
-            if (!doc) {
+          {groups.map(group => {
+            const withDoc = group.stages.filter(s => s.doc !== null);
+            const readyCount = withDoc.filter(s => s.doc!.ready).length;
+            const singleStatus = withDoc.length === 1 && group.stages.length === 1
+              ? lectureStatus({
+                  read: withDoc[0].doc!.reviewed && withDoc[0].doc!.saved >= withDoc[0].doc!.pages,
+                  ready: withDoc[0].doc!.ready,
+                  flagged: 0,
+                  notes: notes.find(j => j.documentId === withDoc[0].doc!.id),
+                  questions: questions.find(j => j.documentId === withDoc[0].doc!.id),
+                }).text
+              : null;
+
+            const topicLabel = group.stages.length === 1 ? '1 topic' : `${group.stages.length} topics`;
+            const statusSummary = singleStatus
+              ? `${topicLabel} · ${singleStatus}`
+              : readyCount === group.stages.length
+                ? `${topicLabel} · Ready`
+                : readyCount > 0
+                  ? `${topicLabel} · ${readyCount} of ${group.stages.length} ready`
+                  : `${topicLabel} · No notes yet`;
+
+            if (withDoc.length === 0) {
               return (
-                <li key={chapterId} className="lec empty !flex !items-center !p-3 !text-left">
+                <li key={group.chapterTitle} className="lec empty !flex !items-center !p-3 !text-left">
                   <span className="doc">{ICONS.doc}</span>
-                  <span className="body"><b className="sub">{title}</b><span className="file">No notes yet</span></span>
+                  <span className="body"><b className="sub">{group.chapterTitle}</b><span className="file">{statusSummary}</span></span>
                 </li>
               );
             }
-            const status = lectureStatus({
-              read: doc.reviewed && doc.saved >= doc.pages, ready: doc.ready, flagged: 0,
-              notes: notes.find(j => j.documentId === doc.id), questions: questions.find(j => j.documentId === doc.id),
-            });
+
+            const href = group.stages.length === 1 && withDoc.length === 1
+              ? `/notes/${subjectId}/${withDoc[0].doc!.id}`
+              : `/notes/${subjectId}/chapter?name=${encodeURIComponent(group.chapterTitle)}`;
+
             return (
-              <li key={chapterId} className="lec items-center">
-                <Link className="rowlink" href={`/notes/${subjectId}/${doc.id}`}>
+              <li key={group.chapterTitle} className="lec items-center">
+                <Link className="rowlink items-center" href={href}>
                   <span className="doc">{ICONS.doc}</span>
-                  <span className="body"><b>{title}</b><span className="file">{status.text}</span></span>
+                  <span className="body">
+                    <b>{group.chapterTitle}</b>
+                    <span className="file">{statusSummary}</span>
+                    {group.stages.length > 1 && (
+                      <span className="sub mt-1 block text-xs leading-snug">
+                        {group.stages.map(s => s.title).join(' · ')}
+                      </span>
+                    )}
+                  </span>
                 </Link>
               </li>
             );

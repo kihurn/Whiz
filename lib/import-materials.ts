@@ -1,15 +1,17 @@
-// Direct study-material import: parses LLM-generated JSON (single or multiple stages with notes,
-// tables, quiz questions, and flashcards) and writes them live to subjects & stages. Pure of Next.js.
+// Direct study-material import: parses LLM-generated JSON (single or multiple stages with chapter
+// grouping, notes, tables, all 6 quiz question types, and flashcards) and writes them live to Postgres. Pure of Next.js.
 import { randomUUID } from 'node:crypto';
 import type { Exec } from './jobs.ts';
 import { DIFFICULTY } from './questions-gen.ts';
+import { shuffle } from './selection.ts';
 
-export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks into a single JSON object (output raw JSON only, no extra commentary) organized into one or more study stages using this exact structure:
+export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks into a single JSON object (output raw JSON only, no markdown fences or extra commentary) organized into Chapters and Stages using this exact structure:
 
 {
   "stages": [
     {
-      "title": "Concise lecture or topic title (written automatically by you)",
+      "chapter": "Chapter 1: Major Unit Name (shared across stages from the same chapter or lecture series)",
+      "title": "Concise Stage / Sub-topic Title (written automatically by you)",
       "sections": [
         {
           "heading": "Coherent topic heading",
@@ -22,13 +24,72 @@ export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks in
       ],
       "questions": [
         {
-          "type": "mcq",
+          "type": "structured",
           "difficulty": "medium",
-          "stem": "Self-contained question that explicitly names the anatomical structure or process?",
+          "stem": "Self-contained exam question naming the exact structure or mechanism?",
+          "marks": 3,
+          "modelAnswer": "Complete, concise model answer earning full marks.",
+          "keyPoints": [
+            "First marking point (1 mark).",
+            "Second marking point (1 mark).",
+            "Third marking point (1 mark)."
+          ],
+          "explanation": "1-2 sentence synthesis grounding the answer in the slides.",
+          "pageNumber": 4,
+          "sectionIndex": 0
+        },
+        {
+          "type": "mcq",
+          "difficulty": "easy",
+          "stem": "Self-contained multiple-choice question?",
           "options": ["Option A", "Option B", "Option C", "Option D"],
           "correct": [0],
-          "explanation": "1-2 sentence explanation grounding the answer in the slides.",
+          "explanation": "1-2 sentence explanation.",
           "pageNumber": 4,
+          "sectionIndex": 0
+        },
+        {
+          "type": "scenario",
+          "difficulty": "hard",
+          "stem": "Applied clinical or experimental scenario question?",
+          "options": ["Option A", "Option B", "Option C", "Option D"],
+          "correct": [0],
+          "explanation": "1-2 sentence explanation.",
+          "pageNumber": 5,
+          "sectionIndex": 0
+        },
+        {
+          "type": "multi",
+          "difficulty": "medium",
+          "stem": "Which of the following apply? (Select all that apply)",
+          "options": ["Correct 1", "Correct 2", "Distractor 1", "Distractor 2"],
+          "correct": [0, 1],
+          "explanation": "1-2 sentence explanation.",
+          "pageNumber": 6,
+          "sectionIndex": 0
+        },
+        {
+          "type": "matching",
+          "difficulty": "medium",
+          "stem": "Match each structure or concept on the left with its function or outcome on the right.",
+          "pairs": [
+            { "left": "Structure A", "right": "Function A" },
+            { "left": "Structure B", "right": "Function B" },
+            { "left": "Structure C", "right": "Function C" }
+          ],
+          "explanation": "1-2 sentence summary of the pairs.",
+          "pageNumber": 7,
+          "sectionIndex": 0
+        },
+        {
+          "type": "cloze",
+          "difficulty": "easy",
+          "stem": "Complete the mechanism by filling in the blanks.",
+          "template": "During neurulation, the {{0}} folds inward to form the {{1}}.",
+          "blanks": ["neural plate", "neural tube"],
+          "distractors": ["notochord", "neural crest"],
+          "explanation": "1-2 sentence explanation.",
+          "pageNumber": 8,
           "sectionIndex": 0
         }
       ],
@@ -45,11 +106,11 @@ export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks in
 }
 
 Rules:
-- Put each distinct lecture deck or major topic unit into its own item inside the "stages" array and write a clear, concise "title" for each stage. Uploading 1 JSON file with multiple stages will automatically create separate stages and lecture notes for each one.
+- Use "chapter" to group related stages under a shared Chapter Unit (e.g., 2 to 5 stages per chapter share the exact same "chapter" string, while each stage has its own focused "title").
 - Merge related slides within each stage into thorough, unified note sections with comparison tables wherever structures, phases, or mechanisms are compared.
-- Include "mcq" (1 correct index), "scenario" (1 correct index applying a concept), and "multi" (2-3 correct indices) questions in each stage.
-- Every question stem and flashcard front MUST be 100% self-contained (never use vague pronouns or shorthand like "the tube" instead of "the neural tube").
-- Keep all 4 options plausible, grammatically parallel, and similar in length.
+- Prioritize exam-style "structured" questions (each with "marks", "modelAnswer", and 2-5 atomic "keyPoints"), and mix in "mcq", "scenario", "multi" (2-3 correct indices), "matching" (3-5 pairs), and "cloze" (numbered {{0}}, {{1}} blanks + plausible "distractors").
+- Every stem, template, and flashcard front MUST be 100% self-contained (never write vague shorthand like "the tube" instead of "the neural tube").
+- Keep all MCQ/scenario/multi options plausible, grammatically parallel, and similar in length.
 - Ground every claim strictly in the slides and include accurate 1-based page numbers.`;
 
 export type ImportedSection = {
@@ -61,7 +122,7 @@ export type ImportedSection = {
   sourcePages: number[];
 };
 
-export type ImportedQuestion = {
+export type ImportedOptionQuestion = {
   type: 'mcq' | 'multi' | 'scenario';
   difficulty: 1 | 2 | 3;
   prompt: string;
@@ -72,6 +133,49 @@ export type ImportedQuestion = {
   sectionIndex: number | null;
 };
 
+export type ImportedStructuredQuestion = {
+  type: 'structured';
+  difficulty: 1 | 2 | 3;
+  prompt: string;
+  marks: number;
+  modelAnswer: string;
+  keyPoints: string[];
+  explanation: string | null;
+  pageNumber: number | null;
+  sectionIndex: number | null;
+};
+
+export type ImportedMatchingQuestion = {
+  type: 'matching';
+  difficulty: 1 | 2 | 3;
+  prompt: string;
+  leftItems: { id: string; text: string }[];
+  rightItems: { id: string; text: string }[];
+  correctAnswer: string;
+  explanation: string | null;
+  pageNumber: number | null;
+  sectionIndex: number | null;
+};
+
+export type ImportedClozeQuestion = {
+  type: 'cloze';
+  difficulty: 1 | 2 | 3;
+  prompt: string;
+  template: string;
+  blanks: string[];
+  distractors: string[];
+  correctAnswer: string;
+  explanation: string | null;
+  pageNumber: number | null;
+  sectionIndex: number | null;
+};
+
+export type ImportedQuestion =
+  | ImportedOptionQuestion
+  | ImportedStructuredQuestion
+  | ImportedMatchingQuestion
+  | ImportedClozeQuestion;
+
 export type ImportedCard = {
   prompt: string;
   correctAnswer: string;
@@ -81,6 +185,7 @@ export type ImportedCard = {
 };
 
 export type ImportedStage = {
+  chapter: string | null;
   title: string | null;
   sections: ImportedSection[];
   questions: ImportedQuestion[];
@@ -88,6 +193,7 @@ export type ImportedStage = {
 };
 
 export type ImportedPack = {
+  chapter: string | null;
   title: string | null;
   stages: ImportedStage[];
   sections: ImportedSection[];
@@ -125,17 +231,170 @@ function parseSectionIdx(raw: unknown): number | null {
   return Number.isInteger(n) && n >= 0 && n < 200 ? n : null;
 }
 
-function extractJsonText(raw: string): string {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced) return fenced[1].trim();
-  const firstBrace = trimmed.indexOf('{');
-  const lastBrace = trimmed.lastIndexOf('}');
-  if (firstBrace >= 0 && lastBrace > firstBrace) return trimmed.slice(firstBrace, lastBrace + 1);
-  return trimmed;
+/** Strips trailing commas before `]` or `}` while leaving commas inside JSON strings untouched. */
+function stripTrailingCommas(input: string): string {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (inString) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === ',') {
+      let j = i + 1;
+      while (j < input.length && /\s/.test(input[j])) j++;
+      if (input[j] === '}' || input[j] === ']') {
+        continue; // Drop trailing comma.
+      }
+    }
+    out += ch;
+  }
+  return out;
 }
 
-function parseStageObject(obj: Record<string, unknown>, stageLabel: string): { ok: true; stage: ImportedStage } | { ok: false; message: string } {
+/** Strips markdown code fences and leading/trailing prose outside the outermost `{ ... }`. */
+export function extractJsonBlock(raw: string): string {
+  let text = raw.replace(/^\uFEFF/, '').trim();
+  const openFence = text.match(/```(?:jsonc?|javascript|js)?\s*(?=\{)/i);
+  if (openFence && openFence.index !== undefined) {
+    text = text.slice(openFence.index + openFence[0].length);
+    const closeFence = text.lastIndexOf('```');
+    if (closeFence > 0) {
+      text = text.slice(0, closeFence);
+    }
+  } else {
+    text = text.replace(/^```(?:jsonc?)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  }
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    return text.slice(firstBrace, lastBrace + 1);
+  }
+  return text.trim();
+}
+
+export function normalizeSmartQuotes(input: string): string {
+  return input
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'");
+}
+
+/** Sanitizes raw pasted/uploaded AI output before JSON.parse(). */
+export function sanitizeJsonInput(raw: string, normalizeQuotes = true): string {
+  const block = extractJsonBlock(raw);
+  const quoted = normalizeQuotes ? normalizeSmartQuotes(block) : block;
+  return stripTrailingCommas(quoted);
+}
+
+function lineColToOffset(text: string, line: number, col: number): number {
+  let curLine = 1;
+  let i = 0;
+  while (i < text.length && curLine < line) {
+    if (text[i] === '\n') curLine++;
+    i++;
+  }
+  return Math.min(text.length, i + Math.max(0, col - 1));
+}
+
+function offsetToLineCol(text: string, offset: number): { line: number; col: number } {
+  const clamped = Math.max(0, Math.min(offset, text.length));
+  const before = text.slice(0, clamped);
+  const lines = before.split('\n');
+  return { line: lines.length, col: (lines.at(-1)?.length ?? 0) + 1 };
+}
+
+export function formatJsonSyntaxError(text: string, error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error);
+  let offset: number | null = null;
+  let lineCol: { line: number; col: number } | null = null;
+
+  const lineColMatch = msg.match(/line\s+(\d+)\s+column\s+(\d+)/i);
+  const posMatch = msg.match(/position\s+(\d+)/i);
+  if (lineColMatch) {
+    const line = Number(lineColMatch[1]);
+    const col = Number(lineColMatch[2]);
+    lineCol = { line, col };
+    offset = lineColToOffset(text, line, col);
+  } else if (posMatch) {
+    offset = Number(posMatch[1]);
+    lineCol = offsetToLineCol(text, offset);
+  }
+
+  let hint = 'Check for missing brackets, unescaped quotes (") inside text, or cut-off AI output.';
+  if (/unterminated string/i.test(msg)) {
+    hint = 'Look for an unescaped quote (") or truncated response near that line.';
+  } else if (/expected ['"]?,['"]?|after array element|after property value/i.test(msg)) {
+    hint = 'Check for a missing comma, an extra unescaped quote ("), or a missing closing bracket.';
+  } else if (/unexpected end of json/i.test(msg)) {
+    hint = 'The JSON appears cut off before the end—ask your AI to finish or split fewer slides per output.';
+  }
+
+  if (lineCol && offset !== null) {
+    const start = Math.max(0, offset - 20);
+    const end = Math.min(text.length, offset + 24);
+    const snippet = text.slice(start, end).replace(/\s+/g, ' ').trim();
+    const near = snippet ? ` near "${snippet}"` : '';
+    return `JSON syntax error at line ${lineCol.line}, column ${lineCol.col}${near}. ${hint}`;
+  }
+  return `Could not read valid JSON (${msg}). ${hint}`;
+}
+
+/** Parses AI text tolerantly, preserving valid curly quotes inside strings first and falling back to quote normalization. */
+export function parseResilientJson(rawText: string): { ok: true; value: unknown } | { ok: false; message: string } {
+  const pass1 = sanitizeJsonInput(rawText, false);
+  try {
+    return { ok: true, value: JSON.parse(pass1) };
+  } catch {
+    const pass2 = sanitizeJsonInput(rawText, true);
+    try {
+      return { ok: true, value: JSON.parse(pass2) };
+    } catch (err2) {
+      return { ok: false, message: formatJsonSyntaxError(pass2, err2) };
+    }
+  }
+}
+
+const LETTERS = 'abcdef';
+
+/** Shuffles option arrays while keeping IDs `'a'..'f'` clean and remapping `correctIds` to prevent positional bias. */
+export function shuffleOptionOrder(
+  options: { id: string; text: string }[],
+  correctIds: string[],
+  random: () => number = Math.random,
+): { options: { id: string; text: string }[]; correctIds: string[] } {
+  const rightSet = new Set(correctIds);
+  const shuffled = shuffle(options, random);
+  const remapped = shuffled.map((opt, idx) => ({
+    id: LETTERS[idx] ?? opt.id,
+    text: opt.text,
+    isCorrect: rightSet.has(opt.id),
+  }));
+  return {
+    options: remapped.map(({ id, text }) => ({ id, text })),
+    correctIds: remapped.filter(o => o.isCorrect).map(o => o.id).sort(),
+  };
+}
+
+function parseStageObject(
+  obj: Record<string, unknown>,
+  stageLabel: string,
+  opts: { shuffleOptions: boolean; random: () => number },
+): { ok: true; stage: ImportedStage } | { ok: false; message: string } {
+  const rawChapter = typeof obj.chapter === 'string' ? tidy(obj.chapter).slice(0, 120) : '';
   const rawTitle = typeof obj.title === 'string' ? tidy(obj.title).slice(0, 80) : '';
   const sections: ImportedSection[] = [];
 
@@ -190,16 +449,121 @@ function parseStageObject(obj: Record<string, unknown>, stageLabel: string): { o
       const q = obj.questions[i];
       if (!q || typeof q !== 'object') return { ok: false, message: `${stageLabel}Question ${i + 1} is not a valid object.` };
       const item = q as Record<string, unknown>;
+      const explanation = typeof item.explanation === 'string' && tidy(item.explanation) ? tidy(item.explanation).slice(0, 2000) : null;
+      const pageNumber = parsePage(item.pageNumber);
+      const sectionIndex = parseSectionIdx(item.sectionIndex);
+      const difficulty = parseDifficulty(item.difficulty);
+
       if (item.type === 'flashcard') {
         const front = typeof item.front === 'string' ? tidy(item.front) : typeof item.prompt === 'string' ? tidy(item.prompt) : typeof item.stem === 'string' ? tidy(item.stem) : '';
         const back = typeof item.back === 'string' ? tidy(item.back) : typeof item.answer === 'string' ? tidy(item.answer) : typeof item.correctAnswer === 'string' ? tidy(item.correctAnswer) : '';
         if (!front || !back) return { ok: false, message: `${stageLabel}Flashcard at question ${i + 1} needs both front/prompt and back/answer.` };
-        flashcards.push({
-          prompt: front.slice(0, 2000),
-          correctAnswer: back.slice(0, 2000),
-          explanation: typeof item.explanation === 'string' && tidy(item.explanation) ? tidy(item.explanation).slice(0, 2000) : null,
-          pageNumber: parsePage(item.pageNumber),
-          sectionIndex: parseSectionIdx(item.sectionIndex),
+        flashcards.push({ prompt: front.slice(0, 2000), correctAnswer: back.slice(0, 2000), explanation, pageNumber, sectionIndex });
+        continue;
+      }
+
+      if (item.type === 'structured') {
+        const prompt = typeof item.stem === 'string' ? tidy(item.stem) : typeof item.prompt === 'string' ? tidy(item.prompt) : '';
+        if (!prompt) return { ok: false, message: `${stageLabel}Question ${i + 1} (structured) is missing "stem" (or "prompt").` };
+        const modelAnswer = typeof item.modelAnswer === 'string'
+          ? tidy(item.modelAnswer)
+          : typeof item.answer === 'string'
+            ? tidy(item.answer)
+            : '';
+        if (!modelAnswer) return { ok: false, message: `${stageLabel}Question ${i + 1} (structured) needs a "modelAnswer".` };
+        const rawPoints = asLines(item.keyPoints ?? item.markingPoints, 12, 600);
+        const keyPoints = rawPoints.length > 0 ? rawPoints : [modelAnswer.slice(0, 600)];
+        const rawMarks = typeof item.marks === 'number' && Number.isInteger(item.marks) && item.marks >= 1 && item.marks <= 20
+          ? item.marks
+          : keyPoints.length;
+        questions.push({
+          type: 'structured',
+          difficulty,
+          prompt: prompt.slice(0, 2000),
+          marks: rawMarks,
+          modelAnswer: modelAnswer.slice(0, 4000),
+          keyPoints,
+          explanation,
+          pageNumber,
+          sectionIndex,
+        });
+        continue;
+      }
+
+      if (item.type === 'matching') {
+        const prompt = typeof item.stem === 'string' ? tidy(item.stem) : typeof item.prompt === 'string' ? tidy(item.prompt) : 'Match each item on the left with its pair on the right.';
+        const rawPairs: { left: string; right: string }[] = [];
+        if (Array.isArray(item.pairs)) {
+          for (const p of item.pairs.slice(0, 8)) {
+            if (!p || typeof p !== 'object') continue;
+            const left = typeof (p as { left?: unknown }).left === 'string' ? tidy((p as { left: string }).left).slice(0, 400) : '';
+            const right = typeof (p as { right?: unknown }).right === 'string' ? tidy((p as { right: string }).right).slice(0, 400) : '';
+            if (left && right) rawPairs.push({ left, right });
+          }
+        } else if (Array.isArray(item.left) && Array.isArray(item.right) && item.left.length === item.right.length) {
+          for (let k = 0; k < Math.min(item.left.length, 8); k++) {
+            const left = typeof item.left[k] === 'string' ? tidy(item.left[k] as string).slice(0, 400) : '';
+            const right = typeof item.right[k] === 'string' ? tidy(item.right[k] as string).slice(0, 400) : '';
+            if (left && right) rawPairs.push({ left, right });
+          }
+        }
+        if (rawPairs.length < 2) {
+          return { ok: false, message: `${stageLabel}Question ${i + 1} (matching) needs at least 2 valid left/right pairs.` };
+        }
+        const leftItems = rawPairs.map((p, idx) => ({ id: `l${idx}`, text: p.left }));
+        const rightUnshuffled = rawPairs.map((p, idx) => ({ id: `r${idx}`, text: p.right }));
+        const rightItems = opts.shuffleOptions ? shuffle(rightUnshuffled, opts.random) : rightUnshuffled;
+        const correctAnswer = rawPairs.map((_, idx) => `l${idx}:r${idx}`).join(',');
+        questions.push({
+          type: 'matching',
+          difficulty,
+          prompt: prompt.slice(0, 2000),
+          leftItems,
+          rightItems,
+          correctAnswer,
+          explanation,
+          pageNumber,
+          sectionIndex,
+        });
+        continue;
+      }
+
+      if (item.type === 'cloze') {
+        let template = typeof item.template === 'string' ? tidy(item.template) : '';
+        let prompt = typeof item.stem === 'string' ? tidy(item.stem) : typeof item.prompt === 'string' ? tidy(item.prompt) : '';
+        if (!template && prompt && /\{\{\d+\}\}|_{3,}/.test(prompt)) {
+          template = prompt;
+          prompt = 'Complete the passage using the word bank.';
+        }
+        if (!template) {
+          return { ok: false, message: `${stageLabel}Question ${i + 1} (cloze) is missing a "template" with {{0}} placeholders.` };
+        }
+        if (!prompt) prompt = 'Complete the passage using the word bank.';
+        const blanks = asLines(item.blanks, 10, 200);
+        if (blanks.length === 0) {
+          return { ok: false, message: `${stageLabel}Question ${i + 1} (cloze) needs at least 1 entry in "blanks".` };
+        }
+        // If AI wrote `___` instead of `{{0}}`, convert sequential `___` markers automatically.
+        if (!/\{\{\d+\}\}/.test(template) && /_{3,}/.test(template)) {
+          let bIdx = 0;
+          template = template.replace(/_{3,}/g, () => (bIdx < blanks.length ? `{{${bIdx++}}}` : '___'));
+        }
+        const markers = [...template.matchAll(/\{\{(\d+)\}\}/g)].map(m => Number(m[1]));
+        if (markers.length === 0 || markers.some(idx => !Number.isInteger(idx) || idx < 0 || idx >= blanks.length)) {
+          return { ok: false, message: `${stageLabel}Question ${i + 1} (cloze) template placeholders {{0}}..{{${blanks.length - 1}}} must match "blanks".` };
+        }
+        const distractors = asLines(item.distractors, 10, 200);
+        questions.push({
+          type: 'cloze',
+          difficulty,
+          prompt: prompt.slice(0, 2000),
+          template: template.slice(0, 4000),
+          blanks,
+          distractors,
+          correctAnswer: JSON.stringify(blanks),
+          explanation,
+          pageNumber,
+          sectionIndex,
         });
         continue;
       }
@@ -209,14 +573,13 @@ function parseStageObject(obj: Record<string, unknown>, stageLabel: string): { o
       if (!prompt) return { ok: false, message: `${stageLabel}Question ${i + 1} is missing "stem" (or "prompt").` };
 
       const rawOptions = Array.isArray(item.options) ? item.options : [];
-      const letters = 'abcdef';
       const options = rawOptions
         .slice(0, 6)
         .map((o, idx) => {
-          if (typeof o === 'string') return { id: letters[idx], text: tidy(o).slice(0, 600) };
+          if (typeof o === 'string') return { id: LETTERS[idx], text: tidy(o).slice(0, 600) };
           if (o && typeof o === 'object' && typeof (o as { text?: unknown }).text === 'string') {
             const rawId = (o as { id?: unknown }).id;
-            const id = typeof rawId === 'string' && rawId.trim() ? rawId.trim().toLowerCase() : letters[idx];
+            const id = typeof rawId === 'string' && rawId.trim() ? rawId.trim().toLowerCase() : LETTERS[idx];
             return { id, text: tidy((o as { text: string }).text).slice(0, 600) };
           }
           return null;
@@ -249,15 +612,19 @@ function parseStageObject(obj: Record<string, unknown>, stageLabel: string): { o
         return { ok: false, message: `${stageLabel}Question ${i + 1} (multi) must have at least 2 correct answers.` };
       }
 
+      const finalOptions = opts.shuffleOptions
+        ? shuffleOptionOrder(options, correctIds, opts.random)
+        : { options, correctIds };
+
       questions.push({
         type,
-        difficulty: parseDifficulty(item.difficulty),
+        difficulty,
         prompt: prompt.slice(0, 2000),
-        options,
-        correctAnswer: correctIds.join(','),
-        explanation: typeof item.explanation === 'string' && tidy(item.explanation) ? tidy(item.explanation).slice(0, 2000) : null,
-        pageNumber: parsePage(item.pageNumber),
-        sectionIndex: parseSectionIdx(item.sectionIndex),
+        options: finalOptions.options,
+        correctAnswer: finalOptions.correctIds.join(','),
+        explanation,
+        pageNumber,
+        sectionIndex,
       });
     }
   }
@@ -285,11 +652,14 @@ function parseStageObject(obj: Record<string, unknown>, stageLabel: string): { o
     return { ok: false, message: `${stageLabel}Nothing to import: add at least one section, question, or flashcard.` };
   }
 
-  return { ok: true, stage: { title: rawTitle || null, sections, questions, flashcards } };
+  return { ok: true, stage: { chapter: rawChapter || null, title: rawTitle || null, sections, questions, flashcards } };
 }
 
-export function parseImportedPack(rawText: string):
-  | { ok: true; pack: ImportedPack; stats: { stages: number; sections: number; questions: number; flashcards: number } }
+export function parseImportedPack(
+  rawText: string,
+  options: { shuffleOptions?: boolean; random?: () => number } = {},
+):
+  | { ok: true; pack: ImportedPack; stats: { stages: number; chapters: number; sections: number; questions: number; flashcards: number } }
   | { ok: false; message: string } {
   if (typeof rawText !== 'string' || !rawText.trim()) {
     return { ok: false, message: 'Paste the JSON output from your LLM or choose a .json file first.' };
@@ -297,16 +667,20 @@ export function parseImportedPack(rawText: string):
   if (rawText.length > 5_000_000) {
     return { ok: false, message: 'That import is too large (over 5 MB).' };
   }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(extractJsonText(rawText));
-  } catch {
-    return { ok: false, message: 'Could not read valid JSON. Ask the AI for raw JSON without extra text or check for missing brackets.' };
+  const jsonRes = parseResilientJson(rawText);
+  if (!jsonRes.ok) {
+    return { ok: false, message: jsonRes.message };
   }
+  const parsed = jsonRes.value;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { ok: false, message: 'The JSON must be an object with a "stages" array (or "sections", "questions", and "flashcards").' };
   }
   const obj = parsed as Record<string, unknown>;
+  const rootChapter = typeof obj.chapter === 'string' ? tidy(obj.chapter).slice(0, 120) : '';
+  const stageOpts = {
+    shuffleOptions: options.shuffleOptions ?? true,
+    random: options.random ?? Math.random,
+  };
   const stages: ImportedStage[] = [];
 
   if (obj.stages !== undefined) {
@@ -318,12 +692,15 @@ export function parseImportedPack(rawText: string):
       if (!st || typeof st !== 'object' || Array.isArray(st)) {
         return { ok: false, message: `Stage ${i + 1} is not a valid object.` };
       }
-      const parsedStage = parseStageObject(st as Record<string, unknown>, obj.stages.length > 1 ? `Stage ${i + 1}: ` : '');
+      const parsedStage = parseStageObject(st as Record<string, unknown>, obj.stages.length > 1 ? `Stage ${i + 1}: ` : '', stageOpts);
       if (!parsedStage.ok) return parsedStage;
+      if (!parsedStage.stage.chapter && rootChapter) {
+        parsedStage.stage.chapter = rootChapter;
+      }
       stages.push(parsedStage.stage);
     }
   } else {
-    const single = parseStageObject(obj, '');
+    const single = parseStageObject(obj, '', stageOpts);
     if (!single.ok) return single;
     stages.push(single.stage);
   }
@@ -331,10 +708,12 @@ export function parseImportedPack(rawText: string):
   const totalSections = stages.reduce((sum, s) => sum + s.sections.length, 0);
   const totalQuestions = stages.reduce((sum, s) => sum + s.questions.length, 0);
   const totalFlashcards = stages.reduce((sum, s) => sum + s.flashcards.length, 0);
+  const distinctChapters = new Set(stages.map(s => s.chapter || s.title || 'Imported chapter')).size;
 
   return {
     ok: true,
     pack: {
+      chapter: stages[0]?.chapter ?? null,
       title: stages[0]?.title ?? null,
       stages,
       sections: stages[0]?.sections ?? [],
@@ -343,6 +722,7 @@ export function parseImportedPack(rawText: string):
     },
     stats: {
       stages: stages.length,
+      chapters: distinctChapters,
       sections: totalSections,
       questions: totalQuestions,
       flashcards: totalFlashcards,
@@ -355,11 +735,13 @@ async function writeStage(sql: Exec, input: {
   subjectId: string;
   targetDocumentId: string | null;
   fallbackTitle: string;
+  fallbackChapter: string | null;
   mode: 'replace' | 'append';
   stage: ImportedStage;
 }): Promise<{ ok: true; documentId: string; chapterId: string; createdStage: boolean } | { ok: false; message: string }> {
-  const { userId, subjectId, targetDocumentId, fallbackTitle, mode, stage } = input;
-  const resolvedTitle = tidy(stage.title || fallbackTitle).slice(0, 80) || 'Imported lecture';
+  const { userId, subjectId, targetDocumentId, fallbackTitle, fallbackChapter, mode, stage } = input;
+  const resolvedTitle = tidy(stage.title || stage.chapter || fallbackTitle).slice(0, 80) || 'Imported lecture';
+  const resolvedUnit = tidy(stage.chapter || fallbackChapter || resolvedTitle).slice(0, 120) || resolvedTitle;
 
   let documentId = targetDocumentId;
   let chapterId: string | null = null;
@@ -371,14 +753,16 @@ async function writeStage(sql: Exec, input: {
     chapterId = (doc.chapter_id as string | null) ?? null;
     if (!chapterId) {
       const [ch] = await sql(
-        `insert into chapters (subject_id, title, order_index)
-         values ($1, $2, coalesce((select max(order_index) + 1 from chapters where subject_id = $1), 0))
+        `insert into chapters (subject_id, title, unit_title, order_index)
+         values ($1, $2, $3, coalesce((select max(order_index) + 1 from chapters where subject_id = $1), 0))
          returning id`,
-        [subjectId, resolvedTitle],
+        [subjectId, resolvedTitle, resolvedUnit],
       );
       chapterId = ch.id as string;
       await sql(`update documents set chapter_id = $2 where id = $1`, [documentId, chapterId]);
       createdStage = true;
+    } else if (stage.chapter) {
+      await sql(`update chapters set unit_title = $2 where id = $1`, [chapterId, resolvedUnit]);
     }
   } else {
     const maxPage = Math.max(
@@ -389,10 +773,10 @@ async function writeStage(sql: Exec, input: {
     );
     const virtualTag = `imported:${randomUUID()}`;
     const [ch] = await sql(
-      `insert into chapters (subject_id, title, order_index)
-       values ($1, $2, coalesce((select max(order_index) + 1 from chapters where subject_id = $1), 0))
+      `insert into chapters (subject_id, title, unit_title, order_index)
+       values ($1, $2, $3, coalesce((select max(order_index) + 1 from chapters where subject_id = $1), 0))
        returning id`,
-      [subjectId, resolvedTitle],
+      [subjectId, resolvedTitle, resolvedUnit],
     );
     chapterId = ch.id as string;
     const [doc] = await sql(
@@ -490,16 +874,38 @@ async function writeStage(sql: Exec, input: {
   for (const q of stage.questions) {
     qNum++;
     const ref = resolveSourceRef(q.sectionIndex, q.pageNumber);
+    let optionsJson: string | null = null;
+    let correctAnswer: string | null = null;
+    let modelAnswer: string | null = null;
+    let markingPointsJson: string | null = null;
+
+    if (q.type === 'structured') {
+      correctAnswer = 'rubric';
+      modelAnswer = q.modelAnswer;
+      markingPointsJson = JSON.stringify({ marks: q.marks, keyPoints: q.keyPoints });
+    } else if (q.type === 'matching') {
+      optionsJson = JSON.stringify({ left: q.leftItems, right: q.rightItems });
+      correctAnswer = q.correctAnswer;
+    } else if (q.type === 'cloze') {
+      optionsJson = JSON.stringify({ template: q.template, blanks: q.blanks, distractors: q.distractors });
+      correctAnswer = q.correctAnswer;
+    } else {
+      optionsJson = JSON.stringify(q.options);
+      correctAnswer = q.correctAnswer;
+    }
+
     await sql(
-      `insert into questions (chapter_id, legacy_id, type, prompt, options, correct_answer, explanation, difficulty, status, source, source_ref)
-       values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, 'approved', 'imported', $9::jsonb)`,
+      `insert into questions (chapter_id, legacy_id, type, prompt, options, correct_answer, model_answer, marking_points, explanation, difficulty, status, source, source_ref)
+       values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8::jsonb, $9, $10, 'approved', 'imported', $11::jsonb)`,
       [
         chapterId,
         `imp:${tag}:${qNum}`,
         q.type,
         q.prompt,
-        JSON.stringify(q.options),
-        q.correctAnswer,
+        optionsJson,
+        correctAnswer,
+        modelAnswer,
+        markingPointsJson,
         q.explanation,
         q.difficulty,
         ref ? JSON.stringify(ref) : null,
@@ -531,10 +937,11 @@ export async function saveImportedPack(sql: Exec, input: {
   subjectId: string;
   targetDocumentId: string | null;
   newTitle?: string | null;
+  fileName?: string | null;
   mode: 'replace' | 'append';
   pack: ImportedPack;
 }): Promise<{ ok: true; documentId: string; documentIds: string[]; chapterId: string; stageCount: number; createdStage: boolean } | { ok: false; message: string }> {
-  const { userId, subjectId, targetDocumentId, newTitle, mode, pack } = input;
+  const { userId, subjectId, targetDocumentId, newTitle, fileName, mode, pack } = input;
   const [subject] = await sql(`select id from subjects where id = $1`, [subjectId]);
   if (!subject) return { ok: false, message: 'Subject not found.' };
 
@@ -545,18 +952,20 @@ export async function saveImportedPack(sql: Exec, input: {
     };
   }
 
+  const cleanFile = fileName ? tidy(fileName.replace(/\.json$/i, '')).slice(0, 120) : null;
   const documentIds: string[] = [];
   let firstChapterId = '';
   let anyCreated = false;
 
   for (let i = 0; i < pack.stages.length; i++) {
     const stage = pack.stages[i];
-    const fallback = (i === 0 ? newTitle : null) || `Stage ${i + 1}`;
+    const fallback = (i === 0 ? newTitle : null) || cleanFile || `Stage ${i + 1}`;
     const res = await writeStage(sql, {
       userId,
       subjectId,
       targetDocumentId: pack.stages.length === 1 ? targetDocumentId : null,
       fallbackTitle: fallback,
+      fallbackChapter: cleanFile || null,
       mode: pack.stages.length > 1 ? 'replace' : mode,
       stage,
     });

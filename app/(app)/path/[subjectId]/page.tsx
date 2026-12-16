@@ -6,7 +6,7 @@ import { WhizOnPath } from '@/components/whiz-on-path';
 import { ART, type Decor } from '@/lib/art';
 import { isOwner, requireUser } from '@/lib/auth/server';
 import { isUuid, loadPath } from '@/lib/db';
-import { buildPath, nextStage, openStages, pathProgress, type Node } from '@/lib/path';
+import { buildPath, groupConsecutiveChapters, nextStage, openStages, pathProgress, type Node } from '@/lib/path';
 import { MASTER_CLEARS, stageStatus, type Status } from '@/lib/progress';
 import { BackLink } from '@/components/back-link';
 import { RememberSubject } from '@/components/remember-subject';
@@ -15,6 +15,7 @@ import { Seed } from '@/components/notes-icons';
 import { AddLectureCard } from '@/components/add-lecture-card';
 import { LockedStage } from './locked-stage';
 import { PathEffects } from './path-effects';
+import { PathTrail, type ChapterUnit, type TrailRow } from './path-trail';
 
 // Flat blossoms in the margins of a mastered row. "far" is the side away from the plant.
 // [side, inset from that side, offset beyond the row edge, width, kind]
@@ -68,8 +69,8 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
   const current = nextStage(ids, open, statuses);
   const mastered = ids.filter(id => statuses[id] === 'mastered').length;
 
-  const prog = pathProgress(ids, mastered, subject.passed, ids.filter(id => statuses[id] === 'refresh').length);
-  const nodes: Node[] = ids.length ? buildPath(ids) : [];
+  const prog = pathProgress(subject.chapters, mastered, subject.passed, ids.filter(id => statuses[id] === 'refresh').length);
+  const nodes: Node[] = ids.length ? buildPath(subject.chapters) : [];
   // The lit part of the path reaches the current stage or the furthest one cleared.
   const reached = current === null
     ? nodes.length - 1
@@ -79,11 +80,17 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     if (node.kind !== 'stage') {
       const name = node.kind === 'final'
         ? 'Final: all stages'
-        : `Test: stages ${ids.indexOf(node.chapterIds[0]) + 1} to ${ids.indexOf(node.chapterIds.at(-1)!) + 1}`;
+        : node.title
+          ? `Test: ${node.title}`
+          : `Test: stages ${ids.indexOf(node.chapterIds[0]) + 1} to ${ids.indexOf(node.chapterIds.at(-1)!) + 1}`;
+      const passed = subject.passed.some(
+        s => s.kind === node.kind && s.covered.length === node.chapterIds.length && node.chapterIds.every(id => s.covered.includes(id)),
+      );
       return {
         key: node.kind === 'final' ? 'final' : `test-${node.block}`,
+        kind: node.kind,
         name,
-        note: 'Open any time',
+        note: passed ? 'Passed ✓ · Retake any time' : 'Milestone archway · Open any time',
         href: `/test?subject=${subjectId}&${node.kind === 'final' ? 'final=1' : `block=${node.block}`}`,
         art: node.kind === 'final' ? ART.final() : ART.test(),
         train: node.chapterIds,
@@ -110,6 +117,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     };
     return {
       key: id,
+      kind: 'stage' as const,
       name: titles.get(id)!,
       note,
       locked,
@@ -122,10 +130,129 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     };
   };
 
-  // Listed top to bottom: the path is climbed from the bottom up.
-  const rows = nodes.map((node, index) => ({ ...view(node), shadowed: index > reached })).reverse();
+  const hasChapterHierarchy = subject.chapters.some(c => Boolean(c.unitTitle && c.unitTitle.trim()));
 
-  // Whiz stands at the next stage, or rests at the top with a mug once nothing is left to do.
+  if (hasChapterHierarchy && ids.length > 0) {
+    const groups = groupConsecutiveChapters(subject.chapters);
+    const nodeItems = nodes.map((node, index) => ({ ...view(node), shadowed: index > reached, rawNode: node }));
+    const whizPlants = nodeItems.flatMap(item => ('look' in item && item.look ? [item.look] : []));
+    const whizKey = current ?? nodeItems[0]?.key;
+    const trainArt = ART.train();
+
+    const makeDecor = (rowIdx: number, flip: boolean): Pick<ChapterUnit['rows'][number], 'topBed' | 'bottomBed' | 'scatter'> => ({
+      topBed: BEDS[rowIdx % 2].map(([side, x, y, width, kind], k) => ({
+        side: (side === 'near') !== flip ? 'left' : 'right',
+        x, y, width, svg: ART.decor(kind, rowIdx + k),
+      })),
+      bottomBed: BEDS[(rowIdx + 1) % 2].map(([side, x, y, width, kind], k) => ({
+        side: (side === 'near') !== flip ? 'left' : 'right',
+        x, y, width, svg: ART.decor(kind, rowIdx + 1 + k),
+      })),
+      scatter: SCATTER[rowIdx % 3].map(([side, x, y, width, kind], k) => ({
+        side, x, y, width, svg: ART.decor(kind, rowIdx + k),
+      })),
+    });
+
+    const units: ChapterUnit[] = groups.map((group, gIdx) => {
+      const groupSet = new Set(group.ids);
+      const groupNodes = nodeItems.filter(item =>
+        (item.rawNode.kind === 'stage' && groupSet.has(item.rawNode.chapterId))
+        || (item.rawNode.kind === 'test'
+          && item.rawNode.chapterIds.length === group.ids.length
+          && item.rawNode.chapterIds.every(id => groupSet.has(id))),
+      );
+      const masteredCount = group.ids.filter(id => statuses[id] === 'mastered').length;
+      const containsNext = current !== null && groupSet.has(current);
+      const unitState: ChapterUnit['state'] = containsNext
+        ? 'active'
+        : masteredCount === group.ids.length
+          ? 'completed'
+          : 'upcoming';
+
+      const rows: ChapterUnit['rows'] = groupNodes.map((item, idx) => ({
+        key: item.key,
+        kind: item.kind,
+        name: item.name,
+        note: item.note,
+        locked: 'locked' in item ? item.locked : false,
+        current: 'current' in item ? item.current : false,
+        status: 'status' in item ? item.status : undefined,
+        shadowed: item.shadowed,
+        href: item.href,
+        art: item.art,
+        trainArt,
+        train: item.train,
+        look: 'look' in item ? item.look : undefined,
+        hasWhiz: item.key === whizKey,
+        ...makeDecor(idx, idx % 2 === 1),
+      }));
+
+      return {
+        key: `unit-${gIdx}-${group.ids[0]}`,
+        title: group.title,
+        stageCount: group.ids.length,
+        masteredCount,
+        state: unitState,
+        rows,
+      };
+    });
+
+    // If no chapter holds `NEXT` (e.g. subject 100% mastered), expand the final unit if incomplete or leave collapsed cleanly.
+    if (current === null && !units.some(u => u.state === 'active') && units.length > 0) {
+      units[units.length - 1].state = 'active';
+    }
+
+    const rawFinal = nodeItems.find(item => item.kind === 'final');
+    const finalRow: TrailRow | null = rawFinal
+      ? {
+          key: rawFinal.key,
+          kind: 'final',
+          name: rawFinal.name,
+          note: rawFinal.note,
+          shadowed: rawFinal.shadowed,
+          href: rawFinal.href,
+          art: rawFinal.art,
+          trainArt,
+          train: rawFinal.train,
+          hasWhiz: rawFinal.key === whizKey,
+        }
+      : null;
+
+    return (
+      <main className="flex flex-1 flex-col">
+        <div className="head">
+          <div className="card px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <BackLink href="/" label="Back to subjects" />
+              <h1 className="min-w-0 flex-1 truncate text-[1.35rem] leading-[1.15]">{subject.name}</h1>
+            </div>
+            <p className="sub text-sm">{mastered} of {ids.length} stages mastered · {prog.testsPassed} of {prog.testTotal} tests passed</p>
+            <div className="progress" role="progressbar" aria-label="Stages mastered and tests passed" aria-valuemin={0} aria-valuemax={prog.steps} aria-valuenow={prog.done}>
+              {prog.done > 0 && <i style={{ width: `${prog.steps ? (prog.done / prog.steps) * 100 : 0}%` }} />}
+              {prog.refresh > 0 && <i className="due" style={{ width: `${prog.steps ? (prog.refresh / prog.steps) * 100 : 0}%` }} />}
+            </div>
+            <div className="mt-3"><PathPills subjectId={subjectId} owner={isOwner(user.email)} /></div>
+          </div>
+        </div>
+        <div className="flex-1 flex flex-col">
+          {ids.length >= 1 && ids.length <= 3 && <AddLectureCard subjectId={subjectId} />}
+          <PathTrail
+            subjectId={subjectId}
+            units={units}
+            finalRow={finalRow}
+            whizProp={current ? 'wand' : 'mug'}
+            whizAt={whizKey}
+            whizPlants={whizPlants}
+          />
+        </div>
+        <RememberSubject id={subjectId} />
+        <PathEffects />
+      </main>
+    );
+  }
+
+  // Legacy bottom-up trail for subjects whose stages have not been organized into chapters yet.
+  const rows = nodes.map((node, index) => ({ ...view(node), shadowed: index > reached })).reverse();
   const whiz = { at: current ?? rows[0]?.key, plants: rows.flatMap(item => 'look' in item && item.look ? [item.look] : []) };
 
   const row = (item: (typeof rows)[number], index: number) => {
@@ -134,7 +261,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     const content = (
       <>
         <span className={`plant${'status' in item ? '' : ' marker'}`}>
-          {item.current && <><span className="pulse" /><span className="next">Next</span></>}
+          {'current' in item && item.current && <><span className="pulse" /><span className="next">Next</span></>}
           <Art svg={item.art} />
         </span>
         <span className="label relative">
@@ -145,14 +272,14 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     );
     return (
       <li key={item.key}>
-        <div data-stage={item.key} className={['row', flip && 'flip', item.shadowed && 'shadowed', item.status === 'refresh' && 'sleeping', item.locked && 'locked', item.current && 'current'].filter(Boolean).join(' ')}>
-          {item.locked
+        <div data-stage={item.key} className={['row', flip && 'flip', item.shadowed && 'shadowed', 'status' in item && item.status === 'refresh' && 'sleeping', 'locked' in item && item.locked && 'locked', 'current' in item && item.current && 'current'].filter(Boolean).join(' ')}>
+          {'locked' in item && item.locked
             ? <LockedStage chapterId={item.key}>{content}</LockedStage>
             : <Link className="stage" href={item.href}>{content}</Link>}
           <Link className="train" href={`/train?chapters=${item.train.join(',')}`} aria-label={`Training: ${item.name}`}>
             <Art svg={ART.train()} />
           </Link>
-          {item.status === 'mastered' && (
+          {'status' in item && item.status === 'mastered' && (
             <>
               <Bed index={index} flip={flip} edge="top" />
               {last && <Bed index={index + 1} flip={flip} edge="bottom" />}
@@ -162,7 +289,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
         {!last && (
           <div className={`stones${flip ? ' mirror' : ''}`} aria-hidden="true">
             <i /><i /><i />
-            {rows[index + 1]?.status !== 'mastered' && <Scatter index={index} />}
+            {!('status' in rows[index + 1] && rows[index + 1]?.status === 'mastered') && <Scatter index={index} />}
           </div>
         )}
       </li>

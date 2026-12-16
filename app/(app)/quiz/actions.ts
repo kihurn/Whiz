@@ -5,7 +5,7 @@ import { requireUser } from '@/lib/auth/server';
 import { finishSession, isUuid, loadPath, loadStage, sessionFinishedAt } from '@/lib/db';
 import { openStages } from '@/lib/path';
 import { statusAround } from '@/lib/progress';
-import { regrade } from '@/lib/round';
+import { regrade, toRegradeEntry } from '@/lib/round';
 
 // What a finished round sends: ids, chosen options and times. Nothing here is believed unchecked.
 export type Finished = {
@@ -29,7 +29,7 @@ export async function saveQuiz(finished: Finished) {
   if (!at) {
     if (!openStages(stage.path).has(chapterId)) return null;
     const graded = regrade(sessionId, questionIds, picks,
-      new Map(stage.questions.map(q => [q.id, { correct: q.correct, options: q.options.map(o => o.id), multi: q.multi }])));
+      new Map(stage.questions.map(q => [q.id, toRegradeEntry(q)])));
     if (!graded) return null;
     await finishSession({
       userId: user.id, sessionId, subjectId: stage.subjectId, kind: 'stage', chapterId, block: null,

@@ -274,14 +274,16 @@ export async function importStudyMaterials(input: {
   targetDocumentId: unknown;
   mode: unknown;
   rawJson: unknown;
-}): Promise<Result<{ documentId: string; stageCount: number; stats: { stages: number; sections: number; questions: number; flashcards: number } }>> {
+  fileName?: unknown;
+}): Promise<Result<{ documentId: string; stageCount: number; stats: { stages: number; chapters: number; sections: number; questions: number; flashcards: number } }>> {
   const user = await getAllowedUser();
   if (!user) return { ok: false, message: 'Please sign in first.' };
-  const { subjectId, targetDocumentId, mode, rawJson } = input;
+  const { subjectId, targetDocumentId, mode, rawJson, fileName } = input;
   if (!isUuid(subjectId)) return { ok: false, message: SAFE };
   const docId = targetDocumentId === '' || targetDocumentId === null || targetDocumentId === undefined ? null : targetDocumentId;
   if (docId !== null && !isUuid(docId)) return { ok: false, message: SAFE };
   const cleanMode = mode === 'append' ? 'append' : 'replace';
+  const cleanFileName = typeof fileName === 'string' && fileName.trim() ? fileName.trim().slice(0, 120) : null;
   const parsed = parseImportedPack(typeof rawJson === 'string' ? rawJson : '');
   if (!parsed.ok) return { ok: false, message: parsed.message };
   try {
@@ -289,6 +291,7 @@ export async function importStudyMaterials(input: {
       userId: user.id,
       subjectId,
       targetDocumentId: docId,
+      fileName: cleanFileName,
       mode: cleanMode,
       pack: parsed.pack,
     });

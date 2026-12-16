@@ -18,7 +18,7 @@ export default async function DeckPage({ params }: { params: Promise<{ subjectId
         <h1 className="text-[1.2rem] leading-none">{deck.name}</h1>
       </div>
       {/* Shuffled here, not in the browser, so server and browser render the same first card. */}
-      <DeckSession userId={user.id} all={shuffle(deck.cards)} missed={deck.missed} />
+      <DeckSession userId={user.id} chapters={deck.chapters} all={shuffle(deck.cards)} missed={deck.missed} />
     </main>
   );
 }

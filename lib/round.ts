@@ -8,9 +8,39 @@ export type Round = {
   hearts: number | null; // null = test
 };
 
+export type QuestionKind = 'mcq' | 'scenario' | 'multi' | 'structured' | 'matching' | 'cloze';
+
+export type QuizQuestion = {
+  id: string;
+  type?: QuestionKind;
+  prompt: string;
+  options: { id: string; text: string }[];
+  correct: string;
+  explanation: string | null;
+  multi?: boolean; // select all that apply: `correct` is the right ids joined by commas
+  difficulty?: 1 | 2 | 3;
+  source?: { sectionId: string; pageNumber: number } | null;
+  marks?: number;
+  modelAnswer?: string;
+  keyPoints?: string[];
+  leftItems?: { id: string; text: string }[];
+  rightItems?: { id: string; text: string }[];
+  template?: string;
+  blanks?: string[];
+  distractors?: string[];
+  bank?: { id: string; text: string }[];
+};
+
+export type RegradeQuestion =
+  | { type?: 'mcq' | 'scenario' | 'multi'; correct: string; options: string[]; multi?: boolean }
+  | { type: 'structured'; keyPoints: string[] }
+  | { type: 'matching'; leftIds: string[]; rightIds: string[]; correct: string }
+  | { type: 'cloze'; blanks: string[]; allowedWords: string[] };
+
 export const PASS = 0.8;
 export const STAGE_SIZE = 10; // fewer when the topic has fewer
 export const STAGE_HEARTS = 3;
+export const STRUCTURED_PASS_RATIO = 0.6;
 const MAX_ITEM_MS = 3_600_000; // attempts.time_taken_ms is an int
 
 const count = (round: Round, correct: boolean) => round.answers.filter(a => a.correct === correct).length;
@@ -59,13 +89,70 @@ export function answerText(options: { id: string; text: string }[], correct: str
   return options.filter(o => ids.includes(o.id)).map(o => o.text).join('; ');
 }
 
+export function formatQuestionAnswer(q: QuizQuestion): string {
+  if (q.type === 'structured') {
+    return q.modelAnswer ?? q.keyPoints?.join('; ') ?? q.correct;
+  }
+  if (q.type === 'matching' && q.leftItems && q.rightItems) {
+    const rightById = new Map(q.rightItems.map(r => [r.id, r.text]));
+    const leftById = new Map(q.leftItems.map(l => [l.id, l.text]));
+    return q.correct
+      .split(',')
+      .map(pair => {
+        const [lid, rid] = pair.split(':');
+        return `${leftById.get(lid) ?? lid} → ${rightById.get(rid) ?? rid}`;
+      })
+      .join('; ');
+  }
+  if (q.type === 'cloze') {
+    const blanks = q.blanks ?? [];
+    if (q.template) {
+      return q.template.replace(/\{\{(\d+)\}\}/g, (_, i) => blanks[Number(i)] ?? '___');
+    }
+    return blanks.join(', ');
+  }
+  return answerText(q.options, q.correct, q.multi || q.type === 'multi');
+}
+
+export function toRegradeEntry(q: QuizQuestion): RegradeQuestion {
+  if (q.type === 'structured') {
+    return { type: 'structured', keyPoints: q.keyPoints ?? [] };
+  }
+  if (q.type === 'matching') {
+    return {
+      type: 'matching',
+      leftIds: (q.leftItems ?? []).map(l => l.id),
+      rightIds: (q.rightItems ?? []).map(r => r.id),
+      correct: q.correct,
+    };
+  }
+  if (q.type === 'cloze') {
+    const blanks = q.blanks ?? [];
+    return {
+      type: 'cloze',
+      blanks,
+      allowedWords: [...blanks, ...(q.distractors ?? [])],
+    };
+  }
+  return { correct: q.correct, options: q.options.map(o => o.id), multi: q.multi || q.type === 'multi' };
+}
+
+function canonicalMatchingPairs(value: string): string {
+  return value
+    .split(',')
+    .map(p => p.trim())
+    .filter(Boolean)
+    .sort()
+    .join(',');
+}
+
 // The server's own reading of a finished stage round. `pool` is the chapter's questions as the
 // database has them now. Null when the client's claim does not add up, so it must not be saved.
 export function regrade(
   sessionId: string,
   questionIds: unknown,
   picks: unknown,
-  pool: Map<string, { correct: string; options: string[]; multi?: boolean }>,
+  pool: Map<string, RegradeQuestion>,
   // A test has no hearts and draws up to its own size.
   rules: { max: number; hearts: number | null } = { max: STAGE_SIZE, hearts: STAGE_HEARTS },
 ): { attempts: Round['answers']; cleared: boolean; score: number } | null {
@@ -80,12 +167,97 @@ export function regrade(
     const { questionId, optionId, ms } = pick ?? {};
     const question = pool.get(questionId);
     if (!question || !Number.isFinite(ms)) return null;
+    const boundedMs = Math.min(MAX_ITEM_MS, Math.max(0, ms));
+
+    if (question.type === 'structured') {
+      if (typeof optionId !== 'string' || optionId.length > 5000) return null;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(optionId);
+      } catch {
+        return null;
+      }
+      if (!parsed || typeof parsed !== 'object') return null;
+      const { text, checked } = parsed as { text?: unknown; checked?: unknown };
+      if (!Array.isArray(checked) || new Set(checked).size !== checked.length) return null;
+      if (!checked.every(idx => Number.isInteger(idx) && (idx as number) >= 0 && (idx as number) < question.keyPoints.length)) {
+        return null;
+      }
+      const sortedChecked = [...(checked as number[])].sort((a, b) => a - b);
+      const isRight = question.keyPoints.length > 0 && sortedChecked.length / question.keyPoints.length >= STRUCTURED_PASS_RATIO;
+      round = answer(round, {
+        questionId,
+        optionId: JSON.stringify({ text: typeof text === 'string' ? text.slice(0, 2000) : '', checked: sortedChecked }),
+        correct: isRight,
+        ms: boundedMs,
+      });
+      continue;
+    }
+
+    if (question.type === 'matching') {
+      if (typeof optionId !== 'string' || optionId.length > 2000) return null;
+      const rawPairs = optionId.split(',').map(s => s.trim()).filter(Boolean);
+      if (rawPairs.length !== question.leftIds.length) return null;
+      const usedLeft = new Set<string>();
+      const usedRight = new Set<string>();
+      for (const pair of rawPairs) {
+        const parts = pair.split(':');
+        if (parts.length !== 2) return null;
+        const [lid, rid] = parts;
+        if (!question.leftIds.includes(lid) || !question.rightIds.includes(rid) || usedLeft.has(lid) || usedRight.has(rid)) {
+          return null;
+        }
+        usedLeft.add(lid);
+        usedRight.add(rid);
+      }
+      const canonical = canonicalMatchingPairs(optionId);
+      round = answer(round, {
+        questionId,
+        optionId: canonical,
+        correct: canonical === canonicalMatchingPairs(question.correct),
+        ms: boundedMs,
+      });
+      continue;
+    }
+
+    if (question.type === 'cloze') {
+      if (typeof optionId !== 'string' || optionId.length > 4000) return null;
+      let filled: unknown;
+      try {
+        filled = JSON.parse(optionId);
+      } catch {
+        return null;
+      }
+      if (!Array.isArray(filled) || filled.length !== question.blanks.length || !filled.every(w => typeof w === 'string')) {
+        return null;
+      }
+      const remaining = new Map<string, number>();
+      for (const word of question.allowedWords) {
+        const key = word.trim().toLowerCase();
+        remaining.set(key, (remaining.get(key) ?? 0) + 1);
+      }
+      for (const w of filled as string[]) {
+        const key = w.trim().toLowerCase();
+        const avail = remaining.get(key) ?? 0;
+        if (avail <= 0) return null;
+        remaining.set(key, avail - 1);
+      }
+      const isRight = (filled as string[]).every((w, idx) => w.trim().toLowerCase() === question.blanks[idx].trim().toLowerCase());
+      round = answer(round, {
+        questionId,
+        optionId: JSON.stringify(filled),
+        correct: isRight,
+        ms: boundedMs,
+      });
+      continue;
+    }
+
     const ids: string[] = question.multi && typeof optionId === 'string' ? optionId.split(',') : [optionId];
     if (new Set(ids).size !== ids.length || !ids.every(id => question.options.includes(id))) return null;
     const picked = pickId(ids);
     round = answer(round, {
       questionId, optionId: picked, correct: picked === question.correct,
-      ms: Math.min(MAX_ITEM_MS, Math.max(0, ms)),
+      ms: boundedMs,
     });
   }
   const end = outcome(round);

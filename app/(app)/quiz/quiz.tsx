@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { QuizProgress } from '@/components/quiz-progress';
 import { Sheet } from '@/components/sheet';
 import { SourceLink } from '@/components/source-sheet';
@@ -11,29 +11,27 @@ import { ART } from '@/lib/art';
 import { MASTER_CLEARS, type Status } from '@/lib/progress';
 import { activeKey, staleGame } from '@/lib/quiz-outbox';
 import { entry, savedSlots, type Entry } from '@/lib/quiz-slot';
-import { STAGE_HEARTS, answer, answerText, heartsLeft, newRound, outcome, pickId, resultCue, streak, type Round } from '@/lib/round';
-import type { QuestionSource } from '@/lib/notes-view';
-import { arrange, shuffleOptions, type Difficulty } from '@/lib/selection';
+import {
+  STAGE_HEARTS,
+  STRUCTURED_PASS_RATIO,
+  answer,
+  formatQuestionAnswer,
+  heartsLeft,
+  newRound,
+  outcome,
+  pickId,
+  resultCue,
+  streak,
+  type QuizQuestion,
+  type Round,
+} from '@/lib/round';
+import { arrange, shuffleOptions } from '@/lib/selection';
 import { outbox } from '../quiz-sync';
 import { useStudyTime } from '../use-study-time';
 import type { Finished, saveQuiz } from './actions';
 
-export type Question = {
-  id: string;
-  prompt: string;
-  options: { id: string; text: string }[];
-  correct: string;
-  explanation: string | null;
-  multi?: boolean; // select all that apply: `correct` is the right ids joined by commas
-  difficulty?: Difficulty;
-  /** Where in the lecture notes the answer is explained. The link stays hidden without it. */
-  source?: QuestionSource | null;
-};
+export type Question = QuizQuestion;
 type Saved = Awaited<ReturnType<typeof saveQuiz>>;
-// A round with its own questions, so a reload shows the same ones in the same order.
-// `saved` is what the server said: undefined until it answers, null if it refused the round.
-// `title` names the stage in the prompt another stage shows. `parked`: she saved and exited, so opening it asks.
-// `left`: she left Results before the save settled (see staleGame).
 type Game = { round: Round; questions: Question[]; startedAt: number; finishedAt?: number; saved?: Saved; title?: string; parked?: boolean; left?: boolean };
 type Props = {
   userId: string;
@@ -51,26 +49,22 @@ function deal(questions: Question[], title: string): Game {
   return { round: newRound(sessionId, questions.map(q => q.id), STAGE_HEARTS), questions: shuffleOptions(questions, sessionId), startedAt: Date.now(), title };
 }
 
-// The same questions again, in another order, for when the server cannot give a new set.
 const reshuffled = (questions: Question[]) => arrange(questions);
 
-// The game a reload resumes: mid-round, or a finished one still showing its results.
 export function stored(key: string): Game | null {
   const game = outbox.read<Game>(key);
   if (!Array.isArray(game?.round?.questionIds) || !Array.isArray(game.questions)
     || !game.round.questionIds.every((id, i) => game.questions[i]?.id === id)) return null;
   if (!staleGame(game, Date.now())) return game;
-  outbox.keep(key, null); // left long ago: do not show old Results again
+  outbox.keep(key, null);
   return null;
 }
 
-// Outside the component, so each focuses once, when its element appears.
 export const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 const noSubscribe = () => () => {};
 
 export function Quiz(props: Props) {
-  // The stored round is only known in the browser, so nothing of the round is rendered on the server.
   const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
   if (props.questions.length === 0) {
     return (
@@ -87,30 +81,25 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
   const key = activeKey(userId, chapterId);
   const [game, setGame] = useState<Game>(() => stored(key) ?? deal(questions, title));
   const { round } = game;
-  // One saved quiz per learner. Asked once on opening: pick up a saved one of this stage, or replace another stage's.
   const [gate, setGate] = useState<Entry | null>(() => {
     const own = stored(key);
-    if (own && outcome(own.round) !== 'playing') return null; // Results waiting for a reload
+    if (own && outcome(own.round) !== 'playing') return null;
     const found = entry(savedSlots(localStorage, userId), chapterId);
     return found.kind === 'resume' || found.kind === 'overwrite' ? found : null;
   });
-  // The question on screen. It moves on the tap, not on the answer.
   const [index, setIndex] = useState(round.answers.length);
   const [review, setReview] = useState(false);
   const done = outcome(round) !== 'playing';
   const over = done && index >= round.answers.length;
   useStudyTime(userId, round.sessionId, over || gate ? null : index);
 
-  // What the shared outbox heard about this round, or what a reload found stored with it.
   const heard = useSyncExternalStore(outbox.subscribe, () => outbox.result(round.sessionId) as { saved?: Saved } | undefined, () => undefined);
   const result = heard?.saved !== undefined || game.saved === undefined ? heard : { saved: game.saved };
 
-  // The game is kept while it is played. A finished one stays, with its save marked on it, until she leaves Results.
   useEffect(() => {
     if (!done) outbox.keep(key, game);
   }, [key, game, done]);
 
-  // A finished round goes to the outbox, which the layout also empties on every page and on reconnect.
   useEffect(() => {
     if (!done || game.saved !== undefined || outbox.result(round.sessionId)?.saved !== undefined) return;
     outbox.keep(key, game);
@@ -129,13 +118,11 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
     if (next !== round) setGame({ ...game, round: next, finishedAt: outcome(next) === 'playing' ? undefined : Date.now() });
   };
 
-  // Leaving Results with the save settled lets the game go. Unsettled, it stays, so nothing she was shown is lost.
   const leave = () => {
     if (result?.saved !== undefined) outbox.keep(key, null);
-    else outbox.keep(key, { ...game, left: true }); // its save settles later, and the game goes with it
+    else outbox.keep(key, { ...game, left: true });
   };
 
-  // A reload asks the server for a set that knows about this round. Without that answer, deal from here.
   const again = () => {
     if (navigator.onLine && result?.saved) {
       leave();
@@ -225,26 +212,426 @@ const tick = (
   </svg>
 );
 
+const canonicalMatching = (value: string) => value.split(',').map(s => s.trim()).filter(Boolean).sort().join(',');
+
 export function Question({ question, chapterId, round, index, backHref, onChoose, onNext, onExit }: {
   question: Question;
-  chapterId?: string; // a stage quiz; a test has none, so it shows no notes link
+  chapterId?: string;
   round: Round;
   index: number;
   backHref: string;
   onChoose: (questionId: string, optionId: string, correct: boolean, ms: number) => void;
   onNext: () => void;
-  // Set for a stage quiz: leaving after an answer then asks first and saves the round for later.
   onExit?: () => void;
 }) {
-  const leave = useRef<HTMLDialogElement>(null); // a native dialog: focus trap, Escape and focus back on Close come with it
+  const leave = useRef<HTMLDialogElement>(null);
   const [shownAt] = useState(() => performance.now());
   const picked = round.answers.find(a => a.questionId === question.id);
-  const hearts = heartsLeft(round); // null in a test
-  const [chosen, setChosen] = useState<string[]>([]); // a select-all question before it is checked
+  const hearts = heartsLeft(round);
+
+  // MCQ / Scenario / Multi state
+  const [chosen, setChosen] = useState<string[]>([]);
   const ids = (value: string) => (question.multi ? value.split(',') : [value]);
   const mine = picked ? ids(picked.optionId) : chosen;
-  // `at` is the tap's event time, on the same clock as performance.now().
   const choose = (optionId: string, at: number) => onChoose(question.id, optionId, optionId === question.correct, at - shownAt);
+
+  // Structured state
+  const [typedAnswer, setTypedAnswer] = useState('');
+  const [rubricOpen, setRubricOpen] = useState(false);
+  const [checkedPoints, setCheckedPoints] = useState<number[]>([]);
+
+  // Matching state: maps leftId -> rightId
+  const [activeLeft, setActiveLeft] = useState<string | null>(null);
+  const [pairs, setPairs] = useState<Record<string, string>>({});
+
+  // Cloze state: array of bank item IDs matching blanks length
+  const blanksCount = question.blanks?.length ?? 0;
+  const [slotBankIds, setSlotBankIds] = useState<(string | null)[]>(() => Array(blanksCount).fill(null));
+
+  const kind = question.type ?? (question.multi ? 'multi' : 'mcq');
+
+  const renderStructured = () => {
+    const keyPoints = question.keyPoints ?? [];
+    const marks = question.marks ?? Math.max(1, keyPoints.length);
+    const savedStructured = (() => {
+      if (!picked) return null;
+      try {
+        return JSON.parse(picked.optionId) as { text?: string; checked?: number[] };
+      } catch {
+        return { text: '', checked: [] };
+      }
+    })();
+    const activeChecked = savedStructured?.checked ?? checkedPoints;
+    const minPassCount = Math.ceil(keyPoints.length * STRUCTURED_PASS_RATIO);
+    const showsRubric = Boolean(picked) || rubricOpen;
+
+    return (
+      <div className="mt-3 flex flex-col gap-3">
+        <p className="sub text-xs font-bold uppercase tracking-wide">
+          Structured Question · {marks} {marks === 1 ? 'mark' : 'marks'}
+        </p>
+
+        {!showsRubric ? (
+          <>
+            <textarea
+              aria-label="Your written answer"
+              rows={4}
+              placeholder="Write your answer here before checking the model solution..."
+              className="ta !min-h-[120px] rounded-2xl border-2 border-[var(--border-default)] bg-white p-3.5 text-[15px]"
+              value={typedAnswer}
+              onChange={e => setTypedAnswer(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => setRubricOpen(true)}
+            >
+              Check Answer
+            </button>
+          </>
+        ) : (
+          <>
+            {(picked ? savedStructured?.text : typedAnswer.trim()) && (
+              <div className="rounded-2xl border-2 border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-3.5 text-sm">
+                <b className="block font-[family-name:var(--font-display)] text-xs uppercase tracking-wide text-[var(--ink-secondary)]">Your answer</b>
+                <p className="mt-1 whitespace-pre-line">{picked ? savedStructured?.text : typedAnswer}</p>
+              </div>
+            )}
+
+            <div className="rounded-2xl border-2 border-[var(--green-border)] bg-[var(--green-tint)] p-3.5 text-sm text-[var(--green-ink)]">
+              <b className="block font-[family-name:var(--font-display)] text-xs uppercase tracking-wide">Model Answer</b>
+              <p className="mt-1 whitespace-pre-line font-semibold">{question.modelAnswer}</p>
+            </div>
+
+            <div className="rounded-2xl border-2 border-[var(--border-default)] bg-white p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <b className="font-[family-name:var(--font-display)] text-sm">Self-Grade Rubric Checklist</b>
+                <span className="sub text-xs font-bold tabular-nums">
+                  {activeChecked.length} / {keyPoints.length} points (pass ≥ {minPassCount})
+                </span>
+              </div>
+              <p className="sub mt-0.5 text-xs">Check each marking point you covered in your answer (1 mark each).</p>
+
+              <div className="mt-2.5 flex flex-col gap-2">
+                {keyPoints.map((pt, idx) => {
+                  const isChecked = activeChecked.includes(idx);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={picked !== undefined}
+                      aria-pressed={isChecked}
+                      onClick={() => {
+                        setCheckedPoints(prev =>
+                          prev.includes(idx) ? prev.filter(x => x !== idx) : [...prev, idx],
+                        );
+                      }}
+                      className={`flex min-h-11 items-start gap-2.5 rounded-xl border-2 border-b-4 px-3 py-2.5 text-left text-sm transition-colors ${
+                        isChecked
+                          ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)] font-semibold'
+                          : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 text-xs font-black ${
+                          isChecked
+                            ? 'border-[var(--green-primary)] bg-[var(--green-primary)] text-white'
+                            : 'border-[var(--border-lip)] bg-white'
+                        }`}
+                      >
+                        {isChecked ? '✓' : ''}
+                      </span>
+                      <span className="min-w-0 flex-1 wrap-anywhere">{pt}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!picked && (
+                <button
+                  type="button"
+                  className="btn primary mt-3"
+                  onClick={e => {
+                    const isRight = keyPoints.length > 0 && checkedPoints.length / keyPoints.length >= STRUCTURED_PASS_RATIO;
+                    onChoose(
+                      question.id,
+                      JSON.stringify({ text: typedAnswer.trim(), checked: [...checkedPoints].sort((a, b) => a - b) }),
+                      isRight,
+                      e.timeStamp - shownAt,
+                    );
+                  }}
+                >
+                  Confirm Self-Grade ({checkedPoints.length}/{keyPoints.length})
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const renderMatching = () => {
+    const leftItems = question.leftItems ?? [];
+    const rightItems = question.rightItems ?? [];
+    const correctMap = new Map(
+      question.correct.split(',').map(p => p.split(':') as [string, string]),
+    );
+    const activePairs: Record<string, string> = picked
+      ? Object.fromEntries(picked.optionId.split(',').map(p => p.split(':') as [string, string]))
+      : pairs;
+    const rightToLeft = new Map(Object.entries(activePairs).map(([l, r]) => [r, l]));
+    const pairNumberByLeft = new Map(Object.keys(activePairs).map((l, idx) => [l, idx + 1]));
+    const pairNumberByRight = new Map(Object.entries(activePairs).map(([, r], idx) => [r, idx + 1]));
+    const rightTextById = new Map(rightItems.map(r => [r.id, r.text]));
+
+    const tapLeft = (lid: string) => {
+      if (picked) return;
+      if (pairs[lid]) {
+        const next = { ...pairs };
+        delete next[lid];
+        setPairs(next);
+        setActiveLeft(lid);
+        return;
+      }
+      setActiveLeft(prev => (prev === lid ? null : lid));
+    };
+
+    const tapRight = (rid: string) => {
+      if (picked) return;
+      if (!activeLeft) return;
+      const next: Record<string, string> = {};
+      for (const [k, v] of Object.entries(pairs)) {
+        if (k !== activeLeft && v !== rid) next[k] = v;
+      }
+      next[activeLeft] = rid;
+      setPairs(next);
+      setActiveLeft(null);
+    };
+
+    const allMatched = leftItems.length > 0 && leftItems.every(l => Boolean(pairs[l.id]));
+
+    return (
+      <div className="mt-3 flex flex-col gap-3">
+        <p className="sub text-xs font-bold uppercase tracking-wide">
+          Tap a left item, then tap its matching right item
+        </p>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="flex flex-col gap-2">
+            {leftItems.map(l => {
+              const matchedRid = activePairs[l.id];
+              const pNum = pairNumberByLeft.get(l.id);
+              const isSelected = activeLeft === l.id;
+              const isCorrect = picked && matchedRid === correctMap.get(l.id);
+              const isWrong = picked && matchedRid !== correctMap.get(l.id);
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  disabled={picked !== undefined}
+                  onClick={() => tapLeft(l.id)}
+                  className={`flex min-h-14 flex-col justify-center gap-1 rounded-2xl border-2 border-b-4 px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                    isCorrect
+                      ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                      : isWrong
+                        ? 'border-[var(--coral-soft)] bg-[var(--coral-tint)] text-[var(--coral-ink)]'
+                        : isSelected
+                          ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                          : matchedRid
+                            ? 'border-[var(--green-border)] bg-[var(--green-tint)]/65 text-[var(--green-ink)]'
+                            : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-1.5">
+                    <span className="wrap-anywhere">{l.text}</span>
+                    {pNum && (
+                      <span className="inline-grid size-5 shrink-0 place-items-center rounded-full bg-[var(--green-primary)] text-[11px] font-black text-white">
+                        {pNum}
+                      </span>
+                    )}
+                  </div>
+                  {isWrong && (
+                    <span className="text-[11px] font-bold">
+                      Correct: {rightTextById.get(correctMap.get(l.id) ?? '')}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            {rightItems.map(r => {
+              const pairedLeft = rightToLeft.get(r.id);
+              const pNum = pairNumberByRight.get(r.id);
+              const isRightCorrect = picked && pairedLeft && correctMap.get(pairedLeft) === r.id;
+              const isRightWrong = picked && pairedLeft && correctMap.get(pairedLeft) !== r.id;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  disabled={picked !== undefined || (!activeLeft && !pairedLeft)}
+                  onClick={() => tapRight(r.id)}
+                  className={`flex min-h-14 items-center justify-between gap-1.5 rounded-2xl border-2 border-b-4 px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                    isRightCorrect
+                      ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                      : isRightWrong
+                        ? 'border-[var(--coral-soft)] bg-[var(--coral-tint)] text-[var(--coral-ink)]'
+                        : pairedLeft
+                          ? 'border-[var(--green-border)] bg-[var(--green-tint)]/65 text-[var(--green-ink)]'
+                          : activeLeft
+                            ? 'border-[var(--green-border)] bg-white text-[var(--ink-primary)]'
+                            : 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  <span className="wrap-anywhere">{r.text}</span>
+                  {pNum && (
+                    <span className="inline-grid size-5 shrink-0 place-items-center rounded-full bg-[var(--green-primary)] text-[11px] font-black text-white">
+                      {pNum}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {!picked && (
+          <button
+            type="button"
+            className="btn primary mt-2"
+            disabled={!allMatched}
+            onClick={e => {
+              const serialized = canonicalMatching(
+                leftItems.map(l => `${l.id}:${pairs[l.id]}`).join(','),
+              );
+              const isRight = serialized === canonicalMatching(question.correct);
+              onChoose(question.id, serialized, isRight, e.timeStamp - shownAt);
+            }}
+          >
+            Check answer
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const renderCloze = () => {
+    const template = question.template ?? '';
+    const blanks = question.blanks ?? [];
+    const bank = question.bank ?? [];
+    const bankById = new Map(bank.map(b => [b.id, b.text]));
+    const savedWords = (() => {
+      if (!picked) return null;
+      try {
+        return JSON.parse(picked.optionId) as string[];
+      } catch {
+        return [] as string[];
+      }
+    })();
+
+    const usedBankIds = new Set(slotBankIds.filter((id): id is string => id !== null));
+    const segments = template.split(/(\{\{\d+\}\})/g);
+    const allFilled = blanks.length > 0 && slotBankIds.every(id => id !== null);
+
+    const fillBlank = (bankId: string) => {
+      if (picked) return;
+      const openIdx = slotBankIds.indexOf(null);
+      if (openIdx === -1) return;
+      setSlotBankIds(prev => prev.map((v, i) => (i === openIdx ? bankId : v)));
+    };
+
+    const clearBlank = (slotIdx: number) => {
+      if (picked) return;
+      setSlotBankIds(prev => prev.map((v, i) => (i === slotIdx ? null : v)));
+    };
+
+    return (
+      <div className="mt-3 flex flex-col gap-4">
+        <div className="rounded-2xl border-2 border-[var(--border-default)] bg-white p-4 text-[15px] leading-relaxed">
+          {segments.map((part, i) => {
+            const match = part.match(/^\{\{(\d+)\}\}$/);
+            if (!match) return <Fragment key={i}>{part}</Fragment>;
+            const idx = Number(match[1]);
+            const filledWord = picked
+              ? (savedWords?.[idx] ?? '')
+              : slotBankIds[idx]
+                ? (bankById.get(slotBankIds[idx]!) ?? '')
+                : '';
+            const expectedWord = blanks[idx] ?? '';
+            const slotCorrect = picked && filledWord.trim().toLowerCase() === expectedWord.trim().toLowerCase();
+            const slotWrong = picked && !slotCorrect;
+
+            return (
+              <button
+                key={i}
+                type="button"
+                disabled={picked !== undefined || !filledWord}
+                onClick={() => clearBlank(idx)}
+                className={`mx-1 inline-flex min-h-8 min-w-[78px] items-center justify-center rounded-xl border-2 border-b-4 px-2.5 py-0.5 text-sm font-bold align-baseline transition-colors ${
+                  slotCorrect
+                    ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                    : slotWrong
+                      ? 'border-[var(--coral-soft)] bg-[var(--coral-tint)] text-[var(--coral-ink)]'
+                      : filledWord
+                        ? 'border-[var(--green-border)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                        : 'border-dashed border-[var(--border-lip)] bg-[var(--bg-surface-subtle)] text-[var(--ink-muted)]'
+                }`}
+              >
+                {filledWord || `(${idx + 1})`}
+                {slotWrong && <span className="ml-1.5 text-xs underline">→ {expectedWord}</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        {!picked && (
+          <>
+            <div>
+              <p className="sub mb-2 text-xs font-bold uppercase tracking-wide">Word Bank</p>
+              <div className="flex flex-wrap gap-2">
+                {bank.map(item => {
+                  const used = usedBankIds.has(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={used}
+                      onClick={() => fillBlank(item.id)}
+                      className={`min-h-10 rounded-xl border-2 border-b-4 px-3.5 py-1.5 text-sm font-bold transition-colors ${
+                        used
+                          ? 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-muted)] opacity-50 shadow-none'
+                          : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)] active:translate-y-0.5'
+                      }`}
+                    >
+                      {item.text}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn primary"
+              disabled={!allFilled}
+              onClick={e => {
+                const filledWords = slotBankIds.map(id => (id ? (bankById.get(id) ?? '') : ''));
+                const isRight = filledWords.every(
+                  (w, i) => w.trim().toLowerCase() === (blanks[i] ?? '').trim().toLowerCase(),
+                );
+                onChoose(question.id, JSON.stringify(filledWords), isRight, e.timeStamp - shownAt);
+              }}
+            >
+              Check answer
+            </button>
+          </>
+        )}
+      </div>
+    );
+  };
 
   return (
     <main className="quiz">
@@ -264,40 +651,49 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
         </div>
         <QuizProgress answered={round.answers.length} total={round.questionIds.length} streak={streak(round)} />
       </div>
-      {/* Remounted per question (the parent keys it), so each one fades in. */}
       <div className="qbody">
         <h1 className="sr-only">Question {index + 1} of {round.questionIds.length}</h1>
         <p className="sub mt-2 mb-1.5" aria-hidden="true">Question {index + 1} of {round.questionIds.length}</p>
         <h2 className="whitespace-pre-line wrap-anywhere outline-none" tabIndex={-1} ref={focusOnMount}>{question.prompt}</h2>
-        {question.multi && <p className="sub mt-1.5 text-sm">Select all that apply</p>}
-        {question.options.map(option => {
-          const right = picked && ids(question.correct).includes(option.id);
-          const wrong = picked && !right && mine.includes(option.id);
-          return (
-            <button
-              key={option.id}
-              type="button"
-              className={`opt${right ? ' right' : wrong ? ' picked' : picked ? ' dim' : ''}`}
-              disabled={picked !== undefined}
-              aria-pressed={question.multi && !picked ? chosen.includes(option.id) : undefined}
-              onClick={e => (question.multi
-                ? setChosen(c => (c.includes(option.id) ? c.filter(id => id !== option.id) : [...c, option.id]))
-                : choose(option.id, e.timeStamp))}
-            >
-              <span className="min-w-0 wrap-anywhere">{option.text}</span>
-              {right && <span className="mark">{mine.includes(option.id) ? 'Right' : 'Answer'} {tick}</span>}
-              {wrong && <span className="mark">Your pick</span>}
-              {question.multi && !picked && chosen.includes(option.id) && <span className="mark" aria-hidden="true">Chosen</span>}
-            </button>
-          );
-        })}
-        {question.multi && !picked && (
-          <button type="button" className="btn primary mt-4" disabled={chosen.length === 0} onClick={e => choose(pickId(chosen), e.timeStamp)}>Check answer</button>
+
+        {kind === 'structured' ? (
+          renderStructured()
+        ) : kind === 'matching' ? (
+          renderMatching()
+        ) : kind === 'cloze' ? (
+          renderCloze()
+        ) : (
+          <>
+            {question.multi && <p className="sub mt-1.5 text-sm">Select all that apply</p>}
+            {question.options.map(option => {
+              const right = picked && ids(question.correct).includes(option.id);
+              const wrong = picked && !right && mine.includes(option.id);
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={`opt${right ? ' right' : wrong ? ' picked' : picked ? ' dim' : ''}`}
+                  disabled={picked !== undefined}
+                  aria-pressed={question.multi && !picked ? chosen.includes(option.id) : undefined}
+                  onClick={e => (question.multi
+                    ? setChosen(c => (c.includes(option.id) ? c.filter(id => id !== option.id) : [...c, option.id]))
+                    : choose(option.id, e.timeStamp))}
+                >
+                  <span className="min-w-0 wrap-anywhere">{option.text}</span>
+                  {right && <span className="mark">{mine.includes(option.id) ? 'Right' : 'Answer'} {tick}</span>}
+                  {wrong && <span className="mark">Your pick</span>}
+                  {question.multi && !picked && chosen.includes(option.id) && <span className="mark" aria-hidden="true">Chosen</span>}
+                </button>
+              );
+            })}
+            {question.multi && !picked && (
+              <button type="button" className="btn primary mt-4" disabled={chosen.length === 0} onClick={e => choose(pickId(chosen), e.timeStamp)}>Check answer</button>
+            )}
+          </>
         )}
       </div>
       <div aria-live="polite" className={picked ? `drawer ${picked.correct ? 'right' : 'wrong'}` : undefined}>
         {picked && (
-          // Relative with nothing clipped: room for a moment drawn above the banner.
           <div className="relative">
             <WhizStreak streak={streak(round)} />
             <div className="why wrap-anywhere">
@@ -323,7 +719,6 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
   );
 }
 
-// Waters the plant on its left, then gives one celebrating hop.
 function Reviver() {
   const [watered, setWatered] = useState(false);
   useEffect(() => {
@@ -339,7 +734,6 @@ function Reviver() {
   );
 }
 
-// Petals, and stars for a perfect round, flying out once. Unseen when motion is reduced.
 function Burst({ count, radius, stars = false }: { count: number; radius: number; stars?: boolean }) {
   return (
     <div className="burst" aria-hidden="true">
@@ -375,10 +769,8 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
   onAgain: () => void;
   onLeave: () => void;
 }) {
-  // What the page loaded with, until the save answers: saving refreshes the page's own props.
   const [atStart] = useState({ status, clears });
   const saved = result?.saved;
-  // The server refused the round: it counts for nothing, so the stage stays as it was.
   const refused = saved === null;
   const before = saved?.before ?? atStart.status;
   const after = saved?.status ?? before;
@@ -389,7 +781,6 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
   const count = saved?.clears ?? (refused ? atStart.clears : atStart.clears + 1);
   const shown = after === 'not-started' ? (refused ? 'stone' : 'learning') : after;
   const ring = shown === 'learning' || shown === 'getting-there' ? Math.min(count, MASTER_CLEARS - 1) : undefined;
-  // Until the save answers, the stage status is not known, so say nothing about it.
   const line = refused ? 'This round could not be saved, so the stage is as it was.' : !saved ? '' : {
     'not-started': '',
     learning: `One of ${MASTER_CLEARS} clears for this stage.`,
@@ -398,7 +789,6 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
     refresh: '',
   }[saved.status];
   const done = <Link className={`btn${bloomed ? ' primary' : ''}`} href={backHref} onClick={onLeave}>Done</Link>;
-  // Waits for the save to answer, so the next set knows about this round.
   const next = (label: string) => (
     <button type="button" className={`btn${bloomed ? '' : ' primary'}`} disabled={!result} onClick={onAgain}>{label}</button>
   );
@@ -414,7 +804,7 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
         {missed.map(q => (
           <div key={q.id} className="why wrap-anywhere">
             <h2 className="mb-2 text-base whitespace-pre-line">{q.prompt}</h2>
-            <p className="mb-1 font-bold">Answer: {answerText(q.options, q.correct, q.multi)}</p>
+            <p className="mb-1 font-bold">Answer: {formatQuestionAnswer(q)}</p>
             <p>{q.explanation}</p>
           </div>
         ))}
@@ -430,7 +820,6 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
         {cue.kind === 'all' && (
           <div className="stars" aria-hidden="true">{[0, 1, 2].map(i => <Art key={i} svg={ART.star()} />)}</div>
         )}
-        {/* Keyed so the plant plays its change when the save brings it. */}
         <div key={shown} className={`scene ${ended || refused ? '' : bloomed ? 'bloom' : 'filling'}`}>
           <Art svg={ended ? ART.rest() : ART.stage(shown, { id: chapterId, clears: ring, tier: count - MASTER_CLEARS })} />
           {ended && <div className="buddy"><WhizMascot pose="encouraging" prop="magnifier" size={88} /></div>}
@@ -439,7 +828,6 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
           {!ended && !refused && <Burst count={cue.kind === 'all' ? 16 : bloomed ? 14 : 8} radius={cue.kind === 'all' ? 165 : bloomed ? 160 : 120} stars={cue.kind === 'all'} />}
         </div>
         <h1 className="outline-none" tabIndex={-1} ref={focusOnMount}>{cue.title}</h1>
-        {/* Speaks the new label when the save turns a clear into mastery. */}
         <p className="sr-only" role="status">{cue.title}</p>
         {ended
           ? <p className="sub mt-1.5">Have a look at {hideScores ? 'the ones' : `the ${missed.length}`} you missed first. No rush.</p>

@@ -1,10 +1,33 @@
 import type { Status } from './progress.ts';
 
+export type ChapterInput = string | { id: string; title?: string; unitTitle?: string | null };
+
 export type Node =
   | { kind: 'stage'; chapterId: string }
-  // `block` counts from 0.
-  | { kind: 'test'; block: number; chapterIds: string[] }
+  // `block` counts from 0. `title` is set when a test sits at the end of a named chapter unit.
+  | { kind: 'test'; block: number; chapterIds: string[]; title?: string }
   | { kind: 'final'; chapterIds: string[] };
+
+const itemId = (c: ChapterInput) => (typeof c === 'string' ? c : c.id);
+const itemUnit = (c: ChapterInput) => (typeof c === 'string' ? null : (c.unitTitle?.trim() || null));
+
+export type ConsecutiveGroup = { title: string; ids: string[] };
+
+/** Groups consecutive stages that share the same non-empty unitTitle. */
+export function groupConsecutiveChapters(chapters: ChapterInput[]): ConsecutiveGroup[] {
+  const groups: ConsecutiveGroup[] = [];
+  for (const ch of chapters) {
+    const id = itemId(ch);
+    const unit = itemUnit(ch);
+    const prev = groups.at(-1);
+    if (unit && prev && prev.title === unit) {
+      prev.ids.push(id);
+    } else {
+      groups.push({ title: unit ?? (typeof ch === 'string' ? ch : (ch.title?.trim() || id)), ids: [id] });
+    }
+  }
+  return groups;
+}
 
 export function blockSizes(n: number): number[] {
   if (n < 4) return [n];
@@ -12,7 +35,31 @@ export function blockSizes(n: number): number[] {
   return Array.from({ length: blocks }, (_, index) => Math.floor(n / blocks) + (index < n % blocks ? 1 : 0));
 }
 
-export function buildPath(chapterIds: string[]): Node[] {
+export function buildPath(chapters: ChapterInput[]): Node[] {
+  const chapterIds = chapters.map(itemId);
+  if (chapterIds.length === 0) return [];
+
+  const groups = groupConsecutiveChapters(chapters);
+  const hasChapterGrouping = chapters.some(c => Boolean(itemUnit(c))) && groups.some(g => g.ids.length >= 2);
+
+  if (hasChapterGrouping) {
+    const nodes: Node[] = [];
+    let block = 0;
+    for (const g of groups) {
+      for (const chapterId of g.ids) {
+        nodes.push({ kind: 'stage', chapterId });
+      }
+      if (g.ids.length >= 2) {
+        nodes.push({ kind: 'test', block: block++, chapterIds: g.ids, title: g.title });
+      }
+    }
+    const singleChapterCoversAll = groups.length === 1 && groups[0].ids.length >= 2;
+    if (chapterIds.length >= 2 && !singleChapterCoversAll) {
+      nodes.push({ kind: 'final', chapterIds });
+    }
+    return nodes;
+  }
+
   let start = 0;
   const nodes = blockSizes(chapterIds.length).flatMap((size, block, sizes) => {
     const ids = chapterIds.slice(start, start += size);
@@ -30,8 +77,8 @@ export type PassedTest = { kind: 'test' | 'final'; covered: string[] };
 const sameSet = (a: string[], b: string[]) => a.length === b.length && new Set(a).size === a.length && a.every(id => b.includes(id));
 
 // The stages a test node covers (none if the path has no such node): the same rule the migration backfills with.
-export function coverage(chapterIds: string[], kind: 'test' | 'final', block: number | null): string[] {
-  const node = buildPath(chapterIds).find(n => kind === 'final' ? n.kind === 'final' : n.kind === 'test' && n.block === block);
+export function coverage(chapters: ChapterInput[], kind: 'test' | 'final', block: number | null): string[] {
+  const node = buildPath(chapters).find(n => kind === 'final' ? n.kind === 'final' : n.kind === 'test' && n.block === block);
   return node && node.kind !== 'stage' ? node.chapterIds : [];
 }
 
@@ -82,12 +129,13 @@ export function openStages(path: {
 
 // Bar progress: mastered stages plus passed tests (the final counts as one test); refresh stages are not counted.
 export function pathProgress(
-  chapterIds: string[],
+  chapters: ChapterInput[],
   mastered: number,
   sessions: PassedTest[],
   refresh = 0,
 ) {
-  const tests = buildPath(chapterIds).filter(node => node.kind !== 'stage');
+  const chapterIds = chapters.map(itemId);
+  const tests = buildPath(chapters).filter(node => node.kind !== 'stage');
   // A pass counts only for the exact stages it covered: new or reshuffled blocks start pending.
   const testsPassed = tests.filter(node => sessions.some(s =>
     s.kind === node.kind && sameSet(s.covered, node.chapterIds))).length;

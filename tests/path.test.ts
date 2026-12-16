@@ -138,3 +138,25 @@ test('coverage is what the migration backfills', () => {
   assert.deepEqual(coverage(eight, 'final', null), eight);
   assert.deepEqual(coverage(['a'], 'final', null), []);
 });
+
+test('named chapter units place a milestone test after each chapter with 2+ stages', () => {
+  const chapters = [
+    { id: 'c1', title: 'Part 1', unitTitle: 'Chapter 1: Foundations' },
+    { id: 'c2', title: 'Part 2', unitTitle: 'Chapter 1: Foundations' },
+    { id: 'c3', title: 'Solo', unitTitle: 'Chapter 2: Cortex' },
+    { id: 'c4', title: 'Sensory A', unitTitle: 'Chapter 3: Senses' },
+    { id: 'c5', title: 'Sensory B', unitTitle: 'Chapter 3: Senses' },
+  ];
+  assert.deepEqual(buildPath(chapters), [
+    { kind: 'stage', chapterId: 'c1' },
+    { kind: 'stage', chapterId: 'c2' },
+    { kind: 'test', block: 0, chapterIds: ['c1', 'c2'], title: 'Chapter 1: Foundations' },
+    { kind: 'stage', chapterId: 'c3' },
+    { kind: 'stage', chapterId: 'c4' },
+    { kind: 'stage', chapterId: 'c5' },
+    { kind: 'test', block: 1, chapterIds: ['c4', 'c5'], title: 'Chapter 3: Senses' },
+    { kind: 'final', chapterIds: ['c1', 'c2', 'c3', 'c4', 'c5'] },
+  ]);
+  assert.equal(pathProgress(chapters, 0, [pass('test', ['c1', 'c2'])]).testsPassed, 1);
+  assert.equal(pathProgress(chapters, 0, []).testTotal, 3);
+});

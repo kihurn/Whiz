@@ -1,12 +1,12 @@
-import { buildPath } from './path.ts';
+import { buildPath, type ChapterInput } from './path.ts';
 import { PASS, type Round } from './round.ts';
 
 export const TEST_SIZE = 20; // fewer when the covered topics have fewer
 export const FINAL_SIZE = 30;
 
 // The chapters a test covers: a block's, or all for the final. Null when no such test is on the path.
-export function coveredChapters(chapterIds: string[], which: number | 'final'): string[] | null {
-  const node = buildPath(chapterIds).find(n => which === 'final' ? n.kind === 'final' : n.kind === 'test' && n.block === which);
+export function coveredChapters(chapters: ChapterInput[], which: number | 'final'): string[] | null {
+  const node = buildPath(chapters).find(n => which === 'final' ? n.kind === 'final' : n.kind === 'test' && n.block === which);
   return node && node.kind !== 'stage' && node.chapterIds.length ? node.chapterIds : null;
 }
 

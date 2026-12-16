@@ -21,13 +21,14 @@ export function ImportMaterials({
   const [target, setTarget] = useState<string>('new');
   const [mode, setMode] = useState<'replace' | 'append'>('replace');
   const [rawJson, setRawJson] = useState('');
+  const [fileName, setFileName] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const preview = useMemo(() => {
     if (!rawJson.trim()) return null;
-    return parseImportedPack(rawJson);
+    return parseImportedPack(rawJson, { shuffleOptions: false });
   }, [rawJson]);
 
   const isMultiStage = Boolean(preview && preview.ok && preview.stats.stages > 1);
@@ -45,6 +46,7 @@ export function ImportMaterials({
 
   const readFile = async (file: File) => {
     setError('');
+    setFileName(file.name);
     const text = await file.text();
     setRawJson(text);
   };
@@ -64,6 +66,7 @@ export function ImportMaterials({
         targetDocumentId: effectiveTarget === 'new' ? null : effectiveTarget,
         mode,
         rawJson,
+        fileName,
       });
       if (!r.ok) {
         setError(r.message);
@@ -124,7 +127,7 @@ export function ImportMaterials({
               <div className="min-w-0 flex-1">
                 <h2 id="llm-prompt-h" className="text-[1.05rem]">1. Ask Claude or Google AI Studio</h2>
                 <p className="sub text-sm">
-                  Copy this prompt, attach one or multiple lecture PDFs, and paste or upload the JSON response below. The AI automatically names and separates every stage.
+                  Copy this prompt, attach one or multiple lecture PDFs, and paste or upload the JSON response below. The AI automatically groups chapters and names every stage.
                 </p>
               </div>
               <button type="button" className="btn small whitespace-nowrap" onClick={() => void copyPrompt()}>
@@ -163,10 +166,13 @@ export function ImportMaterials({
             {isMultiStage && preview && preview.ok && (
               <div className="frow text-sm">
                 <b>Multiple stages detected ({preview.stats.stages})</b>
-                <span className="sub">Each stage and its materials will be added as its own separate stage automatically:</span>
+                <span className="sub">Each stage and its materials will be added separately and grouped by chapter:</span>
                 <ul className="mt-1.5 list-disc pl-5 text-xs">
                   {preview.pack.stages.map((st, idx) => (
-                    <li key={idx}>{st.title || `Stage ${idx + 1}`}</li>
+                    <li key={idx}>
+                      {st.chapter ? <span className="sub">{st.chapter} · </span> : null}
+                      {st.title || `Stage ${idx + 1}`}
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -205,11 +211,12 @@ export function ImportMaterials({
                   />
                 </label>
               </div>
+              {fileName && <p className="sub text-xs">Loaded file: {fileName}</p>}
               <textarea
                 id="import-json"
                 className="ta font-mono text-xs"
                 rows={10}
-                placeholder={'{\n  "stages": [\n    {\n      "title": "...",\n      "sections": [...],\n      "questions": [...],\n      "flashcards": [...]\n    }\n  ]\n}'}
+                placeholder={'{\n  "stages": [\n    {\n      "chapter": "Chapter 1: ...",\n      "title": "...",\n      "sections": [...],\n      "questions": [...],\n      "flashcards": [...]\n    }\n  ]\n}'}
                 value={rawJson}
                 onChange={e => { setRawJson(e.target.value); setError(''); }}
               />
@@ -218,6 +225,7 @@ export function ImportMaterials({
             {preview && preview.ok && (
               <p className="frow text-sm tabular-nums" role="status">
                 <b>Ready to import</b>
+                {preview.stats.chapters > 0 && <>{preview.stats.chapters} {preview.stats.chapters === 1 ? 'chapter' : 'chapters'} <span aria-hidden="true">·</span>{' '}</>}
                 {preview.stats.stages} {preview.stats.stages === 1 ? 'stage' : 'stages'} <span aria-hidden="true">·</span>{' '}
                 {preview.stats.sections} note {preview.stats.sections === 1 ? 'section' : 'sections'} <span aria-hidden="true">·</span>{' '}
                 {preview.stats.questions} quiz {preview.stats.questions === 1 ? 'question' : 'questions'} <span aria-hidden="true">·</span>{' '}

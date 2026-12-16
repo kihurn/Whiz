@@ -1,5 +1,5 @@
 export type Difficulty = 1 | 2 | 3;
-export type Pickable = { id: string; difficulty: Difficulty };
+export type Pickable = { id: string; difficulty?: Difficulty };
 
 const difficulties: Difficulty[] = [1, 2, 3];
 // Percent easy, medium, hard. A stage round of 10 is 4, 4, 2; tests and the final lean hard.
@@ -29,8 +29,29 @@ export function seededRandom(seed: string): () => number {
 }
 
 // The seed is the round's session id, kept with the round, so a resumed round keeps its option order.
-export function shuffleOptions<O, Q extends { id: string; options: O[] }>(questions: Q[], seed: string): Q[] {
-  return questions.map(q => ({ ...q, options: shuffle(q.options, seededRandom(`${seed}:${q.id}`)) }));
+export function shuffleOptions<
+  O,
+  Q extends {
+    id: string;
+    type?: string;
+    options: O[];
+    rightItems?: { id: string; text: string }[];
+    bank?: { id: string; text: string }[];
+  },
+>(questions: Q[], seed: string): Q[] {
+  return questions.map(q => {
+    const rng = seededRandom(`${seed}:${q.id}`);
+    if (q.type === 'matching' && Array.isArray(q.rightItems)) {
+      return { ...q, rightItems: shuffle(q.rightItems, rng) };
+    }
+    if (q.type === 'cloze' && Array.isArray(q.bank)) {
+      return { ...q, bank: shuffle(q.bank, rng) };
+    }
+    if (q.type === 'structured') {
+      return q;
+    }
+    return { ...q, options: shuffle(q.options, rng) };
+  });
 }
 
 // Easy first, hard ones spread through the middle. Two hard ones do not touch while enough others remain,
@@ -65,7 +86,7 @@ export function selectQuestions<T extends Pickable>(
     (recency.get(a.id) ?? -1) - (recency.get(b.id) ?? -1));
   const selected = new Set<T>();
   const take = (difficulty: Difficulty, n: number) => {
-    const found = ordered.filter(q => q.difficulty === difficulty && !selected.has(q)).slice(0, Math.max(0, n));
+    const found = ordered.filter(q => (q.difficulty ?? 2) === difficulty && !selected.has(q)).slice(0, Math.max(0, n));
     found.forEach(q => selected.add(q));
     return found.length;
   };

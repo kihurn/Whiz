@@ -18,10 +18,7 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
   const { seen, hideScores } = await loadRotation(user.id, chapterId);
   const clears = stage.path.progress.find(row => row.chapterId === chapterId)?.clears ?? [];
   // Dealt here; the player shuffles options from its session id. The player keeps what it starts with, so a later refresh cannot swap it.
-  const questions = selectQuestions(stage.questions, STAGE_SIZE, seen).map(q => ({
-    id: q.id, prompt: q.prompt, options: q.options, correct: q.correct, explanation: q.explanation,
-    multi: q.multi, difficulty: q.difficulty, source: q.source,
-  }));
+  const questions = selectQuestions(stage.questions, STAGE_SIZE, seen);
 
   return (
     <Quiz

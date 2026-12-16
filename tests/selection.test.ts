@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { arrange, selectAcross, selectQuestions, shuffle } from '../lib/selection.ts';
+import { arrange, selectAcross, selectQuestions, shuffle, shuffleOptions } from '../lib/selection.ts';
 import type { Difficulty, Pickable } from '../lib/selection.ts';
 
 const make = (prefix: string, count: number, difficulty: Difficulty = 1): Pickable[] =>
@@ -118,4 +118,26 @@ test('tests split across topics draw unseen questions first', () => {
   const pools = ['a', 'b', 'c', 'd'].map(name => make(name, 20));
   const seen = pools.flatMap(pool => ids(pool.slice(0, 15)));
   assert.ok(selectAcross(pools, 20, seen).every(question => !seen.includes(question.id)));
+});
+
+test('shuffleOptions deterministically shuffles matching right column and cloze word bank per session seed', () => {
+  const sample = [
+    {
+      id: 'm',
+      type: 'matching',
+      options: [],
+      rightItems: [{ id: 'r0', text: '0' }, { id: 'r1', text: '1' }, { id: 'r2', text: '2' }, { id: 'r3', text: '3' }],
+    },
+    {
+      id: 'c',
+      type: 'cloze',
+      options: [],
+      bank: [{ id: 'w0', text: 'a' }, { id: 'w1', text: 'b' }, { id: 'w2', text: 'c' }, { id: 'w3', text: 'd' }],
+    },
+  ];
+  const a1 = shuffleOptions(sample, 'seed-1');
+  const a2 = shuffleOptions(sample, 'seed-1');
+  assert.deepEqual(a1, a2);
+  assert.equal(a1[0].rightItems?.length, 4);
+  assert.equal(a1[1].bank?.length, 4);
 });

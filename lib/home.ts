@@ -4,7 +4,7 @@ import { stageStatus, type Status } from './progress.ts';
 // What Home shows for one subject, from the same data the path page reads.
 export function summarize(
   path: {
-    chapters: { id: string }[];
+    chapters: { id: string; title?: string; unitTitle?: string | null }[];
     progress: { chapterId: string; clears: Date[]; skipped: boolean }[];
     passed: PassedTest[];
     timeZone: string;
@@ -19,7 +19,7 @@ export function summarize(
     total: path.chapters.length,
     started: path.chapters.filter(({ id }) => statuses[id] !== 'not-started').length,
     mastered: count('mastered'),
-    ...pathProgress(path.chapters.map(({ id }) => id), count('mastered'), path.passed, count('refresh')),
+    ...pathProgress(path.chapters, count('mastered'), path.passed, count('refresh')),
 
     next: nextStage(path.chapters.map(({ id }) => id), openStages(path), statuses),
   };
