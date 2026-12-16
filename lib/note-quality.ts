@@ -2,6 +2,14 @@
 
 export type PageReason = 'ok' | 'blank' | 'title-only' | 'little-text' | 'gibberish';
 export type PageCheck = { quality: number; flagged: boolean; reason: PageReason };
+export type PageKind = 'clean' | 'little-text' | 'picture' | 'video';
+
+// What kind of slide this is. A video link wins. A picture slide has nothing beyond maybe a title (never invent text for it).
+export function pageKind(check: PageCheck, hasVideo: boolean): PageKind {
+  if (hasVideo) return 'video';
+  if (check.reason === 'blank' || check.reason === 'title-only') return 'picture';
+  return check.reason === 'ok' ? 'clean' : 'little-text';
+}
 
 const MIN_WORDS = 12; // fewer words than this is a picture page with a caption or labels
 const MIN_REAL = 0.6; // below this share of real-looking words (after penalties) the layer is broken

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeIndex, chipKind, docStatus, pageTitle, pageTitles, pillLabel, readSource, whyFlagged } from '../lib/notes-view.ts';
+import { activeIndex, chipKind, generatorText, CHIP_WORD, docStatus, pageTitle, pageTitles, pillLabel, readSource, whyFlagged } from '../lib/notes-view.ts';
 
 test('page title is the first real line, running headers skipped', () => {
   assert.equal(pageTitle('Deep models\n• one', 2), 'Deep models');
@@ -56,4 +56,21 @@ test('pill titles skip a header repeated across pages, also on the cover page', 
   const H = 'ITS67204/ITS610504 PPIS Lecture 6 · Professional Ethics, Secure Software and Emerging Technologies';
   const texts = ['Ethics and security\nLecture 6', ...[2, 3, 4, 5].map(n => `Topic ${n}\nbody`)].map(t => `${H}\n${t}`);
   assert.deepEqual(pageTitles(texts), ['Ethics and security', 'Topic 2', 'Topic 3', 'Topic 4', 'Topic 5']);
+});
+
+test('chips say what to do for each kind', () => {
+  assert.equal(chipKind('layer', 0.3, 'picture'), 'picture');
+  assert.equal(chipKind('layer', 0.9, 'video'), 'video');
+  assert.equal(chipKind('layer', 0.4, 'little-text'), 'little');
+  assert.equal(chipKind('edited', 1, 'picture'), 'edited');
+  assert.equal(CHIP_WORD.picture, 'Picture slide: add a note if it matters');
+  assert.equal(CHIP_WORD.clean, 'Looks good');
+});
+
+test('generators never get a picture slide without the owner note', () => {
+  assert.equal(generatorText({ text: 'Operation of CNN', source: 'layer', kind: 'picture' }), null);
+  assert.equal(generatorText({ text: 'Demo', source: 'layer', kind: 'video' }), null);
+  assert.equal(generatorText({ text: 'The CNN slides over the image.', source: 'edited', kind: 'picture' }), 'The CNN slides over the image.');
+  assert.equal(generatorText({ text: '  ', source: 'edited', kind: 'picture' }), null);
+  assert.equal(generatorText({ text: 'Lots of real words here, more than twelve of them in fact, so it counts as text.', source: 'layer', kind: 'clean' })?.startsWith('Lots'), true);
 });

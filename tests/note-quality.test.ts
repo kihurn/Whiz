@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPage, repeatedLines, stripRepeated } from '../lib/note-quality.ts';
+import { checkPage, pageKind, repeatedLines, stripRepeated } from '../lib/note-quality.ts';
 
 // Fixtures: text pdf.js returned for the two sample decks (pages cut short), and invented bad pages (marked synthetic).
 const GOOD = {
@@ -110,4 +110,17 @@ test('a page of only the header becomes empty, and is flagged blank', () => {
   const header = repeatedLines(l6);
   assert.equal(stripRepeated(L6, header), '');
   assert.equal(checkPage(L6, { boilerplate: header }).reason, 'blank');
+});
+
+test('pageKind tells picture, video, little text and clean apart', () => {
+  const kind = (t: string, v = false) => pageKind(checkPage(t, { boilerplate: [HEADER] }), v);
+  assert.equal(kind(PICTURE.deck1p14), 'picture');
+  assert.equal(kind(PICTURE.deck1p43), 'picture');
+  assert.equal(kind(PICTURE.deck2TitleOnly), 'picture');
+  assert.equal(kind(PICTURE.blank), 'picture');
+  assert.equal(kind(PICTURE.deck1p29), 'little-text');
+  assert.equal(kind(BAD.junk), 'little-text');
+  assert.equal(kind(GOOD.deck1p3), 'clean');
+  assert.equal(kind(PICTURE.deck1p16, true), 'video');
+  assert.equal(kind(GOOD.deck1p3, true), 'video');
 });

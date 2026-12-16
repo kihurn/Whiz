@@ -1,5 +1,7 @@
 import 'server-only';
 import { db, saveUser } from './db';
+import type { PageKind } from './note-quality';
+import { readLinks, type PageLink } from './page-links';
 
 // Every query is scoped by the signed-in user's id.
 
@@ -64,22 +66,44 @@ export async function removeDocument(userId: string, id: string) {
   return { deleted: rows[0].deleted > 0, chapterKept: rows[0].had_chapter > 0 && rows[0].chapter_deleted === 0 };
 }
 
-export type SavedPageRow = { pageNo: number; text: string; source: 'layer' | 'ocr'; quality: number };
+export type SavedPageRow = { pageNo: number; text: string; source: 'layer' | 'ocr'; quality: number; kind: PageKind; links: PageLink[] };
 
 // Saves page text for one of this user's lectures. A page the owner edited (or the AI read) is never overwritten.
 // Returns how many rows were written; 0 when the lecture is not this user's.
 export async function savePages(userId: string, documentId: string, pages: SavedPageRow[]): Promise<number> {
   const rows = await db()`with d as (select id from documents where id = ${documentId} and user_id = ${userId}),
     w as (
-      insert into note_pages (document_id, page_no, text, source, quality)
-      select d.id, (p->>'pageNo')::int, p->>'text', p->>'source', (p->>'quality')::real
+      insert into note_pages (document_id, page_no, text, source, quality, kind, links)
+      select d.id, (p->>'pageNo')::int, p->>'text', p->>'source', (p->>'quality')::real, p->>'kind', p->'links'
       from d, jsonb_array_elements(${JSON.stringify(pages)}::jsonb) p
-      on conflict (document_id, page_no) do update set text = excluded.text, source = excluded.source, quality = excluded.quality
+      on conflict (document_id, page_no) do update set text = excluded.text, source = excluded.source, quality = excluded.quality,
+        kind = excluded.kind, links = excluded.links
         where note_pages.source in ('layer', 'ocr')
       returning 1
     )
     select count(*)::int as n from w`;
   return rows[0].n as number;
+}
+
+// Re-scan: sets kind and links only. Text, source and quality are never touched, edits included.
+// Returns how many pages changed; 0 when the lecture is not this user's.
+export async function saveScan(userId: string, documentId: string, pages: { pageNo: number; kind: PageKind; links: PageLink[] }[]): Promise<number> {
+  const rows = await db()`with d as (select id from documents where id = ${documentId} and user_id = ${userId}),
+    w as (
+      update note_pages n set kind = p->>'kind', links = p->'links'
+      from d, jsonb_array_elements(${JSON.stringify(pages)}::jsonb) p
+      where n.document_id = d.id and n.page_no = (p->>'pageNo')::int
+      returning 1
+    )
+    select count(*)::int as n from w`;
+  return rows[0].n as number;
+}
+
+// Text of the pages that OCR or AI read, by page number: a re-scan classifies those from what was read, not from the empty text layer.
+export async function readText(userId: string, documentId: string): Promise<Map<number, string>> {
+  const rows = await db()`select n.page_no, n.text from note_pages n join documents d on d.id = n.document_id
+    where d.id = ${documentId} and d.user_id = ${userId} and n.source in ('ocr', 'ai')`;
+  return new Map(rows.map(r => [r.page_no as number, r.text as string]));
 }
 
 export async function documentPages(userId: string, documentId: string): Promise<number | null> {
@@ -131,7 +155,7 @@ export async function subjectSources(userId: string, subjectId: string) {
   return { name: subject.name as string, sources };
 }
 
-export type NotePageRow = { pageNo: number; text: string; source: 'layer' | 'ocr' | 'ai' | 'edited'; quality: number };
+export type NotePageRow = { pageNo: number; text: string; source: 'layer' | 'ocr' | 'ai' | 'edited'; quality: number; kind: PageKind; links: PageLink[] };
 
 // One lecture with its saved page text. Null when it is not this user's.
 export async function documentWithPages(userId: string, documentId: string) {
@@ -139,8 +163,8 @@ export async function documentWithPages(userId: string, documentId: string) {
   const [d] = await sql`select d.id, d.title, d.pages, d.reviewed, d.subject_id, s.name as subject_name
     from documents d join subjects s on s.id = d.subject_id where d.id = ${documentId} and d.user_id = ${userId}`;
   if (!d) return null;
-  const rows = await sql`select page_no, text, source, quality from note_pages where document_id = ${documentId} order by page_no`;
-  const pages: NotePageRow[] = rows.map(r => ({ pageNo: r.page_no as number, text: r.text as string, source: r.source as NotePageRow['source'], quality: Number(r.quality) }));
+  const rows = await sql`select page_no, text, source, quality, kind, links from note_pages where document_id = ${documentId} order by page_no`;
+  const pages: NotePageRow[] = rows.map(r => ({ pageNo: r.page_no as number, text: r.text as string, source: r.source as NotePageRow['source'], quality: Number(r.quality), kind: r.kind as PageKind, links: readLinks(r.links) }));
   return { id: d.id as string, title: d.title as string, pages: d.pages as number, reviewed: d.reviewed as boolean, subjectId: d.subject_id as string, subjectName: d.subject_name as string, saved: pages };
 }
 

@@ -1,5 +1,5 @@
 // What the notes screens show, worked out from saved page text. Pure: runs under node --test.
-import { checkPage, repeatedLines, stripRepeated, type PageReason } from './note-quality.ts';
+import { checkPage, repeatedLines, stripRepeated, type PageKind, type PageReason } from './note-quality.ts';
 import { isFlagged } from './notes-read.ts';
 
 const TITLE_MAX = 60;
@@ -23,14 +23,31 @@ export function pageTitles(texts: string[]): string[] {
   return texts.map((t, i) => pageTitle(t, i + 1, boilerplate));
 }
 
-export type ChipKind = 'clean' | 'check' | 'edited' | 'ai';
-export const CHIP_WORD: Record<ChipKind, string> = { clean: 'Clean', check: 'Check this', edited: 'Edited', ai: 'Read with AI' };
-export const THUMB_WORD: Record<ChipKind, string> = { clean: 'Clean', check: 'Check', edited: 'Edited', ai: 'AI read' };
+export type ChipKind = 'clean' | 'check' | 'edited' | 'ai' | 'picture' | 'video' | 'little';
+export const CHIP_WORD: Record<ChipKind, string> = {
+  clean: 'Looks good', check: 'Check this', edited: 'Edited', ai: 'Read with AI',
+  picture: 'Picture slide: add a note if it matters', video: 'Video link', little: 'Little text: check',
+};
+export const THUMB_WORD: Record<ChipKind, string> = { clean: 'Good', check: 'Check', edited: 'Edited', ai: 'AI read', picture: 'Picture', video: 'Video', little: 'Little text' };
+// Chips that ask the owner to look: they get the amber colour.
+export const NEEDS_LOOK: ChipKind[] = ['check', 'picture', 'little'];
 
-export function chipKind(source: string, quality: number): ChipKind {
+export function chipKind(source: string, quality: number, kind: PageKind = 'clean'): ChipKind {
   if (source === 'edited') return 'edited';
   if (source === 'ai') return 'ai';
+  if (kind === 'video') return 'video';
+  if (kind === 'picture') return 'picture';
+  if (kind === 'little-text') return 'little';
   return isFlagged(quality) ? 'check' : 'clean';
+}
+
+// The text a generator may use for a page, or null. A picture slide has no reviewed text until the owner writes a note
+// (source 'edited'), so nothing is ever made up from its title; an empty page gives null too.
+export function generatorText(page: { text: string; source: string; kind: string }): string | null {
+  const text = page.text.trim();
+  if (!text) return null;
+  const pictureLike = page.kind === 'picture' || checkPage(text).reason === 'title-only'; // a video slide with only a title counts too
+  return pictureLike && page.source !== 'edited' ? null : text;
 }
 
 const WHY: Record<PageReason, string> = {
