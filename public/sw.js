@@ -1,8 +1,8 @@
 // Caches static assets and one offline page only. Never auth, /api, POST, RSC or signed-in HTML.
 // Bump this whenever a file under /mascot changes: those are cached first-hit-wins.
-const CACHE = 'whiz-static-v2';
+const CACHE = 'whiz-static-v3';
 const OFFLINE = '/offline.html';
-const STATIC = /^\/(_next\/static|mascot)\//;
+const STATIC = /^\/(_next\/static|mascot|sounds)\//;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.add(OFFLINE)).then(() => self.skipWaiting()));
@@ -40,7 +40,7 @@ self.addEventListener('fetch', e => {
 // Reminders. Every push must show a notification, so a bad payload still shows the plain one.
 self.addEventListener('push', e => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch {}
+  try { d = e.data ? e.data.json() : {}; } catch { }
   const str = (v, fallback) => (typeof v === 'string' && v ? v : fallback);
   e.waitUntil(self.registration.showNotification(str(d.title, 'Whiz'), {
     body: str(d.body, 'Your garden is here when you are.'),
@@ -56,14 +56,15 @@ self.addEventListener('notificationclick', e => {
   try {
     const wanted = new URL(e.notification.data && e.notification.data.url, self.location.origin);
     if (wanted.origin === self.location.origin) url = wanted;
-  } catch {}
+  } catch { }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async list => {
     const open = list.find(c => new URL(c.url).origin === self.location.origin);
     if (open) {
       await open.focus();
-      if (open.navigate && new URL(open.url).href !== url.href) return open.navigate(url.href).catch(() => {});
+      if (open.navigate && new URL(open.url).href !== url.href) return open.navigate(url.href).catch(() => { });
       return;
     }
     return self.clients.openWindow(url.href);
   }));
 });
+
