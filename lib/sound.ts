@@ -10,6 +10,8 @@ export type SoundName =
     | 'stage-clear'
     | 'wrong';
 
+export type BgmPeriod = 'morning' | 'afternoon' | 'night';
+
 const DEFAULT_VOLUMES: Record<SoundName, number> = {
     'button-thud': 0.45,
     'chapter-clear': 0.65,
@@ -22,6 +24,10 @@ const DEFAULT_VOLUMES: Record<SoundName, number> = {
 };
 
 const MUTE_KEY = 'whiz:sound-muted';
+const BGM_VOLUME = 0.22;
+const BGM_MUTE_KEY = 'whiz:bgm-muted';
+const CROSSFADE_SEC = 4;
+
 const buffers = new Map<SoundName, AudioBuffer>();
 const loading = new Map<SoundName, Promise<AudioBuffer | null>>();
 let ctx: AudioContext | null = null;
@@ -29,7 +35,9 @@ let ctx: AudioContext | null = null;
 function getContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!ctx) {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const AudioCtx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (!AudioCtx) return null;
         ctx = new AudioCtx();
     }
@@ -38,6 +46,8 @@ function getContext(): AudioContext | null {
     }
     return ctx;
 }
+
+// --- SFX ---
 
 async function loadBuffer(name: SoundName): Promise<AudioBuffer | null> {
     const existing = buffers.get(name);
@@ -110,4 +120,115 @@ export function playSound(name: SoundName, volume?: number) {
     void loadBuffer(name).then(decoded => {
         if (decoded) trigger(decoded);
     });
+}
+
+// --- BGM (Morning / Afternoon / Night) ---
+
+const bgmBuffers = new Map<BgmPeriod, AudioBuffer>();
+let currentPeriod: BgmPeriod | null = null;
+let bgmSource: AudioBufferSourceNode | null = null;
+let bgmGain: GainNode | null = null;
+let bgmTimer: ReturnType<typeof setInterval> | null = null;
+let bgmSwitching = false;
+
+export function getBgmPeriod(date = new Date()): BgmPeriod {
+    const hour = date.getHours();
+    if (hour >= 5 && hour < 12) return 'morning';    // 5:00 AM – 11:59 AM
+    if (hour >= 12 && hour < 18) return 'afternoon'; // 12:00 PM – 5:59 PM
+    return 'night';                                  // 6:00 PM – 4:59 AM
+}
+
+export function isBgmMuted(): boolean {
+    if (typeof localStorage === 'undefined') return false;
+    return localStorage.getItem(BGM_MUTE_KEY) === '1';
+}
+
+export function setBgmMuted(muted: boolean) {
+    if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(BGM_MUTE_KEY, muted ? '1' : '0');
+    }
+    const audioCtx = getContext();
+    if (bgmGain && audioCtx) {
+        bgmGain.gain.setTargetAtTime(muted ? 0 : BGM_VOLUME, audioCtx.currentTime, 0.2);
+    }
+}
+
+async function loadBgmBuffer(period: BgmPeriod, audioCtx: AudioContext): Promise<AudioBuffer | null> {
+    const cached = bgmBuffers.get(period);
+    if (cached) return cached;
+
+    const res = await fetch(`/sounds/${period}-bgm.mp3`);
+    if (!res.ok) return null;
+    const decoded = await audioCtx.decodeAudioData(await res.arrayBuffer());
+    bgmBuffers.set(period, decoded);
+    return decoded;
+}
+
+async function transitionToPeriod(target: BgmPeriod) {
+    if (bgmSwitching || currentPeriod === target) return;
+    const audioCtx = getContext();
+    if (!audioCtx) return;
+
+    bgmSwitching = true;
+    try {
+        const buffer = await loadBgmBuffer(target, audioCtx);
+        if (!buffer) return;
+
+        const now = audioCtx.currentTime;
+        const oldSource = bgmSource;
+        const oldGain = bgmGain;
+
+        const nextSource = audioCtx.createBufferSource();
+        const nextGain = audioCtx.createGain();
+        nextSource.buffer = buffer;
+        nextSource.loop = true;
+        nextGain.gain.setValueAtTime(0.0001, now);
+        nextGain.gain.linearRampToValueAtTime(
+            isBgmMuted() ? 0.0001 : BGM_VOLUME,
+            now + (oldSource ? CROSSFADE_SEC : 1.2),
+        );
+
+        nextSource.connect(nextGain);
+        nextGain.connect(audioCtx.destination);
+        nextSource.start(now);
+
+        if (oldSource && oldGain) {
+            oldGain.gain.cancelScheduledValues(now);
+            oldGain.gain.setValueAtTime(Math.max(oldGain.gain.value, 0.0001), now);
+            oldGain.gain.linearRampToValueAtTime(0.0001, now + CROSSFADE_SEC);
+            oldSource.stop(now + CROSSFADE_SEC + 0.1);
+        }
+
+        bgmSource = nextSource;
+        bgmGain = nextGain;
+        currentPeriod = target;
+    } finally {
+        bgmSwitching = false;
+    }
+}
+
+export async function startBgm() {
+    if (typeof window === 'undefined') return;
+    await transitionToPeriod(getBgmPeriod());
+
+    if (!bgmTimer) {
+        bgmTimer = setInterval(() => {
+            void transitionToPeriod(getBgmPeriod());
+        }, 60_000);
+    }
+}
+
+export function stopBgm() {
+    if (bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+    }
+    if (bgmSource) {
+        try {
+            bgmSource.stop();
+        } catch { }
+    }
+    bgmSource = null;
+    bgmGain = null;
+    currentPeriod = null;
 }
