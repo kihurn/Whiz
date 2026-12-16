@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { QuizProgress } from '@/components/quiz-progress';
+import { Sheet } from '@/components/sheet';
 import { SourceLink } from '@/components/source-sheet';
 import { WhizMascot } from '@/components/whiz-mascot';
 import { WhizStreak } from '@/components/whiz-streak';
@@ -232,7 +233,7 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
   // Set for a stage quiz: leaving after an answer then asks first and saves the round for later.
   onExit?: () => void;
 }) {
-  const [leaving, setLeaving] = useState(false);
+  const leave = useRef<HTMLDialogElement>(null); // a native dialog: focus trap, Escape and focus back on Close come with it
   const [shownAt] = useState(() => performance.now());
   const picked = round.answers.find(a => a.questionId === question.id);
   const hearts = heartsLeft(round); // null in a test
@@ -242,7 +243,7 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
       <div className="qtop">
         <div className="bar">
           {onExit && round.answers.length > 0
-            ? <button type="button" className="btn" onClick={() => setLeaving(true)}>Close</button>
+            ? <button type="button" className="btn" onClick={() => leave.current?.showModal()}>Close</button>
             : <Link className="btn" href={backHref}>Close</Link>}
           {hearts !== null && (
             <div className="hearts" role="status">
@@ -257,7 +258,8 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
       </div>
       {/* Remounted per question (the parent keys it), so each one fades in. */}
       <div className="qbody">
-        <p className="sub mt-2 mb-1.5">Question {index + 1} of {round.questionIds.length}</p>
+        <h1 className="sr-only">Question {index + 1} of {round.questionIds.length}</h1>
+        <p className="sub mt-2 mb-1.5" aria-hidden="true">Question {index + 1} of {round.questionIds.length}</p>
         <h2 className="whitespace-pre-line wrap-anywhere outline-none" tabIndex={-1} ref={focusOnMount}>{question.prompt}</h2>
         {question.options.map(option => {
           const right = picked && option.id === question.correct;
@@ -293,18 +295,14 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
           </div>
         )}
       </div>
-      {leaving && (
-        <div className="scrim" onClick={() => setLeaving(false)} onKeyDown={event => event.key === 'Escape' && setLeaving(false)}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="leave-title" onClick={event => event.stopPropagation()}>
-            <h2 id="leave-title">Leave this lesson?</h2>
-            <p className="sub mt-1.5">Your progress on this stage will be saved</p>
-            <div className="actions mt-5">
-              <button type="button" className="btn primary" ref={focusOnMount} onClick={() => setLeaving(false)}>Keep learning</button>
-              <Link className="btn" href={backHref} onClick={onExit}>Save &amp; exit</Link>
-            </div>
-          </div>
+      <Sheet dialogRef={leave} label="Leave this lesson?">
+        <h2>Leave this lesson?</h2>
+        <p className="sub mt-1.5">Your progress on this stage will be saved</p>
+        <div className="actions mt-5">
+          <button type="button" className="btn primary" onClick={() => leave.current?.close()}>Keep learning</button>
+          <Link className="btn" href={backHref} onClick={onExit}>Save &amp; exit</Link>
         </div>
-      )}
+      </Sheet>
     </main>
   );
 }
