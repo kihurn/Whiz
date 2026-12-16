@@ -77,4 +77,6 @@ test('checkSections flags, holds pages to the group and drops empty sections', (
   assert.deepEqual([outside.checkFlag, outside.sourcePages], [true, [3, 4]]);
   assert.match(outside.checkReason!, /Page reference/);
   assert.equal(checkSections({ sections: [{ ...section, bullets: [] }] }, source).length, 0);
+  const echo = checkSections({ sections: [{ ...section, keyTerms: [{ term: 'Myelin', definition: 'myelin' }] }] }, source);
+  assert.deepEqual(echo[0].keyTerms, []); // a term that only repeats itself defines nothing
 });

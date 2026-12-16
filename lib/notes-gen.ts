@@ -126,7 +126,7 @@ export function checkSections(answer: { sections: (Body & { heading: string; sou
     const body = {
       heading: s.heading.trim(),
       paragraphs: lines(s.paragraphs), bullets: lines(s.bullets),
-      keyTerms: s.keyTerms.map(k => ({ term: k.term.trim(), definition: k.definition.trim() })).filter(k => k.term && k.definition),
+      keyTerms: s.keyTerms.map(k => ({ term: k.term.trim(), definition: k.definition.trim() })).filter(k => k.term && k.definition && k.term.toLowerCase() !== k.definition.toLowerCase()),
       tables: s.tables.filter(t => t.rows.some(r => r.some(c => c.trim()))),
     };
     if (!body.heading || body.paragraphs.length + body.bullets.length + body.keyTerms.length + body.tables.length === 0) continue;
