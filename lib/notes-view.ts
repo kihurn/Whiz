@@ -76,11 +76,18 @@ export function activeIndex(tops: number[], line: number): number {
   return at;
 }
 
-export type QuestionSource = { subtopicId: string; pageNumber: number };
+// Each picture goes with the first section written from its page; a picture of a page no section uses is not shown.
+export function attachFigures<S extends { sourcePages: number[] }, F extends { pageNo: number }>(sections: S[], figures: F[]): (S & { figures: F[] })[] {
+  const out = sections.map(s => ({ ...s, figures: [] as F[] }));
+  for (const f of figures) out.find(s => s.sourcePages.includes(f.pageNo))?.figures.push(f);
+  return out;
+}
+
+export type QuestionSource = { sectionId: string; pageNumber: number };
 // The optional source of a question; null when it is missing or not usable.
 export function readSource(input: unknown): QuestionSource | null {
   if (!input || typeof input !== 'object') return null;
-  const { subtopicId, pageNumber } = input as Record<string, unknown>;
-  if (typeof subtopicId !== 'string' || subtopicId === '' || !Number.isInteger(pageNumber) || (pageNumber as number) < 1) return null;
-  return { subtopicId, pageNumber: pageNumber as number };
+  const { sectionId, pageNumber } = input as Record<string, unknown>;
+  if (typeof sectionId !== 'string' || sectionId === '' || !Number.isInteger(pageNumber) || (pageNumber as number) < 1) return null;
+  return { sectionId, pageNumber: pageNumber as number };
 }

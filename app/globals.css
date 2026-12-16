@@ -328,6 +328,16 @@
   .fig.off .pgimg { opacity: .4; }
   .draw { position: relative; touch-action: none; cursor: crosshair; user-select: none; }
   .draw i { position: absolute; border: 3px solid var(--green-primary); background: rgba(88, 204, 2, .18); pointer-events: none; }
+  .tagbtn { display: inline-grid; place-items: center; flex: none; min-width: 44px; min-height: 44px; border: 0; background: none; cursor: pointer; }
+  .tagbtn .ptag { border: 2px solid var(--stone-border); }
+  .nsec { scroll-margin-top: 12px; margin-top: 26px; }
+  .nbody { line-height: 1.6; overflow-wrap: anywhere; }
+  .nbody > * + * { margin-top: 10px; }
+  .nbody ul { list-style: disc; padding-left: 1.2em; }
+  .nbody dt { font-weight: 800; }
+  .nbody .scroll { overflow-x: auto; }
+  .nbody table { border-collapse: collapse; font-size: .92rem; }
+  .nbody th, .nbody td { padding: 6px 10px; border: 1px solid var(--border-default); text-align: left; vertical-align: top; }
   .ptext { padding: 14px 16px; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6; }
   .ta { display: block; width: 100%; min-height: 190px; padding: 12px 14px; border: 2px solid var(--border-default); border-radius: var(--radius); background: var(--bg-surface); font: 16px/1.5 var(--font-body); resize: vertical; }
   .ta:focus-visible { border-color: var(--green-primary); outline: 3px solid var(--green-lip); outline-offset: 2px; }

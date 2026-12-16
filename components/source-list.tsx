@@ -86,7 +86,7 @@ export function SourceList({ subjectId, sources, meter, jobs }: { subjectId: str
                       {status !== 'unread' && <RescanButton documentId={s.id} />}
                       <button type="button" className="btn small" aria-label={`Delete ${s.title}`} onClick={() => { setTarget(s); setProblem(''); dialog.current?.showModal(); }}>Delete</button>
                     </span>
-                    {status === 'reviewed' && jobs && <GenerateNotes documentId={s.id} job={jobs.find(j => j.documentId === s.id)} />}
+                    {status === 'reviewed' && jobs && <GenerateNotes documentId={s.id} draftHref={`/notes/${subjectId}/${s.id}/draft`} job={jobs.find(j => j.documentId === s.id)} />}
                   </span>
                 </li>
               );

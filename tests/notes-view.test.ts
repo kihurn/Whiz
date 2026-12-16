@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeIndex, chipKind, generatorText, CHIP_WORD, docStatus, pageTitle, pageTitles, pillLabel, readSource, whyFlagged } from '../lib/notes-view.ts';
+import { activeIndex, attachFigures, chipKind, generatorText, CHIP_WORD, docStatus, pageTitle, pageTitles, pillLabel, readSource, whyFlagged } from '../lib/notes-view.ts';
 
 test('page title is the first real line, running headers skipped', () => {
   assert.equal(pageTitle('Deep models\n• one', 2), 'Deep models');
@@ -40,12 +40,12 @@ test('active section is the last one above the line', () => {
   assert.equal(activeIndex([], 60), 0);
 });
 
-test('a question source needs a subtopic and a page', () => {
-  assert.deepEqual(readSource({ subtopicId: 'a', pageNumber: 3 }), { subtopicId: 'a', pageNumber: 3 });
+test('a question source needs a section and a page', () => {
+  assert.deepEqual(readSource({ sectionId: 'a', pageNumber: 3 }), { sectionId: 'a', pageNumber: 3 });
   assert.equal(readSource(undefined), null);
-  assert.equal(readSource({ subtopicId: '', pageNumber: 3 }), null);
-  assert.equal(readSource({ subtopicId: 'a', pageNumber: 0 }), null);
-  assert.equal(readSource({ subtopicId: 'a', pageNumber: 1.5 }), null);
+  assert.equal(readSource({ sectionId: '', pageNumber: 3 }), null);
+  assert.equal(readSource({ sectionId: 'a', pageNumber: 0 }), null);
+  assert.equal(readSource({ sectionId: 'a', pageNumber: 1.5 }), null);
 });
 
 test('a picture-like page with real measurements under its title is usable', () => {
@@ -80,3 +80,9 @@ test('generators never get a picture slide without the owner note', () => {
   assert.equal(generatorText({ text: '  ', source: 'edited', kind: 'picture' }), null);
   assert.equal(generatorText({ text: 'Lots of real words here, more than twelve of them in fact, so it counts as text.', source: 'layer', kind: 'clean' })?.startsWith('Lots'), true);
 });
+
+test('a picture goes with the first section written from its page', () => {
+  const out = attachFigures([{ sourcePages: [1, 2] }, { sourcePages: [2, 3] }], [{ pageNo: 2 }, { pageNo: 3 }, { pageNo: 9 }]);
+  assert.deepEqual(out.map(x => x.figures.map(f => f.pageNo)), [[2], [3]]);
+});
+

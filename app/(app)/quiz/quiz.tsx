@@ -287,7 +287,7 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
             <div className="why wrap-anywhere">
               <b>{picked.correct ? 'Nice one.' : 'Not this one.'}</b>
               {question.explanation}
-              {chapterId && <SourceLink chapterId={chapterId} source={question.source} />}
+              {chapterId && <SourceLink source={question.source} />}
             </div>
             <button type="button" className="btn primary" ref={focusOnMount} onClick={onNext}>
               Continue

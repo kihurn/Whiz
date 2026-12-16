@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { startNotes } from '@/app/(app)/notes/actions';
 import type { NotesJob } from '@/lib/notes-gen';
@@ -20,7 +21,7 @@ type State = Omit<NotesJob, 'documentId'>;
 const open = (job: State | undefined) => !!job && ['queued', 'running', 'paused'].includes(job.status);
 
 // Owner only (the server checks too). While this is on screen it drives the job: one run request at a time.
-export function GenerateNotes({ documentId, job: first }: { documentId: string; job?: NotesJob }) {
+export function GenerateNotes({ documentId, draftHref, job: first }: { documentId: string; draftHref: string; job?: NotesJob }) {
   const [job, setJob] = useState<State | undefined>(first);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -75,7 +76,7 @@ export function GenerateNotes({ documentId, job: first }: { documentId: string; 
           {job.status === 'paused' && <button type="button" className="btn small" onClick={() => void resume()}>Resume</button>}
         </>
       )}
-      {job?.status === 'done' && <span className="sub text-sm" role="status">Draft notes are ready. Learners do not see them before they are approved.</span>}
+      {job?.status === 'done' && <Link className="link" href={draftHref}>Check and approve the notes</Link>}
       {job?.status === 'failed' && <span className="sub text-sm" role="status">The notes stopped at {job.done} of {job.total} parts. You can start again.</span>}
       {problem && <span className="sub text-sm" role="alert">{problem}</span>}
     </span>

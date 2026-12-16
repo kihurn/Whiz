@@ -185,12 +185,3 @@ export async function setReviewed(userId: string, documentId: string, reviewed: 
   const rows = await db()`update documents set reviewed = ${reviewed} where id = ${documentId} and user_id = ${userId} returning id`;
   return rows.length > 0;
 }
-
-// The lecture of a stage and one saved page of it, for the quiz source sheet.
-export async function stagePage(userId: string, chapterId: string, pageNo: number) {
-  const rows = await db()`select d.id, d.title, d.subject_id, n.text from documents d
-    left join note_pages n on n.document_id = d.id and n.page_no = ${pageNo}
-    where d.chapter_id = ${chapterId} and d.user_id = ${userId} and ${pageNo} <= d.pages`;
-  const r = rows[0];
-  return r ? { documentId: r.id as string, title: r.title as string, subjectId: r.subject_id as string, text: (r.text as string | null) ?? '' } : null;
-}

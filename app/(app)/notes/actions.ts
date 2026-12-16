@@ -9,7 +9,8 @@ import { sha256 } from '@/lib/hash';
 import { mayGenerate } from '@/lib/core-client';
 import { exec, startJob } from '@/lib/jobs-server';
 import { latestNotesJobs, planNotes } from '@/lib/notes-gen';
-import { addDocument, createSubjectRow, documentPages, loadDocument, removeDocument, savePages, saveScan, readText, saveEditedText, setReviewed, stagePage, unreadDocuments, usedBytes } from '@/lib/notes-db';
+import { addDocument, createSubjectRow, documentPages, loadDocument, removeDocument, savePages, saveScan, readText, saveEditedText, setReviewed, unreadDocuments, usedBytes } from '@/lib/notes-db';
+import { approveNotes, approvedSection, cleanEdit, saveSection } from '@/lib/notes-draft';
 import { MAX_TEXT, cleanPages, cleanScan } from '@/lib/notes-read';
 import { MAX_FILE, NOT_PDF, STORAGE_FULL, TOO_BIG, CAP, cleanSubjectName, duplicateMessage, ownsPath, pathPrefix, stageTitle } from '@/lib/notes-rules';
 import { storage } from '@/lib/storage';
@@ -228,12 +229,42 @@ export async function changeFigure(id: unknown, change: { caption?: unknown; kep
   }
 }
 
-// The quiz source sheet: the page of this stage's lecture that a question points at. Null when there is none.
-export async function sourcePage(chapterId: unknown, pageNumber: unknown) {
-  const user = await requireUser();
-  if (!isUuid(chapterId) || !Number.isInteger(pageNumber) || (pageNumber as number) < 1) return null;
+// The owner's change to one section of the newest draft.
+export async function saveNoteSection(documentId: unknown, sectionId: unknown, edit: unknown): Promise<Result> {
+  const user = await getOwner();
+  if (!user) return { ok: false, message: NOT_OWNER };
+  const clean = cleanEdit(edit);
+  if (!isUuid(documentId) || !isUuid(sectionId) || !clean) return { ok: false, message: 'A section needs a heading. Keep the text a reasonable length.' };
   try {
-    return await stagePage(user.id, chapterId, pageNumber as number);
+    if (!(await saveSection(exec, user.id, documentId, sectionId, clean))) return { ok: false, message: 'These notes were written again. Reload the page.' };
+    revalidatePath('/notes', 'layout');
+    return { ok: true };
+  } catch (error) {
+    console.error('saveNoteSection', error);
+    return { ok: false, message: 'Your text is unchanged. Try again.' };
+  }
+}
+
+export async function approveDraft(documentId: unknown): Promise<Result> {
+  const user = await getOwner();
+  if (!user) return { ok: false, message: NOT_OWNER };
+  if (!isUuid(documentId)) return { ok: false, message: SAFE };
+  try {
+    if (!(await approveNotes(exec, user.id, documentId))) return { ok: false, message: 'Finish writing the notes first.' };
+    revalidatePath('/notes', 'layout');
+    return { ok: true };
+  } catch (error) {
+    console.error('approveDraft', error);
+    return { ok: false, message: SAFE };
+  }
+}
+
+// The quiz source sheet: the approved section a question points at, and its slide. Null when there is none.
+export async function sourcePage(sectionId: unknown, pageNumber: unknown) {
+  const user = await requireUser();
+  if (!isUuid(sectionId) || !Number.isInteger(pageNumber) || (pageNumber as number) < 1) return null;
+  try {
+    return await approvedSection(exec, user.id, sectionId, pageNumber as number);
   } catch (error) {
     console.error('sourcePage', error);
     return null;
