@@ -1,12 +1,10 @@
-// Draft questions and flashcards written by the local model from approved note sections.
+// Questions and flashcards written by the local model from the note sections. They are live at once.
 // The model proposes; the checks here decide. Pure of Next.js: runs under node --test.
 import { chat, CoreError, type ChatRequest, type Schema } from './core-client.ts';
 import type { Exec, Handler } from './jobs.ts';
-import { unsupported, type Body } from './notes-gen.ts';
+import { RETRY_WINDOW_MS, unsupported, type Body } from './notes-gen.ts';
 
 const MAX_TOKENS = 3500;
-// A batch holds a 300 s lease and one call may take 240 s: no retry call once the first one was slow.
-const RETRY_WINDOW_MS = 30_000;
 
 export const DIFFICULTY = { easy: 1, medium: 2, hard: 3 } as const;
 export type RawQuestion = {
@@ -152,14 +150,14 @@ export function toRow(item: RawQuestion | RawCard, section: Pick<Section, 'id' |
   };
 }
 
-// The 'questions' job handler: one approved section per batch. Passing items are saved as drafts with the batch
+// The 'questions' job handler: one approved section per batch. Passing items are saved with the batch
 // (saveBatch); what was dropped, and why, stays in the batch result.
 export function questionsHandler(sql: Exec, send: typeof chat = chat): Handler {
   return async (job, batchNumber) => {
     const id = (job.params.sections as string[])[batchNumber - 1];
     const [row] = await sql(
       `select s.id, s.heading, s.body, s.source_pages from note_sections s join documents d on d.id = s.document_id
-       where s.id = $1 and d.id = $2 and d.user_id = $3 and s.status = 'approved'`,
+       where s.id = $1 and d.id = $2 and d.user_id = $3`,
       [id, job.documentId, job.userId],
     );
     if (!row) return { questions: [], dropped: [] }; // the notes were written again since the job started
@@ -183,11 +181,11 @@ export function questionsHandler(sql: Exec, send: typeof chat = chat): Handler {
   };
 }
 
-// The sections a new job works through: the approved ones, fixed at its start. Empty when the lecture has no stage.
+// The sections a new job works through, fixed at its start. Empty when the lecture has no stage.
 export async function planQuestions(sql: Exec, userId: string, documentId: string): Promise<string[]> {
   const rows = await sql(
     `select s.id from note_sections s join documents d on d.id = s.document_id
-     where d.id = $1 and d.user_id = $2 and d.chapter_id is not null and s.status = 'approved'
+     where d.id = $1 and d.user_id = $2 and d.chapter_id is not null
      order by s.batch_number, s.position`,
     [documentId, userId],
   );

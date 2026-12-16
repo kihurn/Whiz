@@ -42,7 +42,7 @@ const dbTest = (name: string, fn: (sql: Exec, userId: string) => Promise<void>) 
       await pool.end();
     }
   });
-const make = (sql: Exec, userId: string, total = 3) => createJob(sql, { userId, documentId: null, kind: 'test', total, params: { a: 1 } });
+const make = async (sql: Exec, userId: string, total = 3) => (await createJob(sql, { userId, documentId: null, kind: 'test', total, params: { a: 1 } }))!;
 const expire = (sql: Exec, id: string, n: number) =>
   sql(`update generation_batches set lease_until = now() - interval '1 second' where job_id = $1 and batch_number = $2`, [id, n]);
 
@@ -166,7 +166,7 @@ dbTest('notes: a second trigger waits, sections are saved once with the batch', 
   const groups = await planNotes(sql, u, documentId);
   assert.deepEqual(groups, [[2]]);
   assert.deepEqual(await planNotes(sql, 'somebody-else', documentId), []);
-  const id = await createJob(sql, { userId: u, documentId, kind: 'notes', total: 2, params: { groups: [...groups, ...groups] } });
+  const id = (await createJob(sql, { userId: u, documentId, kind: 'notes', total: 2, params: { groups: [...groups, ...groups] } }))!;
   const answer = {
     sections: [{ heading: 'Myelin', paragraphs: [], bullets: ['Myelin speeds up impulses.'], keyTerms: [], tables: [], sourcePages: [2] }],
   };
@@ -176,7 +176,7 @@ dbTest('notes: a second trigger waits, sections are saved once with the batch', 
   await releaseBatch(sql, id, 1, held.token, false);
   assert.equal(await runNextBatch(sql, id, handler), 'saved');
   const rows = await sql(`select batch_number, position::int, heading, source_pages, check_flag, status, body from note_sections where job_id = $1`, [id]);
-  assert.deepEqual(rows.map(r => [r.batch_number, r.position, r.heading, r.source_pages, r.check_flag, r.status]), [[1, 1, 'Myelin', [2], false, 'draft']]);
+  assert.deepEqual(rows.map(r => [r.batch_number, r.position, r.heading, r.source_pages, r.check_flag, r.status]), [[1, 1, 'Myelin', [2], false, 'approved']]);
   assert.deepEqual((rows[0].body as { bullets: string[] }).bullets, ['Myelin speeds up impulses.']);
   assert.deepEqual((await latestJobs(sql, u)).map(j => [j.id, j.documentId, j.done, j.total]), [[id, documentId, 1, 2]]);
 });

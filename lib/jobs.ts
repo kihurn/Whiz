@@ -41,18 +41,19 @@ const toJob = (r: Row): Job => ({
   params: (r.params as Record<string, unknown>) ?? {},
 });
 
-export async function createJob(sql: Exec, j: { userId: string; documentId: string | null; kind: string; total: number; params?: object }): Promise<string> {
+// Null when the lecture already has a job of this kind.
+export async function createJob(sql: Exec, j: { userId: string; documentId: string | null; kind: string; total: number; params?: object }): Promise<string | null> {
   const rows = await sql(
     `with job as (
        insert into generation_jobs (user_id, document_id, kind, total, params)
-       values ($1, $2, $3, $4, $5::jsonb) returning id),
+       values ($1, $2, $3, $4, $5::jsonb) on conflict (document_id, kind) do nothing returning id),
      b as (
        insert into generation_batches (job_id, batch_number)
        select job.id, n from job, generate_series(1, $4::int) n)
      select id from job`,
     [j.userId, j.documentId, j.kind, j.total, JSON.stringify(j.params ?? {})],
   );
-  return rows[0].id as string;
+  return (rows[0]?.id as string | undefined) ?? null;
 }
 
 export async function getJob(sql: Exec, id: string): Promise<Job | null> {
@@ -85,7 +86,7 @@ export async function nextBatchNumber(sql: Exec, jobId: string): Promise<number 
 
 // ONE statement (one transaction): the batch must still be running under the caller's unexpired lease.
 // Writes the result, marks it done and bumps jobs.done. Returns false for an expired lease or a repeat save.
-// A result with `sections` (draft notes) or `questions` (draft questions) is written out by the same statement.
+// A result with `sections` (notes) or `questions`; both are live at once is written out by the same statement.
 export async function saveBatch(sql: Exec, jobId: string, batchNumber: number, token: string, result: unknown): Promise<boolean> {
   const rows = await sql(
     `with b as (
@@ -110,7 +111,7 @@ export async function saveBatch(sql: Exec, jobId: string, batchNumber: number, t
        insert into questions (chapter_id, legacy_id, type, prompt, options, correct_answer, explanation, difficulty, status, source, source_ref)
        select d.chapter_id, 'gen:' || j.id || ':' || ($2::int) || ':' || s.position, s.value->>'type', s.value->>'prompt',
          nullif(s.value->'options', 'null'::jsonb), s.value->>'correctAnswer', s.value->>'explanation',
-         (s.value->>'difficulty')::smallint, 'draft', 'generated', s.value->'sourceRef'
+         (s.value->>'difficulty')::smallint, 'approved', 'generated', s.value->'sourceRef'
        from j join documents d on d.id = j.document_id,
          jsonb_array_elements(coalesce($4::jsonb->'questions', '[]'::jsonb)) with ordinality as s(value, position)
        where d.chapter_id is not null
@@ -154,6 +155,18 @@ export async function resumeJob(sql: Exec, jobId: string, onlyDue = false): Prom
     `update generation_jobs set status = 'queued', pause_reason = null, retry_after = null, updated_at = now()
      where id = $1 and status = 'paused' and ($2::boolean = false or retry_after is null or retry_after <= now()) returning id`,
     [jobId, onlyDue],
+  );
+  return rows.length > 0;
+}
+
+// A failed job starts again where it stopped: its bad batch gets fresh attempts.
+export async function retryJob(sql: Exec, jobId: string): Promise<boolean> {
+  const rows = await sql(
+    `with j as (update generation_jobs set status = 'queued', error = null, updated_at = now() where id = $1 and status = 'failed' returning id),
+     b as (update generation_batches g set status = 'pending', attempts = 0, lease_until = null, lease_token = null
+       from j where g.job_id = j.id and g.status <> 'done')
+     select id from j`,
+    [jobId],
   );
   return rows.length > 0;
 }

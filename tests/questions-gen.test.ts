@@ -74,10 +74,10 @@ test('options are shuffled by the seed: the same seed gives the same order', () 
   assert.deepEqual([...shuffleOptions(q, 'session-a')[0].options].sort(), q[0].options);
 });
 
-// Needs migrations up to 0009. Runs in a transaction that is rolled back; the model is faked.
+// Needs migrations up to 0010. Runs in a transaction that is rolled back; the model is faked.
 // Run: node --env-file=.env.local --test tests/questions-gen.test.ts
 const url = process.env.DATABASE_URL;
-test('a job saves passing items as drafts, retries a failing one once and records what it drops', { skip: !url && 'DATABASE_URL not set' }, async () => {
+test('a job saves passing items live, retries a failing one once and records what it drops', { skip: !url && 'DATABASE_URL not set' }, async () => {
   const pool = new Pool({ connectionString: url });
   const client = await pool.connect();
   try {
@@ -102,12 +102,12 @@ test('a job saves passing items as drafts, retries a failing one once and record
     ];
     let calls = 0;
     const send = (async () => answers[calls++]) as never;
-    const id = await createJob(sql, { userId, documentId: d.id as string, kind: 'questions', total: 1, params: { sections } });
+    const id = (await createJob(sql, { userId, documentId: d.id as string, kind: 'questions', total: 1, params: { sections } }))!;
     assert.equal(await runNextBatch(sql, id, questionsHandler(sql, send)), 'finished');
     assert.equal(calls, 2);
     assert.equal((await getJob(sql, id))?.status, 'done');
     const rows = await sql('select type, status, source, source_ref, difficulty, options, correct_answer from questions where chapter_id = $1 order by legacy_id', [c.id]);
-    assert.deepEqual(rows.map(r => [r.type, r.status, r.source]), [['mcq', 'draft', 'generated'], ['flashcard', 'draft', 'generated']]);
+    assert.deepEqual(rows.map(r => [r.type, r.status, r.source]), [['mcq', 'approved', 'generated'], ['flashcard', 'approved', 'generated']]);
     assert.deepEqual(rows[0].source_ref, { sectionId: sections[0], pageNumber: 3 });
     assert.equal(rows[0].correct_answer, 'a');
     assert.equal(rows[1].options, null);

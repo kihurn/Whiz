@@ -1,11 +1,13 @@
-// Draft notes written by the local model from a lecture's reviewed page text. Pure of Next.js: runs under node --test.
-import { chat, type ChatRequest, type Schema } from './core-client.ts';
+// Notes written by the local model from a lecture's page text. They are live at once. Pure of Next.js: runs under node --test.
+import { chat, CoreError, type ChatRequest, type Schema } from './core-client.ts';
 import type { Exec, Handler } from './jobs.ts';
 import { generatorText } from './notes-view.ts';
 
 export const MAX_PAGES = 4;
 export const MAX_CHARS = 3000; // page text per request
 const MAX_TOKENS = 3000; // answer size; with the prompt this stays well under 8,192
+// A batch holds a 300 s lease and one call may take 240 s: no retry call once the first one was slow.
+export const RETRY_WINDOW_MS = 30_000;
 
 export type Page = { pageNo: number; text: string; source: string; kind: string; quality: number };
 
@@ -58,7 +60,7 @@ Rules:
 - Add a table only when a slide clearly holds one.
 - sourcePages lists the page numbers the section was written from.`;
 
-export function notesRequest(pages: { pageNo: number; text: string; video: boolean }[]): ChatRequest {
+export function notesRequest(pages: { pageNo: number; text: string; video: boolean }[], problems: string[] = []): ChatRequest {
   const str: Schema = { type: 'string' };
   const list = (items: Schema, maxItems: number): Schema => ({ type: 'array', items, maxItems });
   const object = (properties: Record<string, Schema>): Schema => ({ type: 'object', properties, required: Object.keys(properties) });
@@ -71,8 +73,9 @@ export function notesRequest(pages: { pageNo: number; text: string; video: boole
     sourcePages: { type: 'array', items: { type: 'integer' }, minItems: 1, maxItems: MAX_PAGES },
   });
   const user = pages.map(p => `Page ${p.pageNo}:${p.video ? '\n(This slide links to a video.)' : ''}\n${p.text}`).join('\n\n');
+  const again = problems.length ? `\n\nA first try was rejected. Use only words and numbers from these pages. ${problems.join(' ')}` : '';
   return {
-    messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }],
+    messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user + again }],
     schema: object({ sections: list(section, 6) }),
     temperature: 0.1,
     maxTokens: MAX_TOKENS,
@@ -91,7 +94,7 @@ const numbers = (s: string) => s.replace(/(\d),(?=\d{3}\b)/g, '$1').match(NUMBER
 const acronym = (w: string) => /\p{Lu}.*\p{Lu}|^\p{Ll}+\p{Lu}/u.test(w);
 
 // Numbers and named terms that the source pages do not have. A screen for invented content, not a proof.
-// shortcut: a name that opens a sentence and new claims in ordinary words pass; the owner reads every draft.
+// shortcut: a name that opens a sentence and new claims in ordinary words pass; a section that is caught is shown with a tag.
 export function unsupported(section: Body & { heading: string }, source: string): string[] {
   const text = source.toLowerCase().replace(/’/g, "'");
   const known = new Set(numbers(source));
@@ -117,7 +120,7 @@ export function unsupported(section: Body & { heading: string }, source: string)
   return [...missing];
 }
 
-// Turns a schema-checked answer into drafts: empty parts dropped, page numbers held to the group, suspects flagged.
+// Turns a schema-checked answer into sections: empty parts dropped, page numbers held to the group, suspects flagged.
 export function checkSections(answer: { sections: (Body & { heading: string; sourcePages: number[] })[] }, pages: { pageNo: number; text: string }[]): Section[] {
   const texts = new Map(pages.map(p => [p.pageNo, p.text]));
   const out: Section[] = [];
@@ -159,7 +162,19 @@ export function notesHandler(sql: Exec, send: typeof chat = chat): Handler {
       .filter(p => wanted.includes(p.pageNo))
       .flatMap(p => { const text = noteText(p); return text === null ? [] : [{ pageNo: p.pageNo, text, video: p.video }]; });
     if (pages.length === 0) return { sections: [] };
-    return { sections: checkSections(await send(notesRequest(pages)), pages) };
+    const flagged = (list: Section[]) => list.filter(s => s.checkFlag).length;
+    const started = Date.now();
+    let sections = checkSections(await send(notesRequest(pages)), pages);
+    // One more try when the check caught something; what is still caught is shown with a tag.
+    if (flagged(sections) && Date.now() - started < RETRY_WINDOW_MS) {
+      try {
+        const again = checkSections(await send(notesRequest(pages, sections.flatMap(s => s.checkReason ?? []))), pages);
+        if (again.length >= sections.length && flagged(again) < flagged(sections)) sections = again;
+      } catch (e) {
+        if (!(e instanceof CoreError && e.code === 'bad_output')) throw e; // keep the first answer
+      }
+    }
+    return { sections };
   };
 }
 

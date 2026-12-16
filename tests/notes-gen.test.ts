@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validate } from '../lib/core-client.ts';
 import {
-  MAX_CHARS, MAX_PAGES, checkSections, cleanText, groupPages, noteText, notesRequest, unsupported, type Page,
+  MAX_CHARS, MAX_PAGES, checkSections, cleanText, groupPages, noteText, notesHandler, notesRequest, unsupported, type Page,
 } from '../lib/notes-gen.ts';
 
 const words = 'Myelin is the fatty sheath that covers the axons of some neurons and speeds up impulses.';
@@ -79,4 +79,19 @@ test('checkSections flags, holds pages to the group and drops empty sections', (
   assert.equal(checkSections({ sections: [{ ...section, bullets: [] }] }, source).length, 0);
   const echo = checkSections({ sections: [{ ...section, keyTerms: [{ term: 'Myelin', definition: 'myelin' }] }] }, source);
   assert.deepEqual(echo[0].keyTerms, []); // a term that only repeats itself defines nothing
+});
+
+test('a section the check catches is asked for once more; the better answer is kept', async () => {
+  const sql = async () => [{ page_no: 2, text: words, source: 'layer', kind: 'clean', quality: 1 }];
+  const answer = (bullet: string) => ({ sections: [{ heading: 'Myelin', paragraphs: [], bullets: [bullet], keyTerms: [], tables: [], sourcePages: [2] }] });
+  const job = { userId: 'u', documentId: 'd', params: { groups: [[2]] } } as never;
+  const run = async (answers: string[]) => {
+    let calls = 0;
+    const send = (async () => answer(answers[calls++])) as never;
+    const { sections } = await notesHandler(sql, send)(job, 1) as { sections: { checkFlag: boolean }[] };
+    return [calls, sections.map(s => s.checkFlag)];
+  };
+  assert.deepEqual(await run(['Myelin speeds up impulses.']), [1, [false]]);
+  assert.deepEqual(await run(['Myelin adds 40 percent speed.', 'Myelin speeds up impulses.']), [2, [false]]);
+  assert.deepEqual(await run(['Myelin adds 40 percent speed.', 'Myelin adds 50 percent speed.']), [2, [true]]);
 });
