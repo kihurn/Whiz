@@ -9,6 +9,7 @@ import { sha256 } from '@/lib/hash';
 import { mayGenerate } from '@/lib/core-client';
 import { exec, startJob } from '@/lib/jobs-server';
 import { latestJobs, planNotes } from '@/lib/notes-gen';
+import { rejectDraft, saveQuestion, setQuestionStatus } from '@/lib/question-review';
 import { planQuestions } from '@/lib/questions-gen';
 import { addDocument, createSubjectRow, documentPages, loadDocument, removeDocument, savePages, saveScan, readText, saveEditedText, setReviewed, unreadDocuments, usedBytes } from '@/lib/notes-db';
 import { approveNotes, approvedSection, cleanEdit, saveSection } from '@/lib/notes-draft';
@@ -197,6 +198,28 @@ export async function startQuestions(documentId: unknown): Promise<Result<{ jobI
   } catch (error) {
     console.error('startQuestions', error);
     return { ok: false, message: SAFE };
+  }
+}
+
+// The owner's verdict on, or edit of, one generated question of their own lecture.
+export async function changeQuestion(id: unknown, action: unknown, edit?: unknown): Promise<Result> {
+  const user = await getOwner();
+  if (!user) return { ok: false, message: NOT_OWNER };
+  if (!isUuid(id)) return { ok: false, message: SAFE };
+  try {
+    const ok = action === 'approve' ? await setQuestionStatus(exec, user.id, id, 'approved')
+      : action === 'draft' ? await setQuestionStatus(exec, user.id, id, 'draft')
+      : action === 'reject' ? await rejectDraft(exec, user.id, id)
+      : action === 'save' && await saveQuestion(exec, user.id, id, edit);
+    if (!ok) {
+      if (action === 'save') return { ok: false, message: 'Every field needs text and a correct answer.' };
+      return { ok: false, message: action === 'reject' ? 'This one has been answered before, so it stays as a draft.' : SAFE };
+    }
+    revalidatePath('/notes', 'layout');
+    return { ok: true };
+  } catch (error) {
+    console.error('changeQuestion', error);
+    return { ok: false, message: 'Nothing was changed. Try again.' };
   }
 }
 

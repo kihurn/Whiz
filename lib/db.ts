@@ -140,7 +140,7 @@ export async function loadRotation(userId: string, chapterId: string) {
   const [attempts, sessions, users] = await Promise.all([
     sql`select a.question_id from attempts a
       join quiz_sessions s on s.id = a.session_id join questions q on q.id = a.question_id
-      where s.user_id = ${userId} and q.chapter_id = ${chapterId} order by a.answered_at`,
+      where s.user_id = ${userId} and q.chapter_id = ${chapterId} and q.status = 'approved' order by a.answered_at`,
     sql`select count(*)::int as n from quiz_sessions where user_id = ${userId} and chapter_id = ${chapterId}`,
     sql`select hide_scores from users where id = ${userId}`,
   ]);

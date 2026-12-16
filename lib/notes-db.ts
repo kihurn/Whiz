@@ -58,7 +58,8 @@ export async function removeDocument(userId: string, id: string) {
   const rows = await db()`with d as (delete from documents where id = ${id} and user_id = ${userId} returning chapter_id),
     c as (
       delete from chapters where id in (select chapter_id from d)
-        and not exists (select 1 from questions q where q.chapter_id = chapters.id)
+        and not exists (select 1 from questions q where q.chapter_id = chapters.id
+          and (q.status = 'approved' or exists (select 1 from attempts a where a.question_id = q.id)))
       returning id
     )
     select (select count(*) from d)::int as deleted, (select count(chapter_id) from d)::int as had_chapter,
