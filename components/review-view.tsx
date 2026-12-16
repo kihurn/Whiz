@@ -64,6 +64,46 @@ export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start:
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), SAVE_AFTER_MS);
   };
+  const strip = useRef<HTMLDivElement>(null);
+  const drag = useRef({ x: 0, left: 0, on: false, moved: false });
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Keep the current page in view, scrolling the strip only (not the page).
+  useEffect(() => {
+    const box = strip.current;
+    const cur = box?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (box && cur) box.scrollTo({ left: cur.offsetLeft - (box.clientWidth - cur.offsetWidth) / 2, behavior: still() ? 'auto' : 'smooth' });
+  }, [at]);
+  // The wheel scrolls the strip sideways. React's onWheel is passive, so this one is added by hand.
+  useEffect(() => {
+    const box = strip.current!;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY) || box.scrollWidth <= box.clientWidth) return;
+      e.preventDefault();
+      box.scrollLeft += e.deltaY;
+    };
+    box.addEventListener('wheel', wheel, { passive: false });
+    return () => box.removeEventListener('wheel', wheel);
+  }, []);
+  const nudge = (dir: 1 | -1) => strip.current!.scrollBy({ left: dir * strip.current!.clientWidth * 0.8, behavior: still() ? 'auto' : 'smooth' });
+  // Mouse drag; touch scrolls natively. A drag never counts as a click on a thumbnail.
+  const down = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    drag.current = { x: e.clientX, left: strip.current!.scrollLeft, on: true, moved: false };
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d.on) return;
+    if (!d.moved && Math.abs(e.clientX - d.x) > 4) { d.moved = true; strip.current!.setPointerCapture(e.pointerId); strip.current!.classList.add('dragging'); }
+    if (d.moved) strip.current!.scrollLeft = d.left - (e.clientX - d.x);
+  };
+  const up = () => { drag.current.on = false; strip.current!.classList.remove('dragging'); };
+  const arrows = (e: React.KeyboardEvent) => {
+    const to = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!to) return;
+    const all = [...strip.current!.querySelectorAll<HTMLElement>('.thumb')];
+    all[all.indexOf(document.activeElement as HTMLElement) + to]?.focus();
+    e.preventDefault();
+  };
   const go = async (i: number) => { await flush(); setAt(i); setProblem(''); };
 
   const finish = async () => {
@@ -105,14 +145,19 @@ export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start:
           <button type="button" className="btn small" disabled>{ICONS.spark}Read all flagged pages</button>
         </div>
 
-        <div className="strip" role="group" aria-label="Pages">
-          {rows.map((r, i) => (
-            <button key={r.pageNo} type="button" className="thumb" aria-current={i === at ? 'true' : undefined} aria-label={`Page ${r.pageNo}, ${THUMB_WORD[kinds[i]]}`} onClick={() => void go(i)}>
-              <PageImage documentId={doc.id} pageNo={r.pageNo} label="" maxPx={140} />
-              <span className="block">{r.pageNo}</span>
-              <span className={`q ${kinds[i] === 'check' ? 'check' : 'ok'}`}>{THUMB_WORD[kinds[i]]}</span>
-            </button>
-          ))}
+        <div className="stripwrap">
+          <button type="button" className="snav prev" aria-label="Earlier pages" onClick={() => nudge(-1)}>&lsaquo;</button>
+          <div ref={strip} className="strip" role="group" aria-label="Pages" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={arrows}
+            onClickCapture={e => { if (drag.current.moved) { e.preventDefault(); e.stopPropagation(); drag.current.moved = false; } }}>
+            {rows.map((r, i) => (
+              <button key={r.pageNo} type="button" className="thumb" aria-current={i === at ? 'true' : undefined} aria-label={`Page ${r.pageNo}, ${THUMB_WORD[kinds[i]]}`} onClick={() => void go(i)}>
+                <PageImage documentId={doc.id} pageNo={r.pageNo} label="" maxPx={140} />
+                <span className="block">{r.pageNo}</span>
+                <span className={`q ${kinds[i] === 'check' ? 'check' : 'ok'}`}>{THUMB_WORD[kinds[i]]}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="snav next" aria-label="Later pages" onClick={() => nudge(1)}>&rsaquo;</button>
         </div>
 
         <div className="pair">
