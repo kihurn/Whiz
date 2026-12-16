@@ -154,12 +154,14 @@ Each stage is a plant. Original illustrated art with depth (inline SVG or CSS), 
 | Wrong answer: coral / edge / tint | `#FF8E8E` / `#E26D6D` / `#FFF3F3` |
 | Explanation: amber / tint / border | `#F5A623` / `#FFF8EB` / `#F2D8A7` |
 | Petals | `#FF9494` `#FFD15C` `#7CC6FE` `#C4A7E7` |
+| Margin blossoms | `#FF9EB5` `#7CC6FE` `#FFD166` `#C4A7E7` |
+| Refresh: drop / face shade / glow | `#6BC4FF` / `#5B8DEF` fading out / `#141D3D` at 20% |
 
 Mostly light, airy canvas; the plants carry the colour.
 
 ### Type and shape
 
-Nunito (700-900) for headings, stage names and buttons; Plus Jakarta Sans (400-700) for body. Fonts are bundled with `next/font`, not loaded from Google at run time. Cards and buttons: radius 16px, 2px border, 4px lower edge, pressing down on tap.
+Nunito (700-900) for headings, stage names and buttons; Plus Jakarta Sans (400-700) for body. Fonts are bundled with `next/font`, not loaded from Google at run time. Cards and buttons: radius 16px, 2px border, 5px lower edge, pressing down 5px on tap.
 
 ### Path
 
@@ -167,7 +169,7 @@ Nunito (700-900) for headings, stage names and buttons; Plus Jakarta Sans (400-7
 - Stages zig-zag, joined by stepping stones.
 - Tapping a stage's plant or card starts its quiz. Tapping the round green target button (44px) opens training. No page in between.
 - One floating "Next" bubble (green `#48B84E` with `#36963B` lower edge, white text) and soft pulsing ring, on the current stage only.
-- Several flower types. Each stage gets one, picked from its chapter id so it looks random but never changes.
+- Five flower types: blossom, daisy, sunflower, cosmos, tulip. Each stage gets one, picked from its chapter id so it looks random but never changes.
 - Upcoming stages are shaded stone under a soft canopy; the lit area moves along as she advances.
 - Locked stages: tapping asks "Skip ahead to this stage?" with "Skip ahead" and "Not yet". Confirming opens it.
 
@@ -176,9 +178,15 @@ Nunito (700-900) for headings, stage names and buttons; Plus Jakarta Sans (400-7
 | Locked or not started | Stone seed mound |
 | Learning | Sprout |
 | Getting there | Closed bud, sunlit |
-| Mastered | Flower blooms, 2-3 tiny wildflowers in the row's margins, and a lasting effect on the whole row (soft glow and drifting petals) |
+| Mastered | Flower blooms and shines (halo in its own colour, glint, twinkles), with flat blossoms in the margins around the row. No row glow or falling petals |
 | Each later clear | A little more garden detail, up to a cap |
-| Needs a refresh | Wilting flower that droops and dims, with a dewdrop, "Ready for a light refresh". The whole card is highlighted in amber (`#FFF8EB` fill, `#F2D8A7` border). No cracked soil |
+| Needs a refresh | Drooping, slightly muted flower, "Ready for a light refresh". The whole card is highlighted in amber (`#FFF8EB` fill, `#F2D8A7` border). See below |
+
+**Margin blossoms.** Five variations (bouquet, blossom, daisy, pair, sprig) in mixed sizes and the four blossom colours, with no stems or grass. About six around each mastered row, in two alternating arrangements, and six under the bottom row. They sit behind everything else, in the side margins, never over stepping stones, plants, cards or buttons.
+
+**Needs a refresh art.** A large borderless water drop with a soft highlight, beside the upper right of the flower head. A blue shade with thin hatch lines, clipped to the upper half of the flower face. A faint small dark glow low behind the plant. No cloud, rain, side gloom lines or cracked soil.
+
+**Living art.** Plants and stage models move gently in a loop (sway, twinkle, bob). Locked stages stay still. Pause loops for rows off screen.
 
 ### Quiz
 
@@ -201,8 +209,8 @@ Smooth and unhurried: taps answer in about 150 ms, transitions run 300-400 ms, c
 | Cleared | Stage node fills one segment of its ring, short burst |
 | All right | Bigger burst, "All right" with the number, such as "All 12 right" |
 | Out of hearts | Calm pause screen, "Let's try a fresh set". No red, no "failed" |
-| Mastered | Node turns into its mastered form with a glow, "You've got this chapter" |
-| Needs a refresh | Wilting flower, amber card, gentle pulse |
+| Mastered | Node turns into its mastered form with a shine, "You've got this chapter" |
+| Needs a refresh | Drooping flower, amber card, bobbing drop, gentle pulse |
 | Test at 80% or more | Path unlocks along the covered stages |
 
 ## Technical
