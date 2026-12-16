@@ -1,5 +1,5 @@
 // What the notes screens show, worked out from saved page text. Pure: runs under node --test.
-import { checkPage, repeatedLines, type PageReason } from './note-quality.ts';
+import { checkPage, repeatedLines, stripRepeated, type PageReason } from './note-quality.ts';
 import { isFlagged } from './notes-read.ts';
 
 const TITLE_MAX = 60;
@@ -9,10 +9,8 @@ const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max
 
 // First line that is not a running header, or "Page N".
 export function pageTitle(text: string, pageNo: number, boilerplate: string[] = []): string {
-  const skip = new Set(boilerplate.map(l => l.replace(/\s+/g, ' ').trim()));
-  for (const raw of text.split('\n')) {
-    const line = raw.replace(/\s+/g, ' ').trim();
-    if (line && !skip.has(line) && /[\p{L}\p{N}]/u.test(line)) return cut(line, TITLE_MAX);
+  for (const line of stripRepeated(text, boilerplate).split('\n')) {
+    if (/[\p{L}\p{N}]/u.test(line)) return cut(line, TITLE_MAX);
   }
   return `Page ${pageNo}`;
 }

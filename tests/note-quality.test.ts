@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPage, repeatedLines } from '../lib/note-quality.ts';
+import { checkPage, repeatedLines, stripRepeated } from '../lib/note-quality.ts';
 
 // Fixtures: text pdf.js returned for the two sample decks (pages cut short), and invented bad pages (marked synthetic).
 const GOOD = {
@@ -83,4 +83,31 @@ test('repeatedLines finds the header shared by most pages and ignores page numbe
   const pages = [1, 2, 3, 4, 5].map(n => `${HEADER} \n Topic ${n} \n body text number ${n}`);
   assert.deepEqual(repeatedLines(pages), [HEADER.replace(/\s+/g, ' ')]);
   assert.deepEqual(repeatedLines(pages.slice(0, 2)), []); // too few pages to tell
+});
+
+// The Lecture 6 shape: a header of about 100 characters on every page, then the page's own text.
+const L6 = 'ITS67204/ITS610504 PPIS Lecture 6 · Professional Ethics, Secure Software and Emerging Technologies';
+const l6 = [1, 2, 3, 4, 5, 6].map(n => `${L6}\nSlide topic ${n}\nThe body of page ${n} explains the idea in a few plain words here.\n${n}`);
+
+test('stripRepeated removes the header and keeps the page text', () => {
+  const header = repeatedLines(l6);
+  assert.deepEqual(header, [L6]);
+  assert.equal(stripRepeated(l6[2], header), 'Slide topic 3\nThe body of page 3 explains the idea in a few plain words here.\n3');
+  assert.equal(stripRepeated('keep me', []), 'keep me');
+});
+
+test('a header with a page number on it still counts as the same header', () => {
+  const pages = [1, 2, 3, 4].map(n => `${L6} ${n}\nTopic ${n}`);
+  assert.equal(stripRepeated(pages[0], repeatedLines(pages)), 'Topic 1');
+});
+
+test('a long header glued to the start of a line is cut off, a short phrase is not', () => {
+  assert.equal(stripRepeated(`${L6} Cover title`, [L6]), 'Cover title');
+  assert.equal(stripRepeated('Ethics of AI', ['Ethics']), 'Ethics of AI');
+});
+
+test('a page of only the header becomes empty, and is flagged blank', () => {
+  const header = repeatedLines(l6);
+  assert.equal(stripRepeated(L6, header), '');
+  assert.equal(checkPage(L6, { boilerplate: header }).reason, 'blank');
 });

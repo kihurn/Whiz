@@ -51,3 +51,9 @@ test('a question source needs a subtopic and a page', () => {
 test('a flagged title-only page says why', () => {
   assert.match(whyFlagged('Only a title'), /picture/);
 });
+
+test('pill titles skip a header repeated across pages, also on the cover page', () => {
+  const H = 'ITS67204/ITS610504 PPIS Lecture 6 · Professional Ethics, Secure Software and Emerging Technologies';
+  const texts = ['Ethics and security\nLecture 6', ...[2, 3, 4, 5].map(n => `Topic ${n}\nbody`)].map(t => `${H}\n${t}`);
+  assert.deepEqual(pageTitles(texts), ['Ethics and security', 'Topic 2', 'Topic 3', 'Topic 4', 'Topic 5']);
+});

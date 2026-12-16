@@ -1,5 +1,5 @@
 import { saveNotePages } from '@/app/(app)/notes/actions';
-import { checkPage, repeatedLines } from '@/lib/note-quality';
+import { checkPage, repeatedLines, stripRepeated } from '@/lib/note-quality';
 import { isFlagged, itemsToText, ocrPlan, pickBest, type PageResult, type SavedPage } from '@/lib/notes-read';
 
 // closer: a second pass over flagged pages; step of steps says how far along that pass is.
@@ -28,16 +28,18 @@ export async function readLecture(documentId: string, onProgress: (p: ReadProgre
     if (!r.ok) throw new Error(r.message);
   };
   try {
-    const texts: string[] = [];
+    const raw: string[] = [];
     for (let n = 1; n <= total; n++) {
       stop();
       onProgress({ page: n, total, closer: false, step: n - 1, steps: total });
       const page = await pdf.getPage(n);
-      texts.push(itemsToText((await page.getTextContent()).items as { str?: string; hasEOL?: boolean }[]));
+      raw.push(itemsToText((await page.getTextContent()).items as { str?: string; hasEOL?: boolean }[]));
       page.cleanup();
     }
-    const boilerplate = repeatedLines(texts);
-    const checks = texts.map(t => checkPage(t, { boilerplate }));
+    // The running header and footer are not the page's own text: they are cut out before anything is saved.
+    const boilerplate = repeatedLines(raw);
+    const texts = raw.map(t => stripRepeated(t, boilerplate));
+    const checks = texts.map(t => checkPage(t));
     const results: PageResult[] = texts.map((text, i) => ({ text, source: 'layer', quality: checks[i].quality }));
     for (let i = 0; i < total; i += BATCH) {
       stop();
@@ -62,7 +64,7 @@ export async function readLecture(documentId: string, onProgress: (p: ReadProgre
           const { data } = await worker.recognize(canvas);
           canvas.width = canvas.height = 0; // hand the pixels back at once
           page.cleanup();
-          const best = pickBest(results[n - 1], itemsToText(data.text.split('\n').map(str => ({ str, hasEOL: true }))), data.confidence, boilerplate);
+          const best = pickBest(results[n - 1], stripRepeated(itemsToText(data.text.split('\n').map(str => ({ str, hasEOL: true }))), boilerplate), data.confidence);
           if (best !== results[n - 1]) {
             results[n - 1] = best;
             await save([{ pageNo: n, ...best }]);

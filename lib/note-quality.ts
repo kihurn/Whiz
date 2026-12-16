@@ -20,23 +20,55 @@ function realLooking(word: string): boolean {
   return /^[A-Z]{2,6}$/.test(word.replace(/s$/, ''));
 }
 
+// A running header or footer differs only by a page number, so compare lines without one.
+// Only long lines: a short "Topic 3" must not look like "Topic 4".
+const lineKey = (line: string) => {
+  const l = squash(line);
+  return (l.length >= 40 ? l.replace(/^\d{1,3}\s+|\s+\d{1,3}$/g, '') : l).toLowerCase();
+};
+
 // Lines that repeat on most pages (a running header or footer). Pass them to checkPage so a
 // picture page that keeps only the header and a title is not mistaken for a text page.
 export function repeatedLines(pages: string[]): string[] {
   if (pages.length < 3) return [];
-  const seen = new Map<string, number>();
+  const seen = new Map<string, { n: number; lines: Set<string> }>();
   for (const page of pages) {
-    for (const line of new Set(page.split('\n').map(squash))) {
-      if (line && !/^\d+$/.test(line)) seen.set(line, (seen.get(line) ?? 0) + 1);
+    const here = new Map<string, string>();
+    for (const raw of page.split('\n')) {
+      const line = squash(raw);
+      if (line && !/^\d+$/.test(line)) here.set(lineKey(line), line);
+    }
+    for (const [key, line] of here) {
+      const e = seen.get(key) ?? { n: 0, lines: new Set<string>() };
+      e.n++;
+      e.lines.add(line);
+      seen.set(key, e);
     }
   }
   const need = Math.max(3, Math.ceil(pages.length * 0.6));
-  return [...seen].filter(([, n]) => n >= need).map(([line]) => line);
+  return [...seen.values()].filter(e => e.n >= need).flatMap(e => [...e.lines]);
+}
+
+const MIN_PREFIX = 20; // a long header glued to the start of a line is cut off; a short phrase is left alone
+
+// The page's own text: repeated header and footer lines removed (also when one starts a line).
+export function stripRepeated(text: string, boilerplate: string[]): string {
+  if (boilerplate.length === 0) return text;
+  const keys = new Set(boilerplate.map(lineKey));
+  const heads = boilerplate.map(squash).filter(b => b.length >= MIN_PREFIX);
+  const out: string[] = [];
+  for (const raw of text.split('\n')) {
+    let line = squash(raw);
+    if (!line || keys.has(lineKey(line))) continue;
+    const head = heads.find(h => line.startsWith(h) && line.length > h.length);
+    if (head) line = line.slice(head.length).trim();
+    if (line) out.push(line);
+  }
+  return out.join('\n');
 }
 
 export function checkPage(text: string, opts: { boilerplate?: string[] } = {}): PageCheck {
-  const skip = new Set((opts.boilerplate ?? []).map(squash));
-  const lines = text.split('\n').map(squash).filter(l => l && !skip.has(l));
+  const lines = stripRepeated(text, opts.boilerplate ?? []).split('\n').filter(Boolean);
   const words: string[] = [];
   for (const line of lines) {
     for (const token of line.split(/[\s/|]+/)) {
