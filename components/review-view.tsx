@@ -89,7 +89,7 @@ export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start:
 
   return (
     <div className="wide">
-      <main className="flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-6">
+      <main className="flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-[calc(140px+env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-2">
           <BackLink href={`/notes/${doc.subjectId}/sources`} label="Back to manage sources" />
           <p className="sub min-w-0 flex-1 truncate text-sm">Manage sources</p>
