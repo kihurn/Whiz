@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkPage } from '../lib/note-quality.ts';
-import { FLAG_BELOW, OCR_MAX, cleanPages, cleanScan, describePage, isFlagged, itemsToText, ocrPlan, pickBest, readingLabel, summary } from '../lib/notes-read.ts';
+import { FLAG_BELOW, OCR_MAX, cleanPages, describePage, isFlagged, itemsToText, ocrPlan, pickBest, readingLabel, summary } from '../lib/notes-read.ts';
 import { REJECT_CHIP, checkFile, codeForMessage, uploadPath, uploadReducer, type UploadState } from '../lib/upload-flow.ts';
 import { ownsPath } from '../lib/notes-rules.ts';
 
@@ -112,11 +112,4 @@ test('cleanPages ignores kind and links from the browser, keeps only safe urls',
   const r = cleanPages([{ pageNo: 1, text: 'Title', source: 'layer', quality: 0.3, kind: 'clean', links: [{ url: 'x', video: false }], urls: ['https://vimeo.com/1', 'file:///c:/x'] }], 3)!;
   assert.equal(r[0].kind, 'video');
   assert.deepEqual(r[0].links.map(l => l.url), ['https://vimeo.com/1']);
-});
-
-test('cleanScan classifies from the layer, but from the read text for OCR pages, and checks pages', () => {
-  const kept = new Map([[2, 'A long enough line of read text that clearly has more than twelve real words in it for the check to pass fine.']]);
-  const r = cleanScan([{ pageNo: 1, text: 'Title', urls: [] }, { pageNo: 2, text: '', urls: [] }], 3, kept)!;
-  assert.deepEqual(r.map(p => p.kind), ['picture', 'clean']);
-  for (const bad of [[{ pageNo: 4, text: '' }], [{ pageNo: 1, text: 5 }], [], 'x']) assert.equal(cleanScan(bad, 3), null);
 });

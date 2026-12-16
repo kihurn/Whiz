@@ -1,7 +1,7 @@
 import 'server-only';
 import { db } from './db';
-import { mayGenerate } from './core-client';
-import { createJob, getJob, openJobIds, resumeJob, runNextBatch, type Exec, type Handler } from './jobs';
+import { getJob, openJobIds, resumeJob, runNextBatch, type Exec, type Handler } from './jobs';
+import { startNotesJobs, startQuestionJobs } from './jobs-chain';
 import { notesHandler } from './notes-gen';
 import { questionsHandler } from './questions-gen';
 
@@ -10,9 +10,10 @@ export const exec: Exec = async (text, values = []) => (await db().query(text, v
 // Per job kind.
 const handlers: Record<string, Handler> = { notes: notesHandler(exec), questions: questionsHandler(exec) };
 
-// Starting a job is for the owner only, and only while the generator is on.
-export async function startJob(email: string, job: Parameters<typeof createJob>[1]): Promise<string | null> {
-  return mayGenerate(email) ? createJob(exec, job) : null;
+// Creates whatever the owner's lectures are waiting for. The caller has checked who is asking.
+export async function ensureJobs(userId: string): Promise<void> {
+  await startNotesJobs(exec, userId);
+  await startQuestionJobs(exec, userId);
 }
 
 const BUDGET_MS = 250_000;
@@ -25,12 +26,14 @@ export async function runJob(jobId: string, until: number): Promise<string> {
   let state = 'saved';
   // A batch may take up to 240 s, so stop starting new ones once little time is left.
   while (Date.now() < until && (state === 'saved')) state = await runNextBatch(exec, jobId, handler);
+  if (state === 'finished' && job.kind === 'notes') await startQuestionJobs(exec, job.userId); // the next link of the chain
   return state;
 }
 
 // With no id: the backup path. Wakes paused jobs whose wait is over, then works through open jobs.
 export async function runOpenJobs(): Promise<{ jobs: number }> {
   const until = Date.now() + BUDGET_MS;
+  await startQuestionJobs(exec, null); // heals a chain cut between finishing and queuing
   const ids = await openJobIds(exec);
   for (const id of ids) {
     await resumeJob(exec, id, true);

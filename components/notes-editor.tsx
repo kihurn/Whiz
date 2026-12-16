@@ -1,18 +1,19 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { approveDraft, saveNoteSection } from '@/app/(app)/notes/actions';
+import { deleteNoteSection, saveNoteSection } from '@/app/(app)/notes/actions';
 import type { Figure } from '@/lib/figures-db';
-import type { Draft, NoteSection } from '@/lib/notes-draft';
+import type { NoteSection } from '@/lib/notes-sections';
+import type { OwnerQuestion } from '@/lib/question-edit';
 import { BackLink } from './back-link';
 import { FigureItem, FindFigures } from './figures';
 import { ICONS } from './notes-icons';
 import { PageZoom } from './page-zoom';
+import { QuestionItem } from './question-item';
 import { SectionBody } from './section-body';
 
-type Section = NoteSection & { figures: Figure[] };
+type Section = NoteSection & { figures: Figure[]; questions: OwnerQuestion[] };
 type Doc = { id: string; title: string; subjectId: string };
 
 const toTerms = (text: string) => text.split('\n').map(line => {
@@ -29,8 +30,19 @@ function Field({ label, value, onChange, onBlur, rows }: { label: string; value:
   );
 }
 
-// One section, saved when a field loses focus (so pressing Approve saves first).
+function Questions({ label, questions }: { label: string; questions: OwnerQuestion[] }) {
+  if (questions.length === 0) return null;
+  return (
+    <details>
+      <summary className="link">{label} ({questions.length})</summary>
+      <ul className="mt-2 flex flex-col gap-3">{questions.map(q => <QuestionItem key={q.id} question={q} />)}</ul>
+    </details>
+  );
+}
+
+// One section, saved when a field loses focus.
 function SectionEditor({ doc, section: s }: { doc: Doc; section: Section }) {
+  const router = useRouter();
   const [form, setForm] = useState({
     heading: s.heading, paragraphs: s.paragraphs.join('\n\n'), bullets: s.bullets.join('\n'),
     terms: s.keyTerms.map(k => `${k.term}: ${k.definition}`).join('\n'),
@@ -48,10 +60,19 @@ function SectionEditor({ doc, section: s }: { doc: Doc; section: Section }) {
     setSaved(form);
     setState('Saved');
   };
+  const remove = async () => {
+    if (!confirm(`Delete the section "${s.heading}"? This cannot be undone.`)) return;
+    const r = await deleteNoteSection(doc.id, s.id).catch(() => null);
+    if (!r?.ok) return setState(r?.message ?? 'Nothing was deleted. Try again.');
+    router.refresh();
+  };
   return (
     <section className="nsec flex flex-col gap-2.5">
-      <div className="flex flex-wrap">{s.sourcePages.map(n => <PageZoom key={n} documentId={doc.id} pageNo={n} tag />)}</div>
-      {s.checkReason && <p className="frow soft text-sm"><b>Check this:</b> {s.checkReason}</p>}
+      <div className="flex flex-wrap items-center">
+        {s.sourcePages.map(n => <PageZoom key={n} documentId={doc.id} pageNo={n} tag />)}
+        <button type="button" className="iconbtn ml-auto" aria-label={`Delete section ${s.heading}`} onClick={() => void remove()}>{ICONS.trash}</button>
+      </div>
+      {s.checkReason && <p className="frow soft text-sm"><b>Check this against the slide:</b> {s.checkReason}</p>}
       <label className="flex flex-col gap-1">
         <span className="text-sm font-bold">Heading</span>
         <input className="ta !min-h-0" maxLength={200} value={form.heading} onChange={e => set('heading')(e.target.value)} onBlur={() => void save()} />
@@ -62,51 +83,23 @@ function SectionEditor({ doc, section: s }: { doc: Doc; section: Section }) {
       {state && <p className="sub text-sm" role="status">{state}</p>}
       {s.tables.length > 0 && <SectionBody section={{ paragraphs: [], bullets: [], keyTerms: [], tables: s.tables }} />}
       {s.figures.map(f => <FigureItem key={f.id} documentId={doc.id} figure={f} />)}
+      <Questions label="Questions" questions={s.questions} />
     </section>
   );
 }
 
-export function DraftEditor({ doc, job, approved, sections }: { doc: Doc; job: Draft['job']; approved: boolean; sections: Section[] }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState('');
-  const sources = `/notes/${doc.subjectId}/sources`;
-
-  const approve = async () => {
-    setBusy(true);
-    setProblem('');
-    const r = await approveDraft(doc.id).catch(() => null);
-    setBusy(false);
-    if (!r?.ok) return setProblem(r?.message ?? 'We could not save that. Nothing was lost, so try again.');
-    router.refresh();
-  };
-
+export function NotesEditor({ doc, sections, others }: { doc: Doc; sections: Section[]; others: OwnerQuestion[] }) {
   return (
     <main className="flex flex-col p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-10">
       <div className="flex items-center gap-2">
         <BackLink href={`/notes/${doc.subjectId}/${doc.id}`} label="Back to the notes" />
-        <p className="sub min-w-0 flex-1 truncate text-sm">Draft notes</p>
-        <Link className="btn small" href={sources}>Manage sources</Link>
+        <p className="sub min-w-0 flex-1 truncate text-sm">Edit notes</p>
       </div>
       <h1 className="mt-3">{doc.title}</h1>
-      {sections.length === 0 ? (
-        <div className="notice mt-3" role="status">
-          {ICONS.look}
-          <div><b>No draft notes yet</b>Start them from Manage sources once the lecture text is reviewed.</div>
-        </div>
-      ) : (
-        <>
-          <p className="sub mt-1 mb-2 text-sm">
-            {approved ? 'Approved. Learners see these notes, and your changes show straight away.'
-              : job?.status === 'done' ? 'Learners do not see this draft until you approve it.'
-                : `Still being written: ${job?.done} of ${job?.total} parts. Finish on Manage sources before you approve.`}
-          </p>
-          <FindFigures documentId={doc.id} />
-          {sections.map(s => <SectionEditor key={s.id} doc={doc} section={s} />)}
-          {problem && <p className="frow soft mt-3 text-sm" role="alert">{problem}</p>}
-          {!approved && <button type="button" className="btn primary mt-6" disabled={busy || job?.status !== 'done'} onClick={() => void approve()}>{busy ? 'Saving…' : 'Approve notes'}</button>}
-        </>
-      )}
+      <p className="sub mt-1 mb-2 text-sm">Changes show straight away.</p>
+      {sections.length === 0 ? <p className="card sub p-6 text-center">No notes yet</p> : <FindFigures documentId={doc.id} />}
+      {sections.map(s => <SectionEditor key={s.id} doc={doc} section={s} />)}
+      <div className="mt-6"><Questions label="Other questions" questions={others} /></div>
     </main>
   );
 }

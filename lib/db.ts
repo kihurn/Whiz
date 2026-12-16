@@ -115,11 +115,11 @@ export async function loadStage(userId: string, chapterId: string) {
   const subjectId = chapters[0].subject_id as string;
   const [path, questions] = await Promise.all([
     loadPath(userId, subjectId),
-    // `source`: the approved notes section a question points at, else one holding its page, else none.
+    // `source`: the notes section a question points at, else one holding its page, else none.
     sql`select q.id, q.type, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty,
         (select jsonb_build_object('sectionId', x.id, 'pageNumber', (q.source_ref->>'pageNumber')::int)
           from note_sections x join documents d on d.id = x.document_id
-          where d.chapter_id = q.chapter_id and d.user_id = ${userId} and x.status = 'approved'
+          where d.chapter_id = q.chapter_id and d.user_id = ${userId}
             and (q.source_ref->>'pageNumber')::int = any(x.source_pages)
           order by (x.id::text = q.source_ref->>'sectionId') desc, x.batch_number, x.position limit 1) as source
       from questions q

@@ -53,20 +53,6 @@ export async function loadDocument(userId: string, id: string) {
   return r ? { id: r.id as string, blobPath: r.blob_path as string, bytes: Number(r.bytes), hash: r.file_hash as string, title: r.title as string } : null;
 }
 
-// Drops the lecture and its page text. Its stage goes too unless it has questions; then chapterKept is true.
-export async function removeDocument(userId: string, id: string) {
-  const rows = await db()`with d as (delete from documents where id = ${id} and user_id = ${userId} returning chapter_id),
-    c as (
-      delete from chapters where id in (select chapter_id from d)
-        and not exists (select 1 from questions q where q.chapter_id = chapters.id
-          and (q.status = 'approved' or exists (select 1 from attempts a where a.question_id = q.id)))
-      returning id
-    )
-    select (select count(*) from d)::int as deleted, (select count(chapter_id) from d)::int as had_chapter,
-      (select count(*) from c)::int as chapter_deleted`;
-  return { deleted: rows[0].deleted > 0, chapterKept: rows[0].had_chapter > 0 && rows[0].chapter_deleted === 0 };
-}
-
 export type SavedPageRow = { pageNo: number; text: string; source: 'layer' | 'ocr'; quality: number; kind: PageKind; links: PageLink[] };
 
 // Saves page text for one of this user's lectures. A page the owner edited (or the AI read) is never overwritten.
@@ -86,36 +72,15 @@ export async function savePages(userId: string, documentId: string, pages: Saved
   return rows[0].n as number;
 }
 
-// Re-scan: sets kind and links only. Text, source and quality are never touched, edits included.
-// Returns how many pages changed; 0 when the lecture is not this user's.
-export async function saveScan(userId: string, documentId: string, pages: { pageNo: number; kind: PageKind; links: PageLink[] }[]): Promise<number> {
-  const rows = await db()`with d as (select id from documents where id = ${documentId} and user_id = ${userId}),
-    w as (
-      update note_pages n set kind = p->>'kind', links = p->'links'
-      from d, jsonb_array_elements(${JSON.stringify(pages)}::jsonb) p
-      where n.document_id = d.id and n.page_no = (p->>'pageNo')::int
-      returning 1
-    )
-    select count(*)::int as n from w`;
-  return rows[0].n as number;
-}
-
-// Text of the pages that OCR or AI read, by page number: a re-scan classifies those from what was read, not from the empty text layer.
-export async function readText(userId: string, documentId: string): Promise<Map<number, string>> {
-  const rows = await db()`select n.page_no, n.text from note_pages n join documents d on d.id = n.document_id
-    where d.id = ${documentId} and d.user_id = ${userId} and n.source in ('ocr', 'ai')`;
-  return new Map(rows.map(r => [r.page_no as number, r.text as string]));
-}
-
 export async function documentPages(userId: string, documentId: string): Promise<number | null> {
   const rows = await db()`select pages from documents where id = ${documentId} and user_id = ${userId}`;
   return rows[0] ? (rows[0].pages as number) : null;
 }
 
-// Lectures whose reading did not finish (fewer saved pages than pages in the PDF).
+// Lectures whose reading did not finish. documents.reviewed means "read to the end".
 export async function unreadDocuments(userId: string) {
   const rows = await db()`select d.id, d.title, d.pages from documents d
-    where d.user_id = ${userId} and (select count(*) from note_pages n where n.document_id = d.id) < d.pages
+    where d.user_id = ${userId} and (not d.reviewed or (select count(*) from note_pages n where n.document_id = d.id) < d.pages)
     order by d.created_at`;
   return rows.map(r => ({ id: r.id as string, title: r.title as string, pages: r.pages as number }));
 }
@@ -127,7 +92,7 @@ export async function subjectStages(userId: string, subjectId: string) {
   const sql = db();
   const [subject] = await sql`select name from subjects where id = ${subjectId} and user_id = ${userId}`;
   if (!subject) return null;
-  const rows = await sql`select c.id as chapter_id, c.title, d.id as doc_id, d.pages, d.reviewed, exists (select 1 from note_sections x where x.document_id = d.id and x.status = 'approved') as ready,
+  const rows = await sql`select c.id as chapter_id, c.title, d.id as doc_id, d.pages, d.reviewed, exists (select 1 from note_sections x where x.document_id = d.id) as ready,
       (select count(*) from note_pages n where n.document_id = d.id)::int as saved,
       (select count(*) from note_pages n where n.document_id = d.id and n.source in ('layer', 'ocr') and n.quality < 0.5)::int as flagged
     from chapters c left join documents d on d.chapter_id = c.id and d.user_id = ${userId}
@@ -145,7 +110,7 @@ export async function subjectSources(userId: string, subjectId: string) {
   const sql = db();
   const [subject] = await sql`select name from subjects where id = ${subjectId} and user_id = ${userId}`;
   if (!subject) return null;
-  const rows = await sql`select d.id, d.title, d.pages, d.reviewed, d.bytes::float8 as bytes, exists (select 1 from note_sections x where x.document_id = d.id and x.status = 'approved') as ready,
+  const rows = await sql`select d.id, d.title, d.pages, d.reviewed, d.bytes::float8 as bytes, exists (select 1 from note_sections x where x.document_id = d.id) as ready,
       (select count(*) from note_pages n where n.document_id = d.id)::int as saved,
       (select count(*) from note_pages n where n.document_id = d.id and n.source in ('layer', 'ocr') and n.quality < 0.5)::int as flagged
     from documents d where d.subject_id = ${subjectId} and d.user_id = ${userId} order by d.created_at`;
@@ -182,7 +147,9 @@ export async function saveEditedText(userId: string, documentId: string, pageNo:
   return rows[0].n > 0;
 }
 
-export async function setReviewed(userId: string, documentId: string, reviewed: boolean): Promise<boolean> {
-  const rows = await db()`update documents set reviewed = ${reviewed} where id = ${documentId} and user_id = ${userId} returning id`;
+// The browser has read every page, OCR included: the notes may be written. False while pages are missing.
+export async function finishReading(userId: string, documentId: string): Promise<boolean> {
+  const rows = await db()`update documents d set reviewed = true where d.id = ${documentId} and d.user_id = ${userId}
+    and (select count(*) from note_pages n where n.document_id = d.id) >= d.pages returning d.id`;
   return rows.length > 0;
 }

@@ -42,13 +42,6 @@ const WHY: Record<PageReason, string> = {
 };
 export const whyFlagged = (text: string, boilerplate: string[] = []) => WHY[checkPage(text, { boilerplate }).reason];
 
-export type DocStatus = 'unread' | 'review' | 'reviewed';
-// unread: reading did not finish (fewer saved pages than pages in the PDF).
-export function docStatus(d: { pages: number; saved: number; reviewed: boolean }): DocStatus {
-  if (d.saved < d.pages) return 'unread';
-  return d.reviewed ? 'reviewed' : 'review';
-}
-
 // Each picture goes with the first section written from its page; a picture of a page no section uses is not shown.
 export function attachFigures<S extends { sourcePages: number[] }, F extends { pageNo: number }>(sections: S[], figures: F[]): (S & { figures: F[] })[] {
   const out = sections.map(s => ({ ...s, figures: [] as F[] }));

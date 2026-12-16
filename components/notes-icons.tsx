@@ -7,6 +7,7 @@ export const ICONS = {
   doc: <svg {...P}><path d="M5 2.5h6.5L15.5 6.5V17.5H5zM7.5 10h5M7.5 13h5" /></svg>,
   zoom: <svg {...P}><circle cx="8.5" cy="8.5" r="5" /><path d="M12.3 12.3L17 17M6.5 8.5h4M8.5 6.5v4" /></svg>,
   edit: <svg {...P}><path d="M3.5 16.5l.8-3.6L13 4.2a1.6 1.6 0 012.3 0l.5.5a1.6 1.6 0 010 2.3l-8.7 8.7z" /></svg>,
+  trash: <svg {...P}><path d="M4 6h12M8 6V4h4v2M5.5 6l.8 10.5h7.4L14.5 6M8.5 9v5M11.5 9v5" /></svg>,
   up: <svg {...P}><path d="M10 14V4.5M6 8.2l4-4 4 4M4.5 16h11" /></svg>,
   spark: <svg {...P}><path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6z" /></svg>,
 };

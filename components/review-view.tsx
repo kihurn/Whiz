@@ -1,8 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { deleteLecture, markReviewed, saveEditedPage } from '@/app/(app)/notes/actions';
+import { saveEditedPage } from '@/app/(app)/notes/actions';
 import type { PageKind } from '@/lib/note-quality';
 import type { PageLink } from '@/lib/page-links';
 import { CHIP_WORD, NEEDS_LOOK, THUMB_WORD, chipKind, generatorText, type ChipKind } from '@/lib/notes-view';
@@ -12,26 +11,20 @@ import { PageFigures } from './figures';
 import { ICONS } from './notes-icons';
 import { PageImage } from './page-image';
 import { PageZoom } from './page-zoom';
-import { RescanButton } from './rescan-button';
 import { VideoLinks } from './video-links';
 
 type Row = { pageNo: number; text: string; source: 'layer' | 'ocr' | 'ai' | 'edited'; quality: number; kind: PageKind; links: PageLink[]; why: string };
-type Doc = { id: string; title: string; pages: number; reviewed: boolean; subjectId: string };
+type Doc = { id: string; title: string; pages: number; subjectId: string };
 type Saving = 'saved' | 'dirty' | 'saving' | 'error';
 
 const SAVE_AFTER_MS = 800;
 const chipClass = (k: ChipKind) => (NEEDS_LOOK.includes(k) ? 'chip check' : k === 'video' ? 'chip' : 'chip ok');
 
 export function ReviewView({ doc, rows, figures, start }: { doc: Doc; rows: Row[]; figures: Figure[]; start: number }) {
-  const router = useRouter();
   const [at, setAt] = useState(start - 1);
   const [text, setText] = useState(() => rows.map(r => r.text));
   const [source, setSource] = useState(() => rows.map(r => r.source));
   const [saving, setSaving] = useState<Saving>('saved');
-  const [problem, setProblem] = useState('');
-  const [delProblem, setDelProblem] = useState('');
-  const [busy, setBusy] = useState(false);
-  const del = useRef<HTMLDialogElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dirty = useRef<number | null>(null); // the page index with unsaved typing
   const latest = useRef(text);
@@ -110,45 +103,18 @@ export function ReviewView({ doc, rows, figures, start }: { doc: Doc; rows: Row[
     all[all.indexOf(document.activeElement as HTMLElement) + to]?.focus();
     e.preventDefault();
   };
-  const go = async (i: number) => { await flush(); setAt(i); setProblem(''); };
-
-  const finish = async () => {
-    if (busy || !(await flush())) return;
-    setBusy(true);
-    setProblem('');
-    const r = await markReviewed(doc.id).catch(() => null);
-    if (!r?.ok) { setBusy(false); return setProblem(r?.message ?? 'We could not save that. Nothing was lost, so try again.'); }
-    router.push(`/notes/${doc.subjectId}/sources`);
-    router.refresh();
-  };
-
-  const remove = async () => {
-    if (busy) return;
-    setBusy(true);
-    setDelProblem('');
-    const r = await deleteLecture(doc.id).catch(() => null);
-    if (!r?.ok) { setBusy(false); return setDelProblem(r?.message ?? 'We could not delete it. Nothing was lost, so try again.'); }
-    del.current?.close();
-    router.push(`/notes/${doc.subjectId}/sources`);
-    router.refresh();
-  };
+  const go = async (i: number) => { await flush(); setAt(i); };
 
   return (
     <div className="wide">
-      <main className="flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-[calc(140px+env(safe-area-inset-bottom))]">
+      <main className="flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-6">
         <div className="flex items-center gap-2">
-          <BackLink href={`/notes/${doc.subjectId}/sources`} label="Back to manage sources" />
-          <p className="sub min-w-0 flex-1 truncate text-sm">Manage sources</p>
-          <button type="button" className="link" onClick={() => { setDelProblem(''); del.current?.showModal(); }}>Delete lecture</button>
+          <BackLink href={`/notes/${doc.subjectId}/${doc.id}`} label="Back to the notes" />
+          <p className="sub min-w-0 flex-1 truncate text-sm">{doc.title}</p>
         </div>
         <div>
-          <h1>Review: {doc.title}</h1>
-          <p className="sub text-sm">{doc.pages} {doc.pages === 1 ? 'page' : 'pages'}{doc.reviewed ? ' · Reviewed' : ''}</p>
-        </div>
-
-        <div className="card meta px-4 py-3">
-          <span className="text-sm"><b>{flagged} flagged {flagged === 1 ? 'page' : 'pages'}</b><br /><span className="sub">Read them all at once. Available after AI is approved.</span></span>
-          <button type="button" className="btn small" disabled>{ICONS.spark}Read all flagged pages</button>
+          <h1>Check pages</h1>
+          <p className="sub text-sm" role="status">{flagged === 0 ? `All ${doc.pages} pages look fine.` : `${flagged} of ${doc.pages} ${flagged === 1 ? 'page needs' : 'pages need'} a look.`}</p>
         </div>
 
         <div className="stripwrap">
@@ -181,30 +147,11 @@ export function ReviewView({ doc, rows, figures, start }: { doc: Doc; rows: Row[
                 {saving === 'saving' && <span className="sub">Saving…</span>}
                 {saving === 'error' && <span style={{ color: '#7A4E07' }}>Not saved yet. Your text is still here.</span>}
               </span>
-              {kind === 'check' && <button type="button" className="btn small" disabled>{ICONS.spark}Read with AI</button>}
             </div>
-            {kind === 'check' && <p className="sub text-sm">Read with AI is available after AI is approved.</p>}
-            <RescanButton documentId={doc.id} />
             <PageFigures key={at} documentId={doc.id} pageNo={at + 1} figures={figures.filter(f => f.pageNo === at + 1)} />
           </div>
         </div>
-        {problem && <p className="frow soft text-sm" role="alert">{problem}</p>}
       </main>
-
-      <div className="reviewbar">
-        <p className="sub text-sm">{flagged === 0 ? 'Every page is reviewed.' : `${flagged} ${flagged === 1 ? 'page still says' : 'pages still say'} Check this. You can mark it reviewed anyway.`}</p>
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void finish()}>{busy ? 'Saving…' : doc.reviewed ? 'Mark reviewed again' : 'Mark reviewed'}</button>
-      </div>
-
-      <dialog ref={del} aria-labelledby="del-t">
-        <h2 id="del-t">Delete this lecture?</h2>
-        <p className="sub mt-1.5">The PDF and its text are removed and the space comes back. Your quiz progress stays.</p>
-        {delProblem && <p className="frow soft text-sm" role="alert">{delProblem}</p>}
-        <div className="mt-4 flex flex-col gap-4">
-          <button type="button" className="btn primary" onClick={() => del.current?.close()}>Keep it</button>
-          <button type="button" className="btn" disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Delete lecture'}</button>
-        </div>
-      </dialog>
     </div>
   );
 }

@@ -6,9 +6,9 @@ import type { Info, Reading } from './use-lecture-work';
 
 const mb = (n: number) => Math.round(n / MB);
 
-export function UploadPanel({ info, infoError, upload, reading, onFile, onReset, onRetryInfo, onRead, onOpenPath, onClose }: {
+export function UploadPanel({ info, infoError, upload, reading, onFile, onReset, onRetryInfo, onOpenPath, onClose }: {
   info: Info | null; infoError: boolean; upload: UploadState; reading: Reading;
-  onFile: (f: File) => void; onReset: () => void; onRetryInfo: () => void; onRead: (id: string, title: string) => void; onOpenPath: () => void; onClose: () => void;
+  onFile: (f: File) => void; onReset: () => void; onRetryInfo: () => void; onOpenPath: () => void; onClose: () => void;
 }) {
   if (infoError) {
     return (
@@ -41,13 +41,6 @@ export function UploadPanel({ info, infoError, upload, reading, onFile, onReset,
             </label>
           )}
           <p className="sub text-sm mt-3">Have PowerPoint slides? Save or export them as a PDF first.</p>
-          {info.unread.length > 0 && reading.phase !== 'reading' && info.unread.map(d => (
-            <div key={d.id} className="frow">
-              <b>{d.title}</b>
-              <p className="sub text-sm">Not fully read yet. {d.pages} pages.</p>
-              <button type="button" className="btn small mt-2" onClick={() => onRead(d.id, d.title)}>Read it now</button>
-            </div>
-          ))}
         </>
       )}
 
@@ -88,7 +81,6 @@ export function UploadPanel({ info, infoError, upload, reading, onFile, onReset,
             </div>
           )}
           {reading.phase !== 'reading' && reading.phase !== 'idle' && <p className="text-sm mt-2" role="status">{reading.text}</p>}
-          <button type="button" className="btn small mt-3" onClick={onReset}>Add another</button>
         </div>
       )}
 

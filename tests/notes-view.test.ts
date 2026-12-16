@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attachFigures, chipKind, generatorText, CHIP_WORD, docStatus, readSource, whyFlagged } from '../lib/notes-view.ts';
+import { attachFigures, chipKind, generatorText, CHIP_WORD, readSource, whyFlagged } from '../lib/notes-view.ts';
 
 test('chip: edited and ai win over quality, then the flag line', () => {
   assert.equal(chipKind('edited', 0.1), 'edited');
@@ -9,11 +9,6 @@ test('chip: edited and ai win over quality, then the flag line', () => {
   assert.equal(chipKind('ocr', 0.9), 'clean');
 });
 
-test('status: unread until every page is saved', () => {
-  assert.equal(docStatus({ pages: 5, saved: 3, reviewed: true }), 'unread');
-  assert.equal(docStatus({ pages: 5, saved: 5, reviewed: false }), 'review');
-  assert.equal(docStatus({ pages: 5, saved: 5, reviewed: true }), 'reviewed');
-});
 
 test('a question source needs a section and a page', () => {
   assert.deepEqual(readSource({ sectionId: 'a', pageNumber: 3 }), { sectionId: 'a', pageNumber: 3 });

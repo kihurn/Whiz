@@ -1,4 +1,4 @@
-import { saveFoundFigures, saveNotePages, saveScanPages } from '@/app/(app)/notes/actions';
+import { saveFoundFigures, saveNotePages } from '@/app/(app)/notes/actions';
 import { imageBoxes, pickFigures, type Found } from '@/lib/figures';
 import { checkPage, repeatedLines, stripRepeated } from '@/lib/note-quality';
 import { isFlagged, itemsToText, ocrPlan, pickBest, type PageResult } from '@/lib/notes-read';
@@ -101,35 +101,6 @@ export async function countPages(file: File): Promise<number> {
   const n = (await task.promise).numPages;
   await task.destroy();
   return n;
-}
-
-// Re-scan an already read lecture: kind and links only. The PDF is read again but no text is saved and no edit is touched.
-export async function rescanLecture(documentId: string, onProgress: (page: number, total: number) => void): Promise<number> {
-  const pdfjs = await pdfLib();
-  const task = pdfjs.getDocument({ url: `/api/notes/pdf/${documentId}` });
-  try {
-    const pdf = await task.promise;
-    const raw: string[] = [];
-    const urls: string[][] = [];
-    for (let n = 1; n <= pdf.numPages; n++) {
-      onProgress(n, pdf.numPages);
-      const page = await pdf.getPage(n);
-      raw.push(itemsToText((await page.getTextContent()).items as { str?: string; hasEOL?: boolean }[]));
-      urls.push(await annotationUrls(page));
-      page.cleanup();
-    }
-    const boilerplate = repeatedLines(raw);
-    let saved = 0;
-    for (let i = 0; i < raw.length; i += BATCH) {
-      const rows = raw.slice(i, i + BATCH).map((t, j) => ({ pageNo: i + j + 1, text: stripRepeated(t, boilerplate), urls: urls[i + j] }));
-      const r = await saveScanPages(documentId, rows);
-      if (!r.ok) throw new Error(r.message);
-      saved += r.saved;
-    }
-    return saved;
-  } finally {
-    await task.destroy();
-  }
 }
 
 // Looks for the pictures on every page of an already uploaded lecture. Only their places are saved.

@@ -67,24 +67,3 @@ export function cleanPages(input: unknown, documentPages: number): SavedPage[] |
   }
   return out;
 }
-
-export type ScannedPage = { pageNo: number; kind: PageKind; links: PageLink[] };
-
-// A re-scan: only kind and links, no text. `kept` holds the saved text of pages whose text was read by OCR or AI,
-// since the PDF's own text layer says nothing about those; the others are classified from the layer text the browser sent.
-export function cleanScan(input: unknown, documentPages: number, kept: Map<number, string> = new Map()): ScannedPage[] | null {
-  if (!Array.isArray(input) || input.length === 0 || input.length > 50) return null;
-  const seen = new Set<number>();
-  const out: ScannedPage[] = [];
-  for (const p of input as Record<string, unknown>[]) {
-    if (!p || typeof p !== 'object') return null;
-    const { pageNo, text, urls } = p;
-    if (!Number.isInteger(pageNo) || (pageNo as number) < 1 || (pageNo as number) > documentPages || seen.has(pageNo as number)) return null;
-    if (typeof text !== 'string' || text.length > MAX_TEXT) return null;
-    seen.add(pageNo as number);
-    const links = pageLinks(urls, text);
-    const own = kept.get(pageNo as number);
-    out.push({ pageNo: pageNo as number, links, kind: pageKind(checkPage(own ?? text), links.some(l => l.video)) });
-  }
-  return out;
-}

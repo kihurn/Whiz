@@ -111,7 +111,6 @@ export function PageFigures({ documentId, pageNo, figures }: { documentId: strin
       ) : (
         <button type="button" className="btn small self-start" onClick={() => setDrawing(true)}>{ICONS.zoom}Mark a picture</button>
       )}
-      <FindFigures documentId={documentId} />
       {problem && <p className="frow soft text-sm" role="alert">{problem}</p>}
     </div>
   );

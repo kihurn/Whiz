@@ -6,14 +6,11 @@ import { isUuid } from '@/lib/db';
 import { cleanBox } from '@/lib/figures';
 import { addFigures, cleanFound, updateFigure } from '@/lib/figures-db';
 import { sha256 } from '@/lib/hash';
-import { mayGenerate } from '@/lib/core-client';
-import { exec, startJob } from '@/lib/jobs-server';
-import { latestJobs, planNotes } from '@/lib/notes-gen';
-import { rejectDraft, saveQuestion, setQuestionStatus } from '@/lib/question-review';
-import { planQuestions } from '@/lib/questions-gen';
-import { addDocument, createSubjectRow, documentPages, loadDocument, removeDocument, savePages, saveScan, readText, saveEditedText, setReviewed, unreadDocuments, usedBytes } from '@/lib/notes-db';
-import { approveNotes, approvedSection, cleanEdit, saveSection } from '@/lib/notes-draft';
-import { MAX_TEXT, cleanPages, cleanScan } from '@/lib/notes-read';
+import { exec } from '@/lib/jobs-server';
+import { hideQuestion, saveQuestion } from '@/lib/question-edit';
+import { addDocument, createSubjectRow, documentPages, finishReading, loadDocument, savePages, saveEditedText, unreadDocuments, usedBytes } from '@/lib/notes-db';
+import { cleanEdit, deleteSection, loadSection, removeDocumentRows, saveSection } from '@/lib/notes-sections';
+import { MAX_TEXT, cleanPages } from '@/lib/notes-read';
 import { MAX_FILE, NOT_PDF, STORAGE_FULL, TOO_BIG, CAP, cleanSubjectName, duplicateMessage, ownsPath, pathPrefix, stageTitle } from '@/lib/notes-rules';
 import { storage } from '@/lib/storage';
 
@@ -67,7 +64,7 @@ export async function finalizeUpload(input: { subjectId: unknown; blobPath: unkn
   }
 }
 
-// Deletes the PDF, the page text and the stage, unless the stage already has questions: then it stays.
+// Deletes the PDF, the page text and the stage, unless the stage has answered or hand-written questions: then it stays.
 export async function deleteLecture(documentId: unknown): Promise<Result<{ chapterKept: boolean }>> {
   const user = await getOwner();
   if (!user) return { ok: false, message: NOT_OWNER };
@@ -76,7 +73,7 @@ export async function deleteLecture(documentId: unknown): Promise<Result<{ chapt
     const doc = await loadDocument(user.id, documentId);
     if (!doc) return { ok: false, message: 'That lecture is already gone.' };
     await storage().delete(doc.blobPath); // file first: a retry after a failure still finds the row
-    const { chapterKept } = await removeDocument(user.id, documentId);
+    const { chapterKept } = await removeDocumentRows(exec, user.id, documentId);
     revalidatePath('/');
     return { ok: true, chapterKept };
   } catch (error) {
@@ -117,24 +114,6 @@ export async function saveNotePages(documentId: unknown, pages: unknown): Promis
   }
 }
 
-// The owner's re-scan of an already read lecture: kind and links only, text and edits are never touched.
-export async function saveScanPages(documentId: unknown, pages: unknown): Promise<Result<{ saved: number }>> {
-  const user = await getOwner();
-  if (!user) return { ok: false, message: NOT_OWNER };
-  if (!isUuid(documentId)) return { ok: false, message: SAFE };
-  try {
-    const count = await documentPages(user.id, documentId);
-    const clean = count === null ? null : cleanScan(pages, count, await readText(user.id, documentId));
-    if (!clean) return { ok: false, message: SAFE };
-    const saved = await saveScan(user.id, documentId, clean);
-    revalidatePath('/notes', 'layout');
-    return { ok: true, saved };
-  } catch (error) {
-    console.error('saveScanPages', error);
-    return { ok: false, message: SAFE };
-  }
-}
-
 // The owner fixes the text of one page. It is saved as edited and never overwritten by reading again.
 export async function saveEditedPage(documentId: unknown, pageNo: unknown, text: unknown): Promise<Result> {
   const user = await getOwner();
@@ -149,72 +128,28 @@ export async function saveEditedPage(documentId: unknown, pageNo: unknown, text:
   }
 }
 
-export async function markReviewed(documentId: unknown): Promise<Result> {
-  const user = await getOwner();
-  if (!user) return { ok: false, message: NOT_OWNER };
+// The browser read the last page. The notes job is created by the next look at /api/jobs.
+export async function finishedReading(documentId: unknown): Promise<Result> {
+  const user = await requireUser();
   if (!isUuid(documentId)) return { ok: false, message: SAFE };
   try {
-    if (!(await setReviewed(user.id, documentId, true))) return { ok: false, message: SAFE };
+    if (!(await finishReading(user.id, documentId))) return { ok: false, message: SAFE };
     revalidatePath('/notes', 'layout');
     return { ok: true };
   } catch (error) {
-    console.error('markReviewed', error);
+    console.error('finishedReading', error);
     return { ok: false, message: SAFE };
   }
 }
 
-// Starts the draft notes of a reviewed lecture, or hands back the job already under way.
-export async function startNotes(documentId: unknown): Promise<Result<{ jobId: string; total: number }>> {
-  const user = await getOwner();
-  if (!user || !mayGenerate(user.email)) return { ok: false, message: 'The notes writer is turned off.' };
-  if (!isUuid(documentId)) return { ok: false, message: SAFE };
-  try {
-    const open = (await latestJobs(exec, user.id, 'notes')).find(j => j.documentId === documentId && ['queued', 'running', 'paused'].includes(j.status));
-    if (open) return { ok: true, jobId: open.id, total: open.total };
-    const [doc] = await exec('select reviewed from documents where id = $1 and user_id = $2', [documentId, user.id]);
-    if (!doc?.reviewed) return { ok: false, message: 'Mark the lecture reviewed first.' };
-    const groups = await planNotes(exec, user.id, documentId);
-    if (groups.length === 0) return { ok: false, message: 'There is no page text to write notes from.' };
-    const jobId = await startJob(user.email, { userId: user.id, documentId, kind: 'notes', total: groups.length, params: { groups } });
-    return jobId ? { ok: true, jobId, total: groups.length } : { ok: false, message: SAFE };
-  } catch (error) {
-    console.error('startNotes', error);
-    return { ok: false, message: SAFE };
-  }
-}
-
-// Starts draft questions and flashcards from the approved notes, or hands back the job already under way.
-export async function startQuestions(documentId: unknown): Promise<Result<{ jobId: string; total: number }>> {
-  const user = await getOwner();
-  if (!user || !mayGenerate(user.email)) return { ok: false, message: 'The question writer is turned off.' };
-  if (!isUuid(documentId)) return { ok: false, message: SAFE };
-  try {
-    const open = (await latestJobs(exec, user.id, 'questions')).find(j => j.documentId === documentId && ['queued', 'running', 'paused'].includes(j.status));
-    if (open) return { ok: true, jobId: open.id, total: open.total };
-    const sections = await planQuestions(exec, user.id, documentId); // only the user's own approved sections
-    if (sections.length === 0) return { ok: false, message: 'Approve the notes first.' };
-    const jobId = await startJob(user.email, { userId: user.id, documentId, kind: 'questions', total: sections.length, params: { sections } });
-    return jobId ? { ok: true, jobId, total: sections.length } : { ok: false, message: SAFE };
-  } catch (error) {
-    console.error('startQuestions', error);
-    return { ok: false, message: SAFE };
-  }
-}
-
-// The owner's verdict on, or edit of, one generated question of their own lecture.
+// The owner edits or removes one live question of their own lecture.
 export async function changeQuestion(id: unknown, action: unknown, edit?: unknown): Promise<Result> {
   const user = await getOwner();
   if (!user) return { ok: false, message: NOT_OWNER };
-  if (!isUuid(id)) return { ok: false, message: SAFE };
+  if (!isUuid(id) || (action !== 'save' && action !== 'delete')) return { ok: false, message: SAFE };
   try {
-    const ok = action === 'approve' ? await setQuestionStatus(exec, user.id, id, 'approved')
-      : action === 'draft' ? await setQuestionStatus(exec, user.id, id, 'draft')
-      : action === 'reject' ? await rejectDraft(exec, user.id, id)
-      : action === 'save' && await saveQuestion(exec, user.id, id, edit);
-    if (!ok) {
-      if (action === 'save') return { ok: false, message: 'Every field needs text and a correct answer.' };
-      return { ok: false, message: action === 'reject' ? 'This one has been answered before, so it stays as a draft.' : SAFE };
-    }
+    const ok = action === 'delete' ? await hideQuestion(exec, user.id, id) : await saveQuestion(exec, user.id, id, edit);
+    if (!ok) return { ok: false, message: action === 'save' ? 'Every field needs text and a correct answer.' : SAFE };
     revalidatePath('/notes', 'layout');
     return { ok: true };
   } catch (error) {
@@ -271,14 +206,14 @@ export async function changeFigure(id: unknown, change: { caption?: unknown; kep
   }
 }
 
-// The owner's change to one section of the newest draft.
+// The owner's change to one section of the notes.
 export async function saveNoteSection(documentId: unknown, sectionId: unknown, edit: unknown): Promise<Result> {
   const user = await getOwner();
   if (!user) return { ok: false, message: NOT_OWNER };
   const clean = cleanEdit(edit);
   if (!isUuid(documentId) || !isUuid(sectionId) || !clean) return { ok: false, message: 'A section needs a heading. Keep the text a reasonable length.' };
   try {
-    if (!(await saveSection(exec, user.id, documentId, sectionId, clean))) return { ok: false, message: 'These notes were written again. Reload the page.' };
+    if (!(await saveSection(exec, user.id, documentId, sectionId, clean))) return { ok: false, message: 'That section is gone. Reload the page.' };
     revalidatePath('/notes', 'layout');
     return { ok: true };
   } catch (error) {
@@ -287,26 +222,26 @@ export async function saveNoteSection(documentId: unknown, sectionId: unknown, e
   }
 }
 
-export async function approveDraft(documentId: unknown): Promise<Result> {
+export async function deleteNoteSection(documentId: unknown, sectionId: unknown): Promise<Result> {
   const user = await getOwner();
   if (!user) return { ok: false, message: NOT_OWNER };
-  if (!isUuid(documentId)) return { ok: false, message: SAFE };
+  if (!isUuid(documentId) || !isUuid(sectionId)) return { ok: false, message: SAFE };
   try {
-    if (!(await approveNotes(exec, user.id, documentId))) return { ok: false, message: 'Finish writing the notes first.' };
+    if (!(await deleteSection(exec, user.id, documentId, sectionId))) return { ok: false, message: SAFE };
     revalidatePath('/notes', 'layout');
     return { ok: true };
   } catch (error) {
-    console.error('approveDraft', error);
+    console.error('deleteNoteSection', error);
     return { ok: false, message: SAFE };
   }
 }
 
-// The quiz source sheet: the approved section a question points at, and its slide. Null when there is none.
+// The quiz source sheet: the section a question points at, and its slide. Null when there is none.
 export async function sourcePage(sectionId: unknown, pageNumber: unknown) {
   const user = await requireUser();
   if (!isUuid(sectionId) || !Number.isInteger(pageNumber) || (pageNumber as number) < 1) return null;
   try {
-    return await approvedSection(exec, user.id, sectionId, pageNumber as number);
+    return await loadSection(exec, user.id, sectionId, pageNumber as number);
   } catch (error) {
     console.error('sourcePage', error);
     return null;

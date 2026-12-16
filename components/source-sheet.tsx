@@ -41,14 +41,14 @@ export function SourceLink({ source }: { source?: QuestionSource | null }) {
           {(state.phase === 'none' || state.phase === 'error') && (
             <div className="notice mt-2" role="status">
               {ICONS.look}
-              <div><b>{state.phase === 'none' ? 'These notes aren’t ready yet' : 'We couldn’t open your notes'}</b>
+              <div><b>{state.phase === 'none' ? 'This part of the notes is gone' : 'We couldn’t open your notes'}</b>
                 {state.phase === 'none' ? 'Your question is safe. Go back to it.' : 'Your quiz is safe. Check your connection and try again.'}</div>
             </div>
           )}
           {state.phase === 'ready' && (
             <>
               <p className="sub mt-1.5 text-sm">From your notes · {state.page.title}</p>
-              <div className="ghead mt-3"><span className="ptag">p. {valid.pageNumber}</span><h2>{state.page.section.heading}</h2></div>
+              <div className="ghead mt-3 flex-wrap"><span className="ptag">p. {valid.pageNumber}</span>{state.page.section.checkReason && <span className="chip check">check this against the slide</span>}<h2>{state.page.section.heading}</h2></div>
               <div className="mb-2.5"><PageZoom documentId={state.page.documentId} pageNo={valid.pageNumber} /></div>
               <SectionBody section={state.page.section} />
             </>

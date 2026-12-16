@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createSubject } from '@/app/(app)/notes/actions';
-import { ADD_EVENT, READ_EVENT } from '@/lib/notes-events';
+import { ADD_EVENT } from '@/lib/notes-events';
 import { Sheet } from './sheet';
 import { UploadPanel } from './upload-panel';
+import { useJobRunner } from './use-job-runner';
 import { useLectureWork } from './use-lecture-work';
 
 // `on` lists the path prefixes that light each tab.
@@ -43,14 +44,13 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
   const [problem, setProblem] = useState('');
   const [creating, setCreating] = useState(false);
   const work = useLectureWork();
-  // Manage sources asks this nav to open Add lecture PDF, or to read a lecture again.
-  const latest = useRef<{ toPdf: (id: string) => void; startRead: typeof work.startRead } | null>(null);
+  useJobRunner(path, HIDDEN.some(p => path === p || path.startsWith(`${p}/`)), work);
+  // Other screens ask this nav to open Add lecture PDF.
+  const latest = useRef<{ toPdf: (id: string) => void } | null>(null);
   useEffect(() => {
     const add = (e: Event) => { const id = (e as CustomEvent<{ subjectId: string }>).detail.subjectId; latest.current?.toPdf(id); sheet.current?.showModal(); };
-    const read = (e: Event) => { const d = (e as CustomEvent<{ id: string; title: string }>).detail; latest.current?.startRead(d.id, d.title); };
     window.addEventListener(ADD_EVENT, add);
-    window.addEventListener(READ_EVENT, read);
-    return () => { window.removeEventListener(ADD_EVENT, add); window.removeEventListener(READ_EVENT, read); };
+    return () => window.removeEventListener(ADD_EVENT, add);
   }, []);
   // A finished notice goes by itself after a few seconds, and when the route changes. An error stays until Got it.
   const { phase } = work.reading;
@@ -72,7 +72,7 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
   // An upload in progress keeps its step when the sheet is opened again.
   const open = () => { if (!work.isBusy()) { setStep('menu'); setProblem(''); } sheet.current?.showModal(); };
   const toPdf = (id: string) => { setSubjectId(id); work.resetUpload(); void work.loadInfo(); setStep('pdf'); };
-  useEffect(() => { latest.current = { toPdf, startRead: work.startRead }; });
+  useEffect(() => { latest.current = { toPdf }; });
   if (hidden) return null;
   const heading = step === 'menu' ? 'Add something' : step === 'new' ? 'New subject' : 'Add a lecture PDF';
   const subjectName = subjects.find(s => s.id === subjectId)?.name;
@@ -114,7 +114,7 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
           ) : (
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm"><b>{work.reading.title}</b><br />{work.reading.text}</p>
-              <button type="button" className="btn small" onClick={work.dismissReading}>Got it</button>
+              {work.reading.phase === 'error' && <button type="button" className="btn small" onClick={work.dismissReading}>Got it</button>}
             </div>
           )}
         </div>
@@ -153,7 +153,7 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
             <UploadPanel
               info={work.info} infoError={work.infoError} upload={work.upload} reading={work.reading}
               onFile={f => void work.choose(f, subjectId)} onReset={work.resetUpload} onRetryInfo={() => void work.loadInfo()}
-              onRead={work.startRead} onClose={close}
+              onClose={close}
               onOpenPath={() => { close(); router.push(`/path/${subjectId}`); }}
             />
           </>

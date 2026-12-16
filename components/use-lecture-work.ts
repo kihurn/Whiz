@@ -2,7 +2,8 @@
 
 import { useCallback, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { finalizeUpload, uploadInfo } from '@/app/(app)/notes/actions';
+import { finalizeUpload, finishedReading, uploadInfo } from '@/app/(app)/notes/actions';
+import { JOBS_EVENT } from '@/lib/notes-events';
 import { readingLabel, summary } from '@/lib/notes-read';
 import { stageTitle } from '@/lib/notes-rules';
 import { UNREADABLE, checkFile, codeForMessage, uploadPath, uploadReducer } from '@/lib/upload-flow';
@@ -50,9 +51,12 @@ export function useLectureWork() {
     setReading({ phase: 'reading', title, label: readingLabel(1, 1), percent: 0 });
     try {
       const r = await readLecture(documentId, p => setReading({ phase: 'reading', title, label: readingLabel(p.page, p.total, p.closer), percent: Math.round((p.step / p.steps) * 100) }));
+      const done = await finishedReading(documentId);
+      if (!done.ok) throw new Error(done.message);
       setReading({ phase: 'done', title, text: summary(r.total, r.flagged) });
+      window.dispatchEvent(new Event(JOBS_EVENT)); // the notes start by themselves
     } catch {
-      setReading({ phase: 'error', title, text: 'Reading stopped. Your lecture is saved. Open Add lecture PDF to finish reading it.' });
+      setReading({ phase: 'error', title, text: 'Reading stopped. Your lecture is saved. It carries on the next time you open Whiz.' });
     }
     busy.current = false;
     router.refresh();
