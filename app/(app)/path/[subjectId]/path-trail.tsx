@@ -102,6 +102,7 @@ function TrailStageRow({
           <button
             type="button"
             className="stage rounded-2xl border-2 border-dashed border-[var(--amber-border)] bg-[var(--amber-tint)]/75 p-2 text-left"
+            onPointerDown={() => playSound('button-thud')}
             onClick={() => onOpenNode(item)}
           >
             {content}
@@ -131,7 +132,16 @@ function TrailStageRow({
       >
         {item.locked
           ? <LockedStage chapterId={item.key}>{content}</LockedStage>
-          : <button type="button" className="stage text-left" onClick={() => onOpenNode(item)}>{content}</button>}
+          : (
+            <button
+              type="button"
+              className="stage text-left"
+              onPointerDown={() => playSound('button-thud')}
+              onClick={() => onOpenNode(item)}
+            >
+              {content}
+            </button>
+          )}
         <Link className="train" href={`/train?chapters=${item.train.join(',')}`} aria-label={`Training: ${item.name}`}>
           <Art svg={item.trainArt} />
         </Link>
@@ -194,13 +204,10 @@ export function PathTrail({
   );
 
   const toggle = (key: string) => {
-    playSound('button-thud', 0.45);
     setExpanded(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
   const handleOpenNode = (item: TrailRow) => {
-    playSound('button-thud');
-
     const validSlots = typeof localStorage === 'undefined'
       ? []
       : savedSlots(localStorage, userId).filter(s => s.answered > 0);
@@ -281,13 +288,9 @@ export function PathTrail({
               <button
                 type="button"
                 aria-expanded={isOpen}
+                onPointerDown={() => playSound('button-thud', 0.45)}
                 onClick={() => toggle(unit.key)}
-                className={`flex w-full items-center gap-3 border-2 border-b-4 rounded-2xl px-4 py-3 text-left transition-colors ${isCompleted
-                  ? 'border-[var(--green-border)] bg-[var(--green-tint)] text-[var(--green-ink)]'
-                  : isUpcoming
-                    ? 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-secondary)]'
-                    : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
-                  }`}
+                className={`flex w-full items-center gap-3 border-2 border-b-4 rounded-2xl px-4 py-3 text-left transition-colors ...`}
               >
                 <div className="min-w-0 flex-1">
                   <b className="block font-[family-name:var(--font-display)] text-base leading-snug wrap-anywhere">
