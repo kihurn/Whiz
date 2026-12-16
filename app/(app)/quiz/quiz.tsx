@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { QuizProgress } from '@/components/quiz-progress';
+import { SourceLink } from '@/components/source-sheet';
 import { WhizMascot } from '@/components/whiz-mascot';
 import { WhizStreak } from '@/components/whiz-streak';
 import { ART } from '@/lib/art';
@@ -10,6 +11,7 @@ import { MASTER_CLEARS, type Status } from '@/lib/progress';
 import { activeKey, staleGame } from '@/lib/quiz-outbox';
 import { entry, savedSlots, type Entry } from '@/lib/quiz-slot';
 import { STAGE_HEARTS, answer, heartsLeft, newRound, outcome, resultCue, streak, type Round } from '@/lib/round';
+import type { QuestionSource } from '@/lib/notes-view';
 import { shuffle } from '@/lib/selection';
 import { outbox } from '../quiz-sync';
 import { useStudyTime } from '../use-study-time';
@@ -21,6 +23,8 @@ export type Question = {
   options: { id: string; text: string }[];
   correct: string;
   explanation: string | null;
+  /** Where in the lecture notes the answer is explained. Optional: nothing supplies it yet, and the link stays hidden without it. */
+  source?: QuestionSource | null;
 };
 type Saved = Awaited<ReturnType<typeof saveQuiz>>;
 // A round with its own questions, so a reload shows the same ones in the same order.
@@ -195,6 +199,7 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
     <Question
       key={game.questions[index].id}
       question={game.questions[index]}
+      chapterId={chapterId}
       round={round}
       index={index}
       backHref={backHref}
@@ -216,8 +221,9 @@ const tick = (
   </svg>
 );
 
-export function Question({ question, round, index, backHref, onChoose, onNext, onExit }: {
+export function Question({ question, chapterId, round, index, backHref, onChoose, onNext, onExit }: {
   question: Question;
+  chapterId?: string; // a stage quiz; a test has none, so it shows no notes link
   round: Round;
   index: number;
   backHref: string;
@@ -279,6 +285,7 @@ export function Question({ question, round, index, backHref, onChoose, onNext, o
             <div className="why wrap-anywhere">
               <b>{picked.correct ? 'Nice one.' : 'Not this one.'}</b>
               {question.explanation}
+              {chapterId && <SourceLink chapterId={chapterId} source={question.source} />}
             </div>
             <button type="button" className="btn primary" ref={focusOnMount} onClick={onNext}>
               Continue
