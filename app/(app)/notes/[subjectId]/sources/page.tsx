@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { BackLink } from '@/components/back-link';
+import { RenameSubjectCard } from '@/components/rename-subject-card';
 import { SourceList } from '@/components/source-list';
 import { requireUser } from '@/lib/auth/server';
 import { mayGenerate } from '@/lib/core-client';
@@ -36,6 +37,7 @@ export default async function ManageSources({ params }: { params: Promise<{ subj
         <p className="sub min-w-0 flex-1 truncate font-(family-name:--font-display) text-[1.05rem] leading-[1.15] font-bold">{data.name}</p>
       </div>
       <h1>Manage sources</h1>
+      <RenameSubjectCard subjectId={subjectId} initialName={data.name} />
       <SourceList subjectId={subjectId} subjectName={data.name} sources={sources} meter={meter} />
     </main>
   );

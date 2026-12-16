@@ -29,6 +29,33 @@ export async function createSubject(name: unknown): Promise<Result<{ subjectId: 
   return { ok: true, subjectId };
 }
 
+export async function renameSubject(subjectId: unknown, name: unknown): Promise<Result<{ name: string }>> {
+  const user = await getAllowedUser();
+  if (!user) return { ok: false, message: 'Please sign in first.' };
+  if (!isUuid(subjectId)) return { ok: false, message: SAFE };
+  const clean = cleanSubjectName(name);
+  if (!clean) return { ok: false, message: 'Give the subject a name of up to 60 characters.' };
+  try {
+    const clash = await exec(
+      `select id from subjects where lower(trim(name)) = lower(trim($1)) and id <> $2 limit 1`,
+      [clean, subjectId],
+    );
+    if (clash.length > 0) return { ok: false, message: 'A subject with that name already exists.' };
+
+    const updated = await exec(
+      `update subjects set name = $1 where id = $2 returning name`,
+      [clean, subjectId],
+    );
+    if (updated.length === 0) return { ok: false, message: 'That subject is already gone.' };
+
+    revalidatePath('/', 'layout');
+    return { ok: true, name: clean };
+  } catch (error) {
+    console.error('renameSubject', error);
+    return { ok: false, message: SAFE };
+  }
+}
+
 // Called after the browser has uploaded the PDF straight to storage. Nothing the browser says
 // about the file is trusted: size, type and hash are read from the stored copy.
 export async function finalizeUpload(input: { subjectId: unknown; blobPath: unknown; fileName: unknown; pages: unknown }): Promise<Result<{ documentId: string; chapterId: string }>> {

@@ -103,6 +103,13 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
     const found = entry(validSlots, chapterId);
     return found.kind === 'resume' || found.kind === 'overwrite' ? found : null;
   });
+
+  const gateDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (gate) gateDialog.current?.showModal();
+  }, [gate]);
+
   const [index, setIndex] = useState(round.answers.length);
   const [review, setReview] = useState(false);
   const done = outcome(round) !== 'playing';
@@ -181,17 +188,17 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
     const other = gate.kind === 'overwrite' ? gate.slots[0] : undefined;
     const slot = resuming ? gate.slot : other!;
     return (
-      <main className="screen flex flex-1 flex-col justify-center gap-4 px-4 py-6">
-        <div className="card px-[18px] py-[22px] text-center">
-          <h1 className="outline-none" tabIndex={-1} ref={focusOnMount}>
+      <main className="flex-1">
+        <Sheet dialogRef={gateDialog} label={resuming ? 'Pick up where you left off?' : 'Replace your unfinished quiz?'}>
+          <h2 className="outline-none" tabIndex={-1} ref={focusOnMount}>
             {resuming ? 'Pick up where you left off?' : 'Replace your unfinished quiz?'}
-          </h1>
-          <p className="sub mt-2">
+          </h2>
+          <p className="sub mt-1.5">
             {resuming
               ? `You paused this stage after ${slot.answered} of ${slot.total} questions. Resume or restart from scratch.`
               : `You have an unfinished quiz${slot.title ? ` in ${slot.title}` : ''} (${slot.answered} of ${slot.total} questions). Starting this stage will discard that progress.`}
           </p>
-          <div className="actions mt-[22px]">
+          <div className="actions mt-5">
             {resuming ? (
               <>
                 <button
@@ -201,6 +208,7 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
                     const { parked, ...kept } = game;
                     void parked;
                     setGame(kept);
+                    gateDialog.current?.close();
                     setGate(null);
                   }}
                 >
@@ -213,11 +221,13 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
                     outbox.keep(key, null);
                     setGame(dealFresh());
                     setIndex(0);
+                    gateDialog.current?.close();
                     setGate(null);
                   }}
                 >
                   Restart from scratch
                 </button>
+                <Link className="btn" href={backHref}>Cancel</Link>
               </>
             ) : (
               <>
@@ -234,15 +244,17 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
                     outbox.keep(key, null);
                     setGame(dealFresh());
                     setIndex(0);
+                    gateDialog.current?.close();
                     setGate(null);
                   }}
                 >
                   Start new &amp; discard old
                 </button>
+                <Link className="btn" href={backHref}>Cancel</Link>
               </>
             )}
           </div>
-        </div>
+        </Sheet>
       </main>
     );
   }

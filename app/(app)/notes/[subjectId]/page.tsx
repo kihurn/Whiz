@@ -37,7 +37,10 @@ export default async function LectureNotes({ params }: { params: Promise<{ subje
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>Lecture notes</h1>
-        <Link href={`/notes/${subjectId}/import`} className="btn small whitespace-nowrap">Add study material</Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/notes/${subjectId}/sources`} className="btn small whitespace-nowrap">Manage sources</Link>
+          <Link href={`/notes/${subjectId}/import`} className="btn small primary whitespace-nowrap">Add study material</Link>
+        </div>
       </div>
       {groups.length === 0 ? (
         <div className="lec empty">
@@ -52,12 +55,12 @@ export default async function LectureNotes({ params }: { params: Promise<{ subje
             const readyCount = withDoc.filter(s => s.doc!.ready).length;
             const singleStatus = withDoc.length === 1 && group.stages.length === 1
               ? lectureStatus({
-                  read: withDoc[0].doc!.reviewed && withDoc[0].doc!.saved >= withDoc[0].doc!.pages,
-                  ready: withDoc[0].doc!.ready,
-                  flagged: 0,
-                  notes: notes.find(j => j.documentId === withDoc[0].doc!.id),
-                  questions: questions.find(j => j.documentId === withDoc[0].doc!.id),
-                }).text
+                read: withDoc[0].doc!.reviewed && withDoc[0].doc!.saved >= withDoc[0].doc!.pages,
+                ready: withDoc[0].doc!.ready,
+                flagged: 0,
+                notes: notes.find(j => j.documentId === withDoc[0].doc!.id),
+                questions: questions.find(j => j.documentId === withDoc[0].doc!.id),
+              }).text
               : null;
 
             const topicLabel = group.stages.length === 1 ? '1 topic' : `${group.stages.length} topics`;
