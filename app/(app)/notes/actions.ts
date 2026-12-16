@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { getOwner, requireUser } from '@/lib/auth/server';
 import { isUuid } from '@/lib/db';
+import { cleanBox } from '@/lib/figures';
+import { addFigures, cleanFound, updateFigure } from '@/lib/figures-db';
 import { sha256 } from '@/lib/hash';
 import { mayGenerate } from '@/lib/core-client';
 import { exec, startJob } from '@/lib/jobs-server';
@@ -174,6 +176,54 @@ export async function startNotes(documentId: unknown): Promise<Result<{ jobId: s
     return jobId ? { ok: true, jobId, total: groups.length } : { ok: false, message: SAFE };
   } catch (error) {
     console.error('startNotes', error);
+    return { ok: false, message: SAFE };
+  }
+}
+
+// Pictures the owner's browser found in the PDF. New ones are added; removed ones stay removed.
+export async function saveFoundFigures(documentId: unknown, figures: unknown): Promise<Result<{ added: number }>> {
+  const user = await getOwner();
+  if (!user) return { ok: false, message: NOT_OWNER };
+  const clean = cleanFound(figures);
+  if (!isUuid(documentId) || !clean) return { ok: false, message: SAFE };
+  try {
+    const added = await addFigures(exec, user.id, documentId, 'auto', clean);
+    revalidatePath('/notes', 'layout');
+    return { ok: true, added };
+  } catch (error) {
+    console.error('saveFoundFigures', error);
+    return { ok: false, message: SAFE };
+  }
+}
+
+// A box the owner drew on one page.
+export async function addDrawnFigure(documentId: unknown, pageNo: unknown, box: unknown): Promise<Result> {
+  const user = await getOwner();
+  if (!user) return { ok: false, message: NOT_OWNER };
+  const clean = cleanBox(box);
+  if (!isUuid(documentId) || !Number.isInteger(pageNo) || (pageNo as number) < 1 || !clean) return { ok: false, message: 'Draw a bigger box around the picture.' };
+  try {
+    if (!(await addFigures(exec, user.id, documentId, 'drawn', [{ pageNo: pageNo as number, ...clean }]))) return { ok: false, message: SAFE };
+    revalidatePath('/notes', 'layout');
+    return { ok: true };
+  } catch (error) {
+    console.error('addDrawnFigure', error);
+    return { ok: false, message: SAFE };
+  }
+}
+
+// The owner's caption, or removing and keeping a picture.
+export async function changeFigure(id: unknown, change: { caption?: unknown; kept?: unknown }): Promise<Result> {
+  const user = await getOwner();
+  if (!user) return { ok: false, message: NOT_OWNER };
+  const { caption, kept } = change ?? {};
+  if (!isUuid(id) || (caption !== undefined && typeof caption !== 'string') || (kept !== undefined && typeof kept !== 'boolean')) return { ok: false, message: SAFE };
+  try {
+    if (!(await updateFigure(exec, user.id, id, { caption: caption?.replaceAll('\u0000', '').trim(), kept }))) return { ok: false, message: SAFE };
+    revalidatePath('/notes', 'layout');
+    return { ok: true };
+  } catch (error) {
+    console.error('changeFigure', error);
     return { ok: false, message: SAFE };
   }
 }

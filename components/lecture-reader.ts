@@ -1,4 +1,5 @@
-import { saveNotePages, saveScanPages } from '@/app/(app)/notes/actions';
+import { saveFoundFigures, saveNotePages, saveScanPages } from '@/app/(app)/notes/actions';
+import { imageBoxes, pickFigures, type Found } from '@/lib/figures';
 import { checkPage, repeatedLines, stripRepeated } from '@/lib/note-quality';
 import { isFlagged, itemsToText, ocrPlan, pickBest, type PageResult } from '@/lib/notes-read';
 
@@ -126,6 +127,30 @@ export async function rescanLecture(documentId: string, onProgress: (page: numbe
       saved += r.saved;
     }
     return saved;
+  } finally {
+    await task.destroy();
+  }
+}
+
+// Looks for the pictures on every page of an already uploaded lecture. Only their places are saved.
+// shortcut: drawings made of lines and shapes are not images and are not found; the owner marks those by hand.
+export async function findFigures(documentId: string, onProgress: (page: number, total: number) => void): Promise<number> {
+  const pdfjs = await pdfLib();
+  const task = pdfjs.getDocument({ url: `/api/notes/pdf/${documentId}` });
+  try {
+    const pdf = await task.promise;
+    const pages: { pageNo: number; boxes: Found[] }[] = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      onProgress(n, pdf.numPages);
+      const page = await pdf.getPage(n);
+      const view = page.getViewport({ scale: 1 });
+      const { fnArray, argsArray } = await page.getOperatorList();
+      pages.push({ pageNo: n, boxes: imageBoxes(fnArray, argsArray, pdfjs.OPS, view.transform, view.width, view.height) });
+      page.cleanup();
+    }
+    const r = await saveFoundFigures(documentId, pickFigures(pages));
+    if (!r.ok) throw new Error(r.message);
+    return r.added;
   } finally {
     await task.destroy();
   }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { Box } from '@/lib/figures';
 
 type Pdf = import('pdfjs-dist').PDFDocumentProxy;
 
@@ -24,8 +25,11 @@ function openPdf(id: string): Promise<Pdf> {
   return pdf;
 }
 
-// The page drawn on a canvas that fills its box. `maxPx` caps the pixel width (small for thumbnails, large for zoom).
-export function PageImage({ documentId, pageNo, label, maxPx = 900, eager = false }: { documentId: string; pageNo: number; label: string; maxPx?: number; eager?: boolean }) {
+const WHOLE = { x: 0, y: 0, w: 1, h: 1 };
+
+// The page, or a `crop` of it, drawn on a canvas that fills its box. `maxPx` caps the pixel width (small for thumbnails, large for zoom).
+export function PageImage({ documentId, pageNo, label, maxPx = 900, eager = false, crop = WHOLE }: { documentId: string; pageNo: number; label: string; maxPx?: number; eager?: boolean; crop?: Box }) {
+  const { x, y, w, h } = crop;
   const box = useRef<HTMLSpanElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [near, setNear] = useState(eager);
@@ -52,10 +56,12 @@ export function PageImage({ documentId, pageNo, label, maxPx = 900, eager = fals
         if (!live) return page.cleanup();
         const base = page.getViewport({ scale: 1 });
         const px = Math.min(maxPx, Math.round(width * Math.min(window.devicePixelRatio || 1, 2)));
-        const viewport = page.getViewport({ scale: px / base.width });
-        setRatio(base.width / base.height);
-        c.width = Math.floor(viewport.width);
-        c.height = Math.floor(viewport.height);
+        const scale = px / (base.width * w);
+        // The page is shifted so the crop's corner lands on the canvas corner.
+        const viewport = page.getViewport({ scale, offsetX: -x * base.width * scale, offsetY: -y * base.height * scale });
+        setRatio((base.width * w) / (base.height * h));
+        c.width = Math.floor(base.width * w * scale);
+        c.height = Math.floor(base.height * h * scale);
         const render = page.render({ canvas: c, viewport });
         task = render;
         await render.promise;
@@ -70,7 +76,7 @@ export function PageImage({ documentId, pageNo, label, maxPx = 900, eager = fals
       task?.cancel();
       c.width = c.height = 0; // hand the pixels back when the picture leaves the screen
     };
-  }, [near, documentId, pageNo, maxPx]);
+  }, [near, documentId, pageNo, maxPx, x, y, w, h]);
 
   return (
     <span ref={box} className="pgimg" style={{ aspectRatio: String(ratio) }} role="img" aria-label={label}>

@@ -6,7 +6,9 @@ import { deleteLecture, markReviewed, saveEditedPage } from '@/app/(app)/notes/a
 import type { PageKind } from '@/lib/note-quality';
 import type { PageLink } from '@/lib/page-links';
 import { CHIP_WORD, NEEDS_LOOK, THUMB_WORD, chipKind, generatorText, type ChipKind } from '@/lib/notes-view';
+import type { Figure } from '@/lib/figures-db';
 import { BackLink } from './back-link';
+import { PageFigures } from './figures';
 import { ICONS } from './notes-icons';
 import { PageImage } from './page-image';
 import { PageZoom } from './page-zoom';
@@ -20,7 +22,7 @@ type Saving = 'saved' | 'dirty' | 'saving' | 'error';
 const SAVE_AFTER_MS = 800;
 const chipClass = (k: ChipKind) => (NEEDS_LOOK.includes(k) ? 'chip check' : k === 'video' ? 'chip' : 'chip ok');
 
-export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start: number }) {
+export function ReviewView({ doc, rows, figures, start }: { doc: Doc; rows: Row[]; figures: Figure[]; start: number }) {
   const router = useRouter();
   const [at, setAt] = useState(start - 1);
   const [text, setText] = useState(() => rows.map(r => r.text));
@@ -183,11 +185,7 @@ export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start:
             </div>
             {kind === 'check' && <p className="sub text-sm">Read with AI is available after AI is approved.</p>}
             <RescanButton documentId={doc.id} />
-            <div className="card flex flex-col gap-2 px-4 py-3">
-              <h3 className="font-[family-name:var(--font-display)] font-extrabold">Figure on this page</h3>
-              <p className="sub text-sm">Marking a figure on the page and describing it come in a later step.</p>
-              <button type="button" className="btn small self-start" disabled>{ICONS.spark}Describe with AI</button>
-            </div>
+            <PageFigures key={at} documentId={doc.id} pageNo={at + 1} figures={figures.filter(f => f.pageNo === at + 1)} />
           </div>
         </div>
         {problem && <p className="frow soft text-sm" role="alert">{problem}</p>}
