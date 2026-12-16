@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { WhizMascot } from '@/components/whiz-mascot';
-import { playSound } from '@/lib/sound';
+import { playSound, preloadSounds, startBgm } from '@/lib/sound';
 
 const LAST_SEEN_KEY = 'whiz:last-seen';
 const AWAY_MS = 4 * 60 * 60 * 1000; // 4 hours
@@ -30,7 +30,8 @@ export function WelcomeCard() {
         };
 
         const stamp = () => {
-            if (mode === null) {
+            // Only update the timestamp if the user has already dismissed the card
+            if (mode === null && localStorage.getItem(LAST_SEEN_KEY)) {
                 localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
             }
         };
@@ -46,13 +47,31 @@ export function WelcomeCard() {
         return () => document.removeEventListener('visibilitychange', onVisibility);
     }, [pathname, mode]);
 
+    useEffect(() => {
+        if (mode !== null) return;
+
+        const unlock = () => {
+            preloadSounds();
+            void startBgm();
+        };
+
+        window.addEventListener('pointerdown', unlock, { once: true });
+        window.addEventListener('keydown', unlock, { once: true });
+        return () => {
+            window.removeEventListener('pointerdown', unlock);
+            window.removeEventListener('keydown', unlock);
+        };
+    }, [mode]);
+
     if (!mode) return null;
 
     const isFirst = mode === 'first';
 
     const handleStart = () => {
         localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
-        playSound('intro-sound', 0.55);
+        playSound('intro-sound');
+        preloadSounds();
+        void startBgm();
         setMode(null);
     };
 
