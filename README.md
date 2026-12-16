@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/mascot/peek.svg" alt="Whiz Mascot" width="84" />&nbsp;&nbsp;<img src="public/mascot/wordmark.svg" alt="Whiz" width="175" />
+  <img src="public/mascot/wordmark.svg" alt="Whiz" width="175" />&nbsp;&nbsp;<img src="public/mascot/peek.svg" alt="Whiz Mascot" width="84" />
 </div>
 
 ## Overview
