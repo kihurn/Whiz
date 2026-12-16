@@ -4,13 +4,14 @@ import { notFound } from 'next/navigation';
 import type { PlantLook } from '@/components/plant-motion';
 import { WhizOnPath } from '@/components/whiz-on-path';
 import { ART, type Decor } from '@/lib/art';
-import { requireUser } from '@/lib/auth/server';
+import { isOwner, requireUser } from '@/lib/auth/server';
 import { isUuid, loadPath } from '@/lib/db';
 import { buildPath, nextStage, openStages, pathProgress, type Node } from '@/lib/path';
 import { MASTER_CLEARS, stageStatus, type Status } from '@/lib/progress';
 import { BackLink } from '@/components/back-link';
 import { RememberSubject } from '@/components/remember-subject';
 import { PathPills } from '@/components/path-pills';
+import { Seed } from '@/components/notes-icons';
 import { LockedStage } from './locked-stage';
 import { PathEffects } from './path-effects';
 
@@ -181,7 +182,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
           <div className="progress" role="progressbar" aria-label="Stages mastered and tests passed" aria-valuemin={0} aria-valuemax={prog.steps} aria-valuenow={prog.done}>
             <i style={{ width: `${prog.steps ? (prog.done / prog.steps) * 100 : 0}%` }} />{prog.refresh > 0 && <i className="due" style={{ width: `${(prog.refresh / prog.steps) * 100}%` }} />}
           </div>
-          <div className="mt-3"><PathPills /></div>
+          <div className="mt-3"><PathPills subjectId={subjectId} owner={isOwner(user.email)} /></div>
         </div>
       </div>
       {ahead > 0 && (
@@ -193,7 +194,13 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
         </>
       )}
       <ol className="trail">{rows.slice(ahead).map((item, index) => row(item, ahead + index))}</ol>
-      {ids.length === 0 && <p className="sub p-6 text-center">No stages yet.</p>}
+      {ids.length === 0 && (
+        <div className="lec empty mx-4 mt-4 !w-auto">
+          <Seed />
+          <b className="font-[family-name:var(--font-display)] text-[1.05rem] font-extrabold">Your path is empty</b>
+          <p className="sub mt-1 text-sm">Each lecture PDF you add becomes a stage. Tap the green + below, then choose Add lecture PDF.</p>
+        </div>
+      )}
       <RememberSubject id={subjectId} />
       <PathEffects />
     </main>

@@ -12,5 +12,3 @@ export function Sheet({ dialogRef, label, children }: { dialogRef: Ref<HTMLDialo
     </dialog>
   );
 }
-
-export const NEXT_STEP = 'Coming in the next step';
