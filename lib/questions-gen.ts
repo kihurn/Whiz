@@ -6,7 +6,7 @@ import { unsupported, type Body } from './notes-gen.ts';
 
 const MAX_TOKENS = 3500;
 // A batch holds a 300 s lease and one call may take 240 s: no retry call once the first one was slow.
-const RETRY_WINDOW_MS = 60_000;
+const RETRY_WINDOW_MS = 30_000;
 
 export const DIFFICULTY = { easy: 1, medium: 2, hard: 3 } as const;
 export type RawQuestion = {
