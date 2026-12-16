@@ -30,7 +30,7 @@ const deal = (questions: Q[]): Game => {
   const sessionId = crypto.randomUUID();
   return { round: newRound(sessionId, questions.map(q => q.id), null), questions: shuffleOptions(questions, sessionId), startedAt: Date.now() };
 };
-const noSubscribe = () => () => {};
+const noSubscribe = () => () => { };
 
 export function TestPlayer(props: Props) {
   // The stored round is only known in the browser, so nothing of the round is rendered on the server.
@@ -59,8 +59,23 @@ function Player({ userId, subjectId, block, title, backHref, questions, topics, 
   const result = heard?.saved !== undefined || game.saved === undefined ? heard : { saved: game.saved };
 
   useEffect(() => {
-    if (!done) outbox.keep(key, game);
-  }, [key, game, done]);
+    if (!done) {
+      if (round.answers.length > 0) {
+        outbox.keep(key, game);
+      } else {
+        outbox.keep(key, null);
+      }
+    }
+  }, [key, game, done, round.answers.length]);
+
+  useEffect(() => {
+    if (done || round.answers.length === 0) return;
+    const warnUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warnUnload);
+    return () => window.removeEventListener('beforeunload', warnUnload);
+  }, [done, round.answers.length]);
 
   useEffect(() => {
     if (!done || game.saved !== undefined || outbox.result(round.sessionId)?.saved !== undefined) return;
@@ -83,12 +98,12 @@ function Player({ userId, subjectId, block, title, backHref, questions, topics, 
   const leave = () => {
     if (result?.saved !== undefined) outbox.keep(key, null);
   };
-  // A reload deals from what the server now knows. Offline, the same questions come in another order.
   const again = () => {
     if (navigator.onLine && result?.saved) {
       leave();
       return location.reload();
     }
+    outbox.keep(key, null);
     setGame(deal(arrange(game.questions)));
     setIndex(0);
   };
@@ -119,6 +134,8 @@ function Player({ userId, subjectId, block, title, backHref, questions, topics, 
       backHref={backHref}
       onChoose={choose}
       onNext={() => setIndex(index + 1)}
+      onExit={() => outbox.keep(key, game)}
+      onDiscard={() => outbox.keep(key, null)}
     />
   );
 }

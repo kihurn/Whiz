@@ -64,7 +64,7 @@ export function stored(key: string): Game | null {
 
 export const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
-const noSubscribe = () => () => {};
+const noSubscribe = () => () => { };
 
 export function Quiz(props: Props) {
   const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
@@ -99,7 +99,8 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
   const [gate, setGate] = useState<Entry | null>(() => {
     const own = stored(key);
     if (own && outcome(own.round) !== 'playing') return null;
-    const found = entry(savedSlots(localStorage, userId), chapterId);
+    const validSlots = savedSlots(localStorage, userId).filter(s => s.answered > 0);
+    const found = entry(validSlots, chapterId);
     return found.kind === 'resume' || found.kind === 'overwrite' ? found : null;
   });
   const [index, setIndex] = useState(round.answers.length);
@@ -111,9 +112,27 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
   const heard = useSyncExternalStore(outbox.subscribe, () => outbox.result(round.sessionId) as { saved?: Saved } | undefined, () => undefined);
   const result = heard?.saved !== undefined || game.saved === undefined ? heard : { saved: game.saved };
 
+  // Only persist an active round once at least 1 question has been answered (and only after passing any gate)
   useEffect(() => {
-    if (!done) outbox.keep(key, game);
-  }, [key, game, done]);
+    if (gate) return;
+    if (!done) {
+      if (round.answers.length > 0) {
+        outbox.keep(key, game);
+      } else {
+        outbox.keep(key, null);
+      }
+    }
+  }, [key, game, done, round.answers.length, gate]);
+
+  // Warn on browser tab close / reload if a quiz is actively in progress
+  useEffect(() => {
+    if (gate || done || round.answers.length === 0) return;
+    const warnUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warnUnload);
+    return () => window.removeEventListener('beforeunload', warnUnload);
+  }, [gate, done, round.answers.length]);
 
   useEffect(() => {
     if (!done || game.saved !== undefined || outbox.result(round.sessionId)?.saved !== undefined) return;
@@ -131,9 +150,13 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
   const choose = (questionId: string, optionId: string, correct: boolean, ms: number) => {
     try {
       recordAnsweredId(localStorage, userId, chapterId, questionId);
-    } catch {}
+    } catch { }
     const next = answer(round, { questionId, optionId, correct, ms });
     if (next !== round) setGame({ ...game, round: next, finishedAt: outcome(next) === 'playing' ? undefined : Date.now() });
+  };
+
+  const discardCurrent = () => {
+    outbox.keep(key, null);
   };
 
   const leave = () => {
@@ -146,7 +169,9 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
       leave();
       return location.reload();
     }
-    setGame(dealFresh());
+    const fresh = dealFresh();
+    outbox.keep(key, null);
+    setGame(fresh);
     setIndex(0);
     setReview(false);
   };
@@ -158,24 +183,62 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
     return (
       <main className="screen flex flex-1 flex-col justify-center gap-4 px-4 py-6">
         <div className="card px-[18px] py-[22px] text-center">
-          <h1 className="outline-none" tabIndex={-1} ref={focusOnMount}>{resuming ? 'Pick up where you left off?' : 'Start this stage?'}</h1>
+          <h1 className="outline-none" tabIndex={-1} ref={focusOnMount}>
+            {resuming ? 'Pick up where you left off?' : 'Replace your unfinished quiz?'}
+          </h1>
           <p className="sub mt-2">
             {resuming
-              ? `You saved this lesson after ${slot.answered} of ${slot.total} questions.`
-              : `You have a saved lesson${slot.title ? ` in ${slot.title}` : ''}, ${slot.answered} of ${slot.total} questions in. Starting this stage will replace it.`}
+              ? `You paused this stage after ${slot.answered} of ${slot.total} questions. Resume or restart from scratch.`
+              : `You have an unfinished quiz${slot.title ? ` in ${slot.title}` : ''} (${slot.answered} of ${slot.total} questions). Starting this stage will discard that progress.`}
           </p>
           <div className="actions mt-[22px]">
             {resuming ? (
               <>
-                <button type="button" className="btn primary" onClick={() => { const { parked, ...kept } = game; void parked; setGame(kept); setGate(null); }}>
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => {
+                    const { parked, ...kept } = game;
+                    void parked;
+                    setGame(kept);
+                    setGate(null);
+                  }}
+                >
                   Resume (Question {slot.answered + 1} of {slot.total})
                 </button>
-                <button type="button" className="btn" onClick={() => { setGame(dealFresh()); setIndex(0); setGate(null); }}>Start new</button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    outbox.keep(key, null);
+                    setGame(dealFresh());
+                    setIndex(0);
+                    setGate(null);
+                  }}
+                >
+                  Restart from scratch
+                </button>
               </>
             ) : (
               <>
-                <Link className="btn primary" href={`/quiz?chapter=${slot.chapterId}`}>Back to my saved lesson</Link>
-                <button type="button" className="btn" onClick={() => { if (gate.kind === 'overwrite') gate.slots.forEach(s => outbox.keep(s.key, null)); setGate(null); }}>Start this stage instead</button>
+                <Link className="btn primary" href={`/quiz?chapter=${slot.chapterId}`}>
+                  Continue {slot.title || 'unfinished quiz'}
+                </Link>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    if (gate.kind === 'overwrite') {
+                      gate.slots.forEach(s => outbox.keep(s.key, null));
+                    }
+                    outbox.keep(key, null);
+                    setGame(dealFresh());
+                    setIndex(0);
+                    setGate(null);
+                  }}
+                >
+                  Start new &amp; discard old
+                </button>
               </>
             )}
           </div>
@@ -215,6 +278,7 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
       onChoose={choose}
       onNext={() => setIndex(index + 1)}
       onExit={() => outbox.keep(key, { ...game, parked: true })}
+      onDiscard={discardCurrent}
     />
   );
 }
@@ -232,7 +296,7 @@ const tick = (
 
 const canonicalMatching = (value: string) => value.split(',').map(s => s.trim()).filter(Boolean).sort().join(',');
 
-export function Question({ question, chapterId, round, index, backHref, onChoose, onNext, onExit }: {
+export function Question({ question, chapterId, round, index, backHref, onChoose, onNext, onExit, onDiscard }: {
   question: Question;
   chapterId?: string;
   round: Round;
@@ -241,6 +305,7 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
   onChoose: (questionId: string, optionId: string, correct: boolean, ms: number) => void;
   onNext: () => void;
   onExit?: () => void;
+  onDiscard?: () => void;
 }) {
   const leave = useRef<HTMLDialogElement>(null);
   const [shownAt] = useState(() => performance.now());
@@ -344,19 +409,17 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
                           prev.includes(idx) ? prev.filter(x => x !== idx) : [...prev, idx],
                         );
                       }}
-                      className={`flex min-h-11 items-start gap-2.5 rounded-xl border-2 border-b-4 px-3 py-2.5 text-left text-sm transition-colors ${
-                        isChecked
-                          ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)] font-semibold'
-                          : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
-                      }`}
+                      className={`flex min-h-11 items-start gap-2.5 rounded-xl border-2 border-b-4 px-3 py-2.5 text-left text-sm transition-colors ${isChecked
+                        ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)] font-semibold'
+                        : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
+                        }`}
                     >
                       <span
                         aria-hidden="true"
-                        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 text-xs font-black ${
-                          isChecked
-                            ? 'border-[var(--green-primary)] bg-[var(--green-primary)] text-white'
-                            : 'border-[var(--border-lip)] bg-white'
-                        }`}
+                        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 text-xs font-black ${isChecked
+                          ? 'border-[var(--green-primary)] bg-[var(--green-primary)] text-white'
+                          : 'border-[var(--border-lip)] bg-white'
+                          }`}
                       >
                         {isChecked ? '✓' : ''}
                       </span>
@@ -450,17 +513,16 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
                   type="button"
                   disabled={picked !== undefined}
                   onClick={() => tapLeft(l.id)}
-                  className={`flex min-h-14 flex-col justify-center gap-1 rounded-2xl border-2 border-b-4 px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
-                    isCorrect
-                      ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
-                      : isWrong
-                        ? 'border-[var(--coral-soft)] bg-[var(--coral-tint)] text-[var(--coral-ink)]'
-                        : isSelected
-                          ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
-                          : matchedRid
-                            ? 'border-[var(--green-border)] bg-[var(--green-tint)]/65 text-[var(--green-ink)]'
-                            : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
-                  }`}
+                  className={`flex min-h-14 flex-col justify-center gap-1 rounded-2xl border-2 border-b-4 px-3 py-2.5 text-left text-xs font-semibold transition-colors ${isCorrect
+                    ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                    : isWrong
+                      ? 'border-[var(--coral-soft)] bg-[var(--coral-tint)] text-[var(--coral-ink)]'
+                      : isSelected
+                        ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                        : matchedRid
+                          ? 'border-[var(--green-border)] bg-[var(--green-tint)]/65 text-[var(--green-ink)]'
+                          : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
+                    }`}
                 >
                   <div className="flex items-start justify-between gap-1.5">
                     <span className="wrap-anywhere">{l.text}</span>
@@ -492,17 +554,16 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
                   type="button"
                   disabled={picked !== undefined || (!activeLeft && !pairedLeft)}
                   onClick={() => tapRight(r.id)}
-                  className={`flex min-h-14 items-center justify-between gap-1.5 rounded-2xl border-2 border-b-4 px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
-                    isRightCorrect
-                      ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
-                      : isRightWrong
-                        ? 'border-[var(--coral-soft)] bg-[var(--coral-tint)] text-[var(--coral-ink)]'
-                        : pairedLeft
-                          ? 'border-[var(--green-border)] bg-[var(--green-tint)]/65 text-[var(--green-ink)]'
-                          : activeLeft
-                            ? 'border-[var(--green-border)] bg-white text-[var(--ink-primary)]'
-                            : 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-secondary)]'
-                  }`}
+                  className={`flex min-h-14 items-center justify-between gap-1.5 rounded-2xl border-2 border-b-4 px-3 py-2.5 text-left text-xs font-semibold transition-colors ${isRightCorrect
+                    ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                    : isRightWrong
+                      ? 'border-[var(--coral-soft)] bg-[var(--coral-tint)] text-[var(--coral-ink)]'
+                      : pairedLeft
+                        ? 'border-[var(--green-border)] bg-[var(--green-tint)]/65 text-[var(--green-ink)]'
+                        : activeLeft
+                          ? 'border-[var(--green-border)] bg-white text-[var(--ink-primary)]'
+                          : 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-secondary)]'
+                    }`}
                 >
                   <span className="wrap-anywhere">{r.text}</span>
                   {pNum && (
@@ -588,15 +649,14 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
                 type="button"
                 disabled={picked !== undefined || !filledWord}
                 onClick={() => clearBlank(idx)}
-                className={`mx-1 inline-flex min-h-8 min-w-[78px] items-center justify-center rounded-xl border-2 border-b-4 px-2.5 py-0.5 text-sm font-bold align-baseline transition-colors ${
-                  slotCorrect
-                    ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
-                    : slotWrong
-                      ? 'border-[var(--coral-soft)] bg-[var(--coral-tint)] text-[var(--coral-ink)]'
-                      : filledWord
-                        ? 'border-[var(--green-border)] bg-[var(--green-tint)] text-[var(--green-ink)]'
-                        : 'border-dashed border-[var(--border-lip)] bg-[var(--bg-surface-subtle)] text-[var(--ink-muted)]'
-                }`}
+                className={`mx-1 inline-flex min-h-8 min-w-[78px] items-center justify-center rounded-xl border-2 border-b-4 px-2.5 py-0.5 text-sm font-bold align-baseline transition-colors ${slotCorrect
+                  ? 'border-[var(--green-primary)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                  : slotWrong
+                    ? 'border-[var(--coral-soft)] bg-[var(--coral-tint)] text-[var(--coral-ink)]'
+                    : filledWord
+                      ? 'border-[var(--green-border)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                      : 'border-dashed border-[var(--border-lip)] bg-[var(--bg-surface-subtle)] text-[var(--ink-muted)]'
+                  }`}
               >
                 {filledWord || `(${idx + 1})`}
                 {slotWrong && <span className="ml-1.5 text-xs underline">→ {expectedWord}</span>}
@@ -618,11 +678,10 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
                       type="button"
                       disabled={used}
                       onClick={() => fillBlank(item.id)}
-                      className={`min-h-10 rounded-xl border-2 border-b-4 px-3.5 py-1.5 text-sm font-bold transition-colors ${
-                        used
-                          ? 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-muted)] opacity-50 shadow-none'
-                          : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)] active:translate-y-0.5'
-                      }`}
+                      className={`min-h-10 rounded-xl border-2 border-b-4 px-3.5 py-1.5 text-sm font-bold transition-colors ${used
+                        ? 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-muted)] opacity-50 shadow-none'
+                        : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)] active:translate-y-0.5'
+                        }`}
                     >
                       {item.text}
                     </button>
@@ -655,9 +714,9 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
     <main className="quiz">
       <div className="qtop">
         <div className="bar">
-          {onExit && round.answers.length > 0
+          {round.answers.length > 0
             ? <button type="button" className="btn" onClick={() => leave.current?.showModal()}>Close</button>
-            : <Link className="btn" href={backHref}>Close</Link>}
+            : <Link className="btn" href={backHref} onClick={onDiscard}>Close</Link>}
           {hearts !== null && (
             <div className="hearts" role="status">
               <span>{hearts === 1 ? '1 heart' : `${hearts} hearts`} left</span>
@@ -725,12 +784,17 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
           </div>
         )}
       </div>
-      <Sheet dialogRef={leave} label="Leave this lesson?">
-        <h2>Leave this lesson?</h2>
-        <p className="sub mt-1.5">Your progress on this stage will be saved</p>
+      <Sheet dialogRef={leave} label="Leave this quiz?">
+        <h2>Leave this quiz?</h2>
+        <p className="sub mt-1.5">
+          You&apos;re on Question {index + 1} of {round.questionIds.length}. Save your progress to finish later, or discard and reset this stage.
+        </p>
         <div className="actions mt-5">
-          <button type="button" className="btn primary" onClick={() => leave.current?.close()}>Keep learning</button>
+          <button type="button" className="btn primary" onClick={() => leave.current?.close()}>Keep going</button>
           <Link className="btn" href={backHref} onClick={onExit}>Save &amp; exit</Link>
+          {onDiscard && (
+            <Link className="btn" href={backHref} onClick={onDiscard}>Discard &amp; quit</Link>
+          )}
         </div>
       </Sheet>
     </main>
