@@ -37,7 +37,7 @@ test('cleanFound keeps usable boxes only', () => {
 
 // Needs the database with migrations up to 0008; rolled back.
 const url = process.env.DATABASE_URL;
-test('figures: only the owner of the lecture, a removed picture stays removed', { skip: !url && 'DATABASE_URL not set' }, async () => {
+test('figures: only the owner of the lecture, found pictures wait to be chosen', { skip: !url && 'DATABASE_URL not set' }, async () => {
   const pool = new Pool({ connectionString: url });
   const client = await pool.connect();
   try {
@@ -52,7 +52,7 @@ test('figures: only the owner of the lecture, a removed picture stays removed', 
     assert.equal(await addFigures(sql, 'someone-else', id, 'auto', found), 0);
     assert.equal(await addFigures(sql, u, id, 'auto', found), 1); // page 9 is past the end
     const [one] = await listFigures(sql, u, id);
-    assert.deepEqual([one.pageNo, one.x, one.w, one.kept], [1, 0.123, 0.3, true]);
+    assert.deepEqual([one.pageNo, one.x, one.w, one.kept], [1, 0.123, 0.3, false]);
     assert.equal(await updateFigure(sql, 'someone-else', one.id, { kept: false }), false);
     assert.equal(await updateFigure(sql, u, one.id, { kept: false, caption: 'A neuron' }), true);
     assert.equal(await addFigures(sql, u, id, 'auto', found), 0);

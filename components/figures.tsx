@@ -30,8 +30,8 @@ export function FigureItem({ documentId, figure }: { documentId: string; figure:
       <input className="ta !min-h-0" aria-label={`Caption for a picture on page ${figure.pageNo}`} placeholder="Caption (optional)" maxLength={200} value={caption}
         onChange={e => setCaption(e.target.value)} onBlur={() => { if (caption !== saved) void change({ caption }); }} />
       <div className="meta">
-        <span className="sub text-sm">p. {figure.pageNo}{figure.kept ? '' : ' · Removed'}</span>
-        <button type="button" className="btn small" onClick={() => void change({ kept: !figure.kept })}>{figure.kept ? 'Remove' : 'Keep'}</button>
+        <span className="sub text-sm">p. {figure.pageNo}{figure.kept ? ' · In the notes' : ' · Not in the notes'}</span>
+        <button type="button" className="btn small" onClick={() => void change({ kept: !figure.kept })}>{figure.kept ? 'Remove' : 'Use in notes'}</button>
       </div>
       {problem && <p className="frow soft text-sm" role="alert">{problem}</p>}
     </div>
@@ -46,7 +46,7 @@ export function FindFigures({ documentId }: { documentId: string }) {
     setBusy(true);
     try {
       const added = await findFigures(documentId, (page, total) => setNote(`Looking at page ${page} of ${total}…`));
-      setNote(added === 0 ? 'No new pictures found.' : `${added} ${added === 1 ? 'picture' : 'pictures'} found.`);
+      setNote(added === 0 ? 'No new pictures found.' : `${added} ${added === 1 ? 'picture' : 'pictures'} found. Choose the ones that matter.`);
       router.refresh();
     } catch {
       setNote('We could not look through the pages. Nothing was lost, so try again.');
