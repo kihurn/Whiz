@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { QuizProgress } from '@/components/quiz-progress';
@@ -104,11 +105,20 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
     return found.kind === 'resume' || found.kind === 'overwrite' ? found : null;
   });
 
+  const router = useRouter();
   const gateDialog = useRef<HTMLDialogElement>(null);
+  const gateResolved = useRef(false);
 
   useEffect(() => {
-    if (gate) gateDialog.current?.showModal();
-  }, [gate]);
+    const dialog = gateDialog.current;
+    if (!gate || !dialog) return;
+    if (!dialog.open) dialog.showModal();
+    const handleClose = () => {
+      if (!gateResolved.current) router.replace(backHref);
+    };
+    dialog.addEventListener('close', handleClose);
+    return () => dialog.removeEventListener('close', handleClose);
+  }, [gate, backHref, router]);
 
   const [index, setIndex] = useState(round.answers.length);
   const [review, setReview] = useState(false);
