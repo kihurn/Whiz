@@ -15,7 +15,7 @@
   --font-body: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
   --radius: 16px; --shadow: 0 2px 6px rgba(40, 38, 30, .04);
   --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-in-out: cubic-bezier(.77, 0, .175, 1);
-  --tap: 150ms; --move: 320ms;
+  --tap: 150ms; --dur: 220ms; --move: 320ms;
   /* Spring, stiffness 420 and damping 28: a small overshoot that settles in about 470ms. */
   --spring: cubic-bezier(.34, 1.3, .64, 1); --spring-time: 470ms;
 }
@@ -66,15 +66,15 @@
     margin: auto; width: min(340px, calc(100% - 32px)); padding: 22px 18px; text-align: center;
     border: 2px solid var(--border-default); border-radius: var(--radius); color: var(--ink-primary); background: var(--bg-surface);
   }
-  dialog[open] { animation: settle var(--spring-time) var(--spring); }
+  dialog[open] { animation: settle var(--dur) var(--ease-out); }
   dialog::backdrop { background: rgba(60, 60, 60, .4); }
   .btn:disabled { opacity: .55; box-shadow: 0 5px 0 var(--border-lip); cursor: default; }
   .btn.primary:disabled { box-shadow: 0 5px 0 var(--green-lip); }
   .btn:disabled:active { transform: none; }
 
   /* A bottom sheet over a scrim, for a choice that needs a moment (leaving a lesson). */
-  .scrim { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgba(60, 60, 60, .4); animation: fade 200ms ease; }
-  .sheet { position: relative; width: min(480px, 100%); padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; background: var(--bg-surface); border: 2px solid var(--border-default); border-bottom: 0; border-radius: 28px 28px 0 0; animation: rise var(--spring-time) var(--spring); }
+  .scrim { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgba(60, 60, 60, .4); animation: fade var(--dur) var(--ease-out); }
+  .sheet { position: relative; width: min(480px, 100%); padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; background: var(--bg-surface); border: 2px solid var(--border-default); border-bottom: 0; border-radius: 28px 28px 0 0; animation: rise var(--dur) var(--ease-out); }
   .sheet::after { content: ''; position: absolute; top: 100%; left: -2px; right: -2px; height: 60px; background: var(--bg-surface); } /* the spring overshoots upward */
 
   /* Bottom nav: two icon tabs and a raised green + between them. */
@@ -131,8 +131,8 @@
   .tpill:active { transform: translateY(4px); box-shadow: 0 0 0 var(--border-lip); }
 
   /* Loading skeleton. */
-  .sk { display: block; border-radius: 10px; background: var(--bg-surface-subtle); animation: soft-sk 1.4s ease-in-out infinite; }
-  @keyframes soft-sk { 50% { opacity: .55; } }
+  .sk { display: block; border-radius: 10px; background: var(--bg-surface-subtle); animation: fade 200ms var(--ease-out) 200ms backwards, soft-sk 1.6s ease-in-out 400ms infinite; } /* nothing for the first 200ms, so fast loads show no skeleton */
+  @keyframes soft-sk { 50% { opacity: .6; } }
 
   /* Training: a deck of cards. The top one is a tile (shared border and lip) that turns over on its Y axis. */
   .deck { position: relative; margin-bottom: 22px; }
@@ -140,7 +140,7 @@
   .deck::after { transform: translateY(10px) scale(.95, 1); }
   .deck::before { transform: translateY(20px) scale(.9, 1); }
   .deck[data-deck="1"]::before, .deck[data-deck="0"]::before, .deck[data-deck="0"]::after { display: none; }
-  .flashcard { display: block; width: 100%; min-height: 300px; padding: 0; text-align: center; overflow-wrap: anywhere; perspective: 1200px; border-radius: 24px; box-shadow: 0 4px 0 var(--border-lip), var(--shadow); animation: land var(--spring-time) var(--spring); }
+  .flashcard { display: block; width: 100%; min-height: 300px; padding: 0; text-align: center; overflow-wrap: anywhere; perspective: 1200px; border-radius: 24px; box-shadow: 0 4px 0 var(--border-lip), var(--shadow); animation: land var(--dur) var(--ease-out); }
   .flashcard:active { transform: translateY(4px); box-shadow: 0 0 0 var(--border-lip); }
   .flipper { display: grid; width: 100%; min-height: inherit; transform-style: preserve-3d; transition: transform 520ms var(--spring); }
   .flipped .flipper { transform: rotateY(180deg); }
@@ -165,7 +165,7 @@
   .choice:active { background: var(--bg-surface-subtle); }
   .choice:has(input:disabled) { opacity: .55; cursor: default; }
 
-  .switch { appearance: none; position: relative; flex: none; width: 52px; height: 32px; margin: 0; border-radius: 99px; background: var(--border-lip); cursor: pointer; transition: background-color 200ms; }
+  .switch { appearance: none; position: relative; flex: none; width: 52px; height: 32px; margin: 0; border-radius: 99px; background: var(--border-lip); cursor: pointer; transition: background-color var(--dur) var(--ease-out); }
   .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(40, 38, 30, .25); transition: transform var(--spring-time) var(--spring); }
   .switch::before { content: ''; position: absolute; inset: -7px -4px; } /* the hit area reaches 44px */
   .switch:checked { background: var(--green-primary); }
@@ -177,7 +177,7 @@
   .reveal[data-open] { grid-template-rows: 1fr; }
   .reveal > div { min-height: 0; overflow: hidden; }
 
-  .toast { position: fixed; z-index: 30; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); padding: 10px 20px; border-radius: 99px; background: var(--green-ink); color: #fff; font: 800 .95rem/1.2 var(--font-display); box-shadow: 0 4px 12px rgba(40, 38, 30, .2); opacity: 0; transform: translate(-50%, 14px); pointer-events: none; transition: opacity 180ms, transform var(--spring-time) var(--spring); }
+  .toast { position: fixed; z-index: 30; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); padding: 10px 20px; border-radius: 99px; background: var(--green-ink); color: #fff; font: 800 .95rem/1.2 var(--font-display); box-shadow: 0 4px 12px rgba(40, 38, 30, .2); opacity: 0; transform: translate(-50%, 14px); pointer-events: none; transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
   .toast[data-open] { opacity: 1; transform: translate(-50%, 0); }
 
   /* Quiz and test: a locked top bar, a scrolling middle, and the answer drawer in the flow below it. */
@@ -203,7 +203,7 @@
   .opt.dim { color: var(--ink-secondary); box-shadow: none; transform: translateY(2px); }
   .tick { stroke-dasharray: 1; animation: draw 320ms var(--ease-out) 90ms backwards; }
   /* The drawer's ::before runs the full width of the screen, and 60px below it to cover the spring's overshoot. */
-  .drawer { --edge: var(--green-border); position: relative; z-index: 3; flex: none; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); color: var(--green-ink); animation: rise var(--spring-time) var(--spring); }
+  .drawer { --edge: var(--green-border); position: relative; z-index: 3; flex: none; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); color: var(--green-ink); animation: rise var(--dur) var(--ease-out); }
   .drawer::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: -60px; left: calc(50% - 50vw); right: calc(50% - 50vw); border-top: 2px solid var(--edge); background: var(--green-tint); }
   .drawer.wrong { --edge: var(--coral-soft); color: var(--coral-ink); }
   .drawer.wrong::before { background: var(--coral-tint); }
@@ -212,7 +212,7 @@
   .why > b { display: block; font-family: var(--font-display); font-weight: 800; }
   .drawer .why { margin-bottom: 14px; padding: 0; border: 0; background: none; }
   .drawer .why > b { font-size: 1.15rem; }
-  .screen { animation: land var(--spring-time) var(--spring); }
+  .screen { animation: land var(--dur) var(--ease-out); }
 
   /* Results: the plant, a burst of petals, then the two buttons. */
   .actions { display: flex; flex-direction: column; gap: 16px; }
