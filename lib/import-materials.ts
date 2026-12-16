@@ -112,8 +112,7 @@ Use this exact JSON structure:
 }
 
 Rules:
-- Split the lecture deck naturally into 1–4 sub-theme stages (1 stage for short decks under 12 slides; 2 to 4 stages for dense chapters sharing the exact same "chapter" string). Keep "Chapter 1: ..." unless told a different chapter number.
-- Merge related slides within each stage into thorough, unified note sections using exact slide terminology, with comparison tables wherever structures, phases, or mechanisms are compared.
+- Use "chapter" to group all stages from the same lecture deck under one Chapter Unit (1 stage for short decks under 12 slides; 2 to 4 stages for dense chapters sharing the exact same "chapter" string, each with its own focused "title"). Derive the "chapter" name directly from the lecture deck's main cover/title slide (e.g., "Chapter 2: Wakefulness & Sleep" or "Lecture 3: Sensory Systems")—never default to "Chapter 1" unless the slides actually say Chapter 1.
 - Generate 15–20 flashcards per stage and the FIRST 10 unique questions per stage (3 "structured", 2 "mcq", 2 "scenario", 1 "multi", 1 "matching", 1 "cloze") following the progressive difficulty curve (Stage 1: 40% easy / 45% medium / 15% hard; Stage 2: 20% easy / 45% medium / 35% hard; Stages 3–4: 10% easy / 30% medium / 60% hard).
 - Every stem, template, and flashcard front MUST be 100% self-contained, options must be parallel within ±15% length with no keyword giveaways or absolute words ("always", "never", "only"), and internal quotes must use single quotes ('...').
 - Ground 100% of claims strictly in the attached slides with accurate 1-based page numbers.`;
