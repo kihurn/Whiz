@@ -36,6 +36,9 @@ Set these in `.env.local` for local work and in the Vercel project for deploys. 
 - `CRON_SECRET`: secret that the reminder cron route requires as a bearer token.
 - `BLOB_READ_WRITE_TOKEN`: token of the private Vercel Blob store that holds lecture PDFs. Unset in development, files go to `.blob-dev/`.
 - `GENERATOR_EMAILS`: comma-separated emails of the owner who may review lectures. Empty for now.
+- `C0RE_URL`: base URL of the local model server that writes notes.
+- `C0RE_API_KEY`: bearer key for that server.
+- `GENERATOR_ENABLED`: the generator runs only when this is exactly `1`. Unset means off.
 
 ## Database
 
