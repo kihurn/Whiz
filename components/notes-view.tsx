@@ -5,9 +5,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { activeIndex, pillLabel } from '@/lib/notes-view';
 import { BackLink } from './back-link';
 import { ICONS } from './notes-icons';
+import type { PageLink } from '@/lib/page-links';
 import { PageZoom } from './page-zoom';
+import { VideoLinks } from './video-links';
 
-type Page = { pageNo: number; title: string; text: string; read: boolean };
+type Page = { pageNo: number; title: string; text: string; read: boolean; links: PageLink[] };
 type Doc = { id: string; title: string; subjectId: string; reviewed: boolean; hasText: boolean };
 
 const LOCK_MS = 900; // a tap-scroll pauses the pill sync so the pill does not flicker
@@ -104,6 +106,7 @@ export function NotesView({ doc, pages, owner, startPage }: { doc: Doc; pages: P
               <section key={p.pageNo} className="osec" id={`o-p${p.pageNo}`}>
                 <div className="ghead"><span className="ptag">p. {p.pageNo}</span><h2>{p.title}</h2></div>
                 <div className="mb-2.5"><PageZoom documentId={doc.id} pageNo={p.pageNo} /></div>
+                <VideoLinks links={p.links} />
                 <div className="card ptext">{p.read ? p.text : <span className="sub">This page has not been read yet.</span>}</div>
               </section>
             ))}

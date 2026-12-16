@@ -1,6 +1,6 @@
-import { saveNotePages } from '@/app/(app)/notes/actions';
+import { saveNotePages, saveScanPages } from '@/app/(app)/notes/actions';
 import { checkPage, repeatedLines, stripRepeated } from '@/lib/note-quality';
-import { isFlagged, itemsToText, ocrPlan, pickBest, type PageResult, type SavedPage } from '@/lib/notes-read';
+import { isFlagged, itemsToText, ocrPlan, pickBest, type PageResult } from '@/lib/notes-read';
 
 // closer: a second pass over flagged pages; step of steps says how far along that pass is.
 export type ReadProgress = { page: number; total: number; closer: boolean; step: number; steps: number };
@@ -12,6 +12,17 @@ async function pdfLib() {
 }
 
 const BATCH = 10;
+
+// What the browser sends for a page: the server works out kind and links from the text and these urls.
+type Sent = PageResult & { pageNo: number; urls: string[] };
+
+// The urls of the page's link annotations (the server keeps only http and https). A page that cannot give them gives none.
+async function annotationUrls(page: { getAnnotations: () => Promise<unknown[]> }): Promise<string[]> {
+  try {
+    return ((await page.getAnnotations()) as { subtype?: string; url?: string; unsafeUrl?: string }[])
+      .filter(a => a.subtype === 'Link').flatMap(a => { const u = a.url ?? a.unsafeUrl; return typeof u === 'string' ? [u] : []; });
+  } catch { return []; }
+}
 const OCR_SIDE = 1600; // longest side in pixels of the image given to OCR: sharp enough, light on a phone
 
 // Reads one uploaded lecture in this browser: pdf.js text layer for every page, OCR for the pages that fail
@@ -23,17 +34,19 @@ export async function readLecture(documentId: string, onProgress: (p: ReadProgre
   const pdf = await task.promise;
   const total = pdf.numPages;
   const stop = () => { if (signal?.aborted) throw new DOMException('Stopped', 'AbortError'); };
-  const save = async (rows: SavedPage[]) => {
+  const save = async (rows: Sent[]) => {
     const r = await saveNotePages(documentId, rows);
     if (!r.ok) throw new Error(r.message);
   };
   try {
     const raw: string[] = [];
+    const urls: string[][] = [];
     for (let n = 1; n <= total; n++) {
       stop();
       onProgress({ page: n, total, closer: false, step: n - 1, steps: total });
       const page = await pdf.getPage(n);
       raw.push(itemsToText((await page.getTextContent()).items as { str?: string; hasEOL?: boolean }[]));
+      urls.push(await annotationUrls(page));
       page.cleanup();
     }
     // The running header and footer are not the page's own text: they are cut out before anything is saved.
@@ -43,7 +56,7 @@ export async function readLecture(documentId: string, onProgress: (p: ReadProgre
     const results: PageResult[] = texts.map((text, i) => ({ text, source: 'layer', quality: checks[i].quality }));
     for (let i = 0; i < total; i += BATCH) {
       stop();
-      await save(results.slice(i, i + BATCH).map((r, j) => ({ pageNo: i + j + 1, ...r })));
+      await save(results.slice(i, i + BATCH).map((r, j) => ({ pageNo: i + j + 1, urls: urls[i + j], ...r })));
     }
 
     const plan = ocrPlan(checks);
@@ -67,7 +80,7 @@ export async function readLecture(documentId: string, onProgress: (p: ReadProgre
           const best = pickBest(results[n - 1], stripRepeated(itemsToText(data.text.split('\n').map(str => ({ str, hasEOL: true }))), boilerplate), data.confidence);
           if (best !== results[n - 1]) {
             results[n - 1] = best;
-            await save([{ pageNo: n, ...best }]);
+            await save([{ pageNo: n, urls: urls[n - 1], ...best }]);
           }
         }
       } finally {
@@ -87,4 +100,33 @@ export async function countPages(file: File): Promise<number> {
   const n = (await task.promise).numPages;
   await task.destroy();
   return n;
+}
+
+// Re-scan an already read lecture: kind and links only. The PDF is read again but no text is saved and no edit is touched.
+export async function rescanLecture(documentId: string, onProgress: (page: number, total: number) => void): Promise<number> {
+  const pdfjs = await pdfLib();
+  const task = pdfjs.getDocument({ url: `/api/notes/pdf/${documentId}` });
+  try {
+    const pdf = await task.promise;
+    const raw: string[] = [];
+    const urls: string[][] = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      onProgress(n, pdf.numPages);
+      const page = await pdf.getPage(n);
+      raw.push(itemsToText((await page.getTextContent()).items as { str?: string; hasEOL?: boolean }[]));
+      urls.push(await annotationUrls(page));
+      page.cleanup();
+    }
+    const boilerplate = repeatedLines(raw);
+    let saved = 0;
+    for (let i = 0; i < raw.length; i += BATCH) {
+      const rows = raw.slice(i, i + BATCH).map((t, j) => ({ pageNo: i + j + 1, text: stripRepeated(t, boilerplate), urls: urls[i + j] }));
+      const r = await saveScanPages(documentId, rows);
+      if (!r.ok) throw new Error(r.message);
+      saved += r.saved;
+    }
+    return saved;
+  } finally {
+    await task.destroy();
+  }
 }

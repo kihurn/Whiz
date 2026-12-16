@@ -4,8 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { getOwner, requireUser } from '@/lib/auth/server';
 import { isUuid } from '@/lib/db';
 import { sha256 } from '@/lib/hash';
-import { addDocument, createSubjectRow, documentPages, loadDocument, removeDocument, savePages, saveEditedText, setReviewed, stagePage, unreadDocuments, usedBytes } from '@/lib/notes-db';
-import { MAX_TEXT, cleanPages } from '@/lib/notes-read';
+import { addDocument, createSubjectRow, documentPages, loadDocument, removeDocument, savePages, saveScan, readText, saveEditedText, setReviewed, stagePage, unreadDocuments, usedBytes } from '@/lib/notes-db';
+import { MAX_TEXT, cleanPages, cleanScan } from '@/lib/notes-read';
 import { MAX_FILE, NOT_PDF, STORAGE_FULL, TOO_BIG, CAP, cleanSubjectName, duplicateMessage, ownsPath, pathPrefix, stageTitle } from '@/lib/notes-rules';
 import { storage } from '@/lib/storage';
 
@@ -105,6 +105,24 @@ export async function saveNotePages(documentId: unknown, pages: unknown): Promis
     return { ok: true, saved: await savePages(user.id, documentId, clean) };
   } catch (error) {
     console.error('saveNotePages', error);
+    return { ok: false, message: SAFE };
+  }
+}
+
+// The owner's re-scan of an already read lecture: kind and links only, text and edits are never touched.
+export async function saveScanPages(documentId: unknown, pages: unknown): Promise<Result<{ saved: number }>> {
+  const user = await getOwner();
+  if (!user) return { ok: false, message: NOT_OWNER };
+  if (!isUuid(documentId)) return { ok: false, message: SAFE };
+  try {
+    const count = await documentPages(user.id, documentId);
+    const clean = count === null ? null : cleanScan(pages, count, await readText(user.id, documentId));
+    if (!clean) return { ok: false, message: SAFE };
+    const saved = await saveScan(user.id, documentId, clean);
+    revalidatePath('/notes', 'layout');
+    return { ok: true, saved };
+  } catch (error) {
+    console.error('saveScanPages', error);
     return { ok: false, message: SAFE };
   }
 }

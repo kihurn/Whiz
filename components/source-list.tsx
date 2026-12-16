@@ -9,6 +9,7 @@ import { ADD_EVENT, READ_EVENT } from '@/lib/notes-events';
 import { MB, STORAGE_FULL, type storageMeter } from '@/lib/notes-rules';
 import { docStatus } from '@/lib/notes-view';
 import { ICONS } from './notes-icons';
+import { RescanButton } from './rescan-button';
 
 const mb = (bytes: number) => `${Math.max(0.1, Math.round(bytes / MB * 10) / 10)} MB`;
 
@@ -80,6 +81,7 @@ export function SourceList({ subjectId, sources, meter }: { subjectId: string; s
                         <Link className={`btn small${status === 'review' ? ' primary' : ''}`} href={`/notes/${subjectId}/${s.id}/review`}>{status === 'review' ? 'Review' : 'Look again'}</Link>
                       )}
                       {status === 'unread' && s.saved > 0 && <Link className="btn small" href={`/notes/${subjectId}/${s.id}/review`}>Review</Link>}
+                      {status !== 'unread' && <RescanButton documentId={s.id} />}
                       <button type="button" className="btn small" aria-label={`Delete ${s.title}`} onClick={() => { setTarget(s); setProblem(''); dialog.current?.showModal(); }}>Delete</button>
                     </span>
                   </span>

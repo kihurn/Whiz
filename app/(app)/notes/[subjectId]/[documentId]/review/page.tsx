@@ -16,7 +16,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const saved = new Map(doc.saved.map(p => [p.pageNo, p]));
   const boilerplate = repeatedLines(doc.saved.map(p => p.text));
   const rows = Array.from({ length: doc.pages }, (_, i) => {
-    const p = saved.get(i + 1) ?? { pageNo: i + 1, text: '', source: 'layer' as const, quality: 0 };
+    const p = saved.get(i + 1) ?? { pageNo: i + 1, text: '', source: 'layer' as const, quality: 0, kind: 'clean' as const, links: [] };
     return { ...p, why: whyFlagged(p.text, boilerplate) };
   });
   const start = Math.min(doc.pages, Math.max(1, Number(Array.isArray(page) ? page[0] : page) || 1));

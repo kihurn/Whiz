@@ -3,18 +3,22 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { deleteLecture, markReviewed, saveEditedPage } from '@/app/(app)/notes/actions';
-import { CHIP_WORD, THUMB_WORD, chipKind, type ChipKind } from '@/lib/notes-view';
+import type { PageKind } from '@/lib/note-quality';
+import type { PageLink } from '@/lib/page-links';
+import { CHIP_WORD, NEEDS_LOOK, THUMB_WORD, chipKind, type ChipKind } from '@/lib/notes-view';
 import { BackLink } from './back-link';
 import { ICONS } from './notes-icons';
 import { PageImage } from './page-image';
 import { PageZoom } from './page-zoom';
+import { RescanButton } from './rescan-button';
+import { VideoLinks } from './video-links';
 
-type Row = { pageNo: number; text: string; source: 'layer' | 'ocr' | 'ai' | 'edited'; quality: number; why: string };
+type Row = { pageNo: number; text: string; source: 'layer' | 'ocr' | 'ai' | 'edited'; quality: number; kind: PageKind; links: PageLink[]; why: string };
 type Doc = { id: string; title: string; pages: number; reviewed: boolean; subjectId: string };
 type Saving = 'saved' | 'dirty' | 'saving' | 'error';
 
 const SAVE_AFTER_MS = 800;
-const chipClass = (k: ChipKind) => (k === 'check' ? 'chip check' : 'chip ok');
+const chipClass = (k: ChipKind) => (NEEDS_LOOK.includes(k) ? 'chip check' : k === 'video' ? 'chip' : 'chip ok');
 
 export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start: number }) {
   const router = useRouter();
@@ -30,8 +34,8 @@ export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start:
   const dirty = useRef<number | null>(null); // the page index with unsaved typing
   const latest = useRef(text);
 
-  const kinds = rows.map((r, i) => chipKind(source[i], r.quality));
-  const flagged = kinds.filter(k => k === 'check').length;
+  const kinds = rows.map((r, i) => chipKind(source[i], r.quality, r.kind));
+  const flagged = kinds.filter(k => k === 'check' || k === 'little').length;
   const kind = kinds[at];
 
   const flush = async () => {
@@ -153,7 +157,7 @@ export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start:
               <button key={r.pageNo} type="button" className="thumb" aria-current={i === at ? 'true' : undefined} aria-label={`Page ${r.pageNo}, ${THUMB_WORD[kinds[i]]}`} onClick={() => void go(i)}>
                 <PageImage documentId={doc.id} pageNo={r.pageNo} label="" maxPx={140} />
                 <span className="block">{r.pageNo}</span>
-                <span className={`q ${kinds[i] === 'check' ? 'check' : 'ok'}`}>{THUMB_WORD[kinds[i]]}</span>
+                <span className={`q ${NEEDS_LOOK.includes(kinds[i]) ? 'check' : 'ok'}`}>{THUMB_WORD[kinds[i]]}</span>
               </button>
             ))}
           </div>
@@ -163,9 +167,11 @@ export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start:
         <div className="pair">
           <PageZoom documentId={doc.id} pageNo={at + 1} hint="Tap to enlarge" />
           <div className="flex flex-col gap-3">
-            <div className="meta"><h2 className="text-[1.1rem]">Page {at + 1} text</h2><span className={chipClass(kind)}>{kind === 'check' ? ICONS.look : ICONS.check}{CHIP_WORD[kind]}</span></div>
-            {kind === 'check' && <p className="text-sm" style={{ color: '#7A4E07' }}><b>Why:</b> {rows[at].why}</p>}
-            <textarea className={`ta${kind === 'check' ? ' check' : ''}`} aria-label={`Text of page ${at + 1}`} value={text[at]} onChange={e => edit(e.target.value)} onBlur={() => void flush()} />
+            <div className="meta"><h2 className="text-[1.1rem]">Page {at + 1} text</h2><span className={chipClass(kind)}>{NEEDS_LOOK.includes(kind) ? ICONS.look : ICONS.check}{CHIP_WORD[kind]}</span></div>
+            {(kind === 'check' || kind === 'little') && <p className="text-sm" style={{ color: '#7A4E07' }}><b>Why:</b> {rows[at].why}</p>}
+            {rows[at].kind === 'picture' && <p className="text-sm" style={{ color: '#7A4E07' }}>{source[at] === 'edited' ? 'Your note is used for this picture slide.' : 'Nothing could be read from this picture slide, so it is not used for questions. Write a note below if it matters.'}</p>}
+            <VideoLinks links={rows[at].links} />
+            <textarea className={`ta${NEEDS_LOOK.includes(kind) ? ' check' : ''}`} aria-label={rows[at].kind === 'picture' ? `Note for picture slide ${at + 1}` : `Text of page ${at + 1}`} placeholder={rows[at].kind === 'picture' ? 'What does this slide show or teach?' : undefined} value={text[at]} onChange={e => edit(e.target.value)} onBlur={() => void flush()} />
             <div className="meta">
               <span className="saved" role="status">
                 {saving === 'saved' && <>{ICONS.check}Saved</>}
@@ -176,6 +182,7 @@ export function ReviewView({ doc, rows, start }: { doc: Doc; rows: Row[]; start:
               {kind === 'check' && <button type="button" className="btn small" disabled>{ICONS.spark}Read with AI</button>}
             </div>
             {kind === 'check' && <p className="sub text-sm">Read with AI is available after AI is approved.</p>}
+            <RescanButton documentId={doc.id} />
             <div className="card flex flex-col gap-2 px-4 py-3">
               <h3 className="font-[family-name:var(--font-display)] font-extrabold">Figure on this page</h3>
               <p className="sub text-sm">Marking a figure on the page and describing it come in a later step.</p>
