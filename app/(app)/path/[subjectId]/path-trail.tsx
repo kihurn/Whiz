@@ -288,9 +288,13 @@ export function PathTrail({
               <button
                 type="button"
                 aria-expanded={isOpen}
-                onPointerDown={() => playSound('button-thud', 0.45)}
                 onClick={() => toggle(unit.key)}
-                className={`flex w-full items-center gap-3 border-2 border-b-4 rounded-2xl px-4 py-3 text-left transition-colors ...`}
+                className={`flex w-full items-center gap-3 border-2 border-b-4 rounded-2xl px-4 py-3 text-left transition-colors ${isCompleted
+                  ? 'border-[var(--green-border)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                  : isUpcoming
+                    ? 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-secondary)]'
+                    : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
+                  }`}
               >
                 <div className="min-w-0 flex-1">
                   <b className="block font-[family-name:var(--font-display)] text-base leading-snug wrap-anywhere">
