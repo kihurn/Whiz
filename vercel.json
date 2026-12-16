@@ -3,6 +3,7 @@
   "crons": [
     { "path": "/api/cron/remind?slot=morning", "schedule": "0 0 * * *" },
     { "path": "/api/cron/remind?slot=afternoon", "schedule": "0 5 * * *" },
-    { "path": "/api/cron/remind?slot=evening", "schedule": "0 11 * * *" }
+    { "path": "/api/cron/remind?slot=evening", "schedule": "0 11 * * *" },
+    { "path": "/api/jobs/run", "schedule": "0 3 * * *" }
   ]
 }
