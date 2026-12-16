@@ -1,16 +1,17 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { requireUser } from '@/lib/auth/server';
+import { getOwner, requireUser } from '@/lib/auth/server';
 import { isUuid } from '@/lib/db';
 import { sha256 } from '@/lib/hash';
-import { addDocument, createSubjectRow, documentPages, loadDocument, removeDocument, savePages, unreadDocuments, usedBytes } from '@/lib/notes-db';
-import { cleanPages } from '@/lib/notes-read';
+import { addDocument, createSubjectRow, documentPages, loadDocument, removeDocument, savePages, saveEditedText, setReviewed, stagePage, unreadDocuments, usedBytes } from '@/lib/notes-db';
+import { MAX_TEXT, cleanPages } from '@/lib/notes-read';
 import { MAX_FILE, NOT_PDF, STORAGE_FULL, TOO_BIG, CAP, cleanSubjectName, duplicateMessage, ownsPath, pathPrefix, stageTitle } from '@/lib/notes-rules';
 import { storage } from '@/lib/storage';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string };
 const SAFE = 'Something went wrong. Your files are safe, so try again.';
+const NOT_OWNER = 'Only the owner can change lectures.';
 
 export async function createSubject(name: unknown): Promise<Result<{ subjectId: string }>> {
   const user = await requireUser();
@@ -60,7 +61,8 @@ export async function finalizeUpload(input: { subjectId: unknown; blobPath: unkn
 
 // Deletes the PDF, the page text and the stage, unless the stage already has questions: then it stays.
 export async function deleteLecture(documentId: unknown): Promise<Result<{ chapterKept: boolean }>> {
-  const user = await requireUser();
+  const user = await getOwner();
+  if (!user) return { ok: false, message: NOT_OWNER };
   if (!isUuid(documentId)) return { ok: false, message: SAFE };
   try {
     const doc = await loadDocument(user.id, documentId);
@@ -104,5 +106,45 @@ export async function saveNotePages(documentId: unknown, pages: unknown): Promis
   } catch (error) {
     console.error('saveNotePages', error);
     return { ok: false, message: SAFE };
+  }
+}
+
+// The owner fixes the text of one page. It is saved as edited and never overwritten by reading again.
+export async function saveEditedPage(documentId: unknown, pageNo: unknown, text: unknown): Promise<Result> {
+  const user = await getOwner();
+  if (!user) return { ok: false, message: NOT_OWNER };
+  if (!isUuid(documentId) || !Number.isInteger(pageNo) || (pageNo as number) < 1 || typeof text !== 'string' || text.length > MAX_TEXT) return { ok: false, message: SAFE };
+  try {
+    const saved = await saveEditedText(user.id, documentId, pageNo as number, text.replaceAll('\u0000', ''));
+    return saved ? { ok: true } : { ok: false, message: SAFE };
+  } catch (error) {
+    console.error('saveEditedPage', error);
+    return { ok: false, message: 'Your text is unchanged. Try again.' };
+  }
+}
+
+export async function markReviewed(documentId: unknown): Promise<Result> {
+  const user = await getOwner();
+  if (!user) return { ok: false, message: NOT_OWNER };
+  if (!isUuid(documentId)) return { ok: false, message: SAFE };
+  try {
+    if (!(await setReviewed(user.id, documentId, true))) return { ok: false, message: SAFE };
+    revalidatePath('/notes', 'layout');
+    return { ok: true };
+  } catch (error) {
+    console.error('markReviewed', error);
+    return { ok: false, message: SAFE };
+  }
+}
+
+// The quiz source sheet: the page of this stage's lecture that a question points at. Null when there is none.
+export async function sourcePage(chapterId: unknown, pageNumber: unknown) {
+  const user = await requireUser();
+  if (!isUuid(chapterId) || !Number.isInteger(pageNumber) || (pageNumber as number) < 1) return null;
+  try {
+    return await stagePage(user.id, chapterId, pageNumber as number);
+  } catch (error) {
+    console.error('sourcePage', error);
+    return null;
   }
 }

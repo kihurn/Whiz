@@ -1,9 +1,10 @@
 import 'server-only';
 import { createNeonAuth } from '@neon/auth/next/server';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { isAllowedEmail } from '../allow.ts';
+import { isOwnerEmail } from '../owner.ts';
 
 // Created per call: createNeonAuth throws without the secret, which would break the build.
 export function auth() {
@@ -43,4 +44,23 @@ export async function getAllowedUser() {
   const { data } = await auth().getSession();
   if (!data?.user || !isAllowedEmail(data.user.email, process.env.ALLOWED_EMAILS)) return null;
   return data.user;
+}
+
+// Server actions and route handlers that only the owner may run: the allowed user whose email is an owner email, or null.
+// Review, Manage sources, edit and delete call this on every request; hiding a button is never the gate.
+export async function getOwner() {
+  const user = await getAllowedUser();
+  return user && isOwnerEmail(user.email, process.env.GENERATOR_EMAILS, process.env.SEED_OWNER_EMAIL) ? user : null;
+}
+
+// Pages: the owner, or a 404 for anyone else.
+export async function requireOwner() {
+  const user = await getOwner();
+  if (!user) notFound();
+  return user;
+}
+
+// For pages that show owner controls to the owner only.
+export function isOwner(email: string) {
+  return isOwnerEmail(email, process.env.GENERATOR_EMAILS, process.env.SEED_OWNER_EMAIL);
 }

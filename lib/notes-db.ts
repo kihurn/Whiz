@@ -94,3 +94,79 @@ export async function unreadDocuments(userId: string) {
     order by d.created_at`;
   return rows.map(r => ({ id: r.id as string, title: r.title as string, pages: r.pages as number }));
 }
+
+export type StageNotes = { chapterId: string; title: string; doc: { id: string; pages: number; saved: number; flagged: number; reviewed: boolean } | null };
+
+// The subject's stages, each with its lecture if it has one. Null when the subject is not this user's.
+export async function subjectStages(userId: string, subjectId: string) {
+  const sql = db();
+  const [subject] = await sql`select name from subjects where id = ${subjectId} and user_id = ${userId}`;
+  if (!subject) return null;
+  const rows = await sql`select c.id as chapter_id, c.title, d.id as doc_id, d.pages, d.reviewed,
+      (select count(*) from note_pages n where n.document_id = d.id)::int as saved,
+      (select count(*) from note_pages n where n.document_id = d.id and n.source in ('layer', 'ocr') and n.quality < 0.5)::int as flagged
+    from chapters c left join documents d on d.chapter_id = c.id and d.user_id = ${userId}
+    where c.subject_id = ${subjectId} order by c.order_index`;
+  const stages: StageNotes[] = rows.map(r => ({
+    chapterId: r.chapter_id as string, title: r.title as string,
+    doc: r.doc_id ? { id: r.doc_id as string, pages: r.pages as number, saved: r.saved as number, flagged: r.flagged as number, reviewed: r.reviewed as boolean } : null,
+  }));
+  return { name: subject.name as string, stages };
+}
+
+export type SourceRow = { id: string; title: string; pages: number; saved: number; flagged: number; reviewed: boolean; bytes: number };
+
+export async function subjectSources(userId: string, subjectId: string) {
+  const sql = db();
+  const [subject] = await sql`select name from subjects where id = ${subjectId} and user_id = ${userId}`;
+  if (!subject) return null;
+  const rows = await sql`select d.id, d.title, d.pages, d.reviewed, d.bytes::float8 as bytes,
+      (select count(*) from note_pages n where n.document_id = d.id)::int as saved,
+      (select count(*) from note_pages n where n.document_id = d.id and n.source in ('layer', 'ocr') and n.quality < 0.5)::int as flagged
+    from documents d where d.subject_id = ${subjectId} and d.user_id = ${userId} order by d.created_at`;
+  const sources: SourceRow[] = rows.map(r => ({
+    id: r.id as string, title: r.title as string, pages: r.pages as number, saved: r.saved as number,
+    flagged: r.flagged as number, reviewed: r.reviewed as boolean, bytes: Number(r.bytes),
+  }));
+  return { name: subject.name as string, sources };
+}
+
+export type NotePageRow = { pageNo: number; text: string; source: 'layer' | 'ocr' | 'ai' | 'edited'; quality: number };
+
+// One lecture with its saved page text. Null when it is not this user's.
+export async function documentWithPages(userId: string, documentId: string) {
+  const sql = db();
+  const [d] = await sql`select d.id, d.title, d.pages, d.reviewed, d.subject_id, s.name as subject_name
+    from documents d join subjects s on s.id = d.subject_id where d.id = ${documentId} and d.user_id = ${userId}`;
+  if (!d) return null;
+  const rows = await sql`select page_no, text, source, quality from note_pages where document_id = ${documentId} order by page_no`;
+  const pages: NotePageRow[] = rows.map(r => ({ pageNo: r.page_no as number, text: r.text as string, source: r.source as NotePageRow['source'], quality: Number(r.quality) }));
+  return { id: d.id as string, title: d.title as string, pages: d.pages as number, reviewed: d.reviewed as boolean, subjectId: d.subject_id as string, subjectName: d.subject_name as string, saved: pages };
+}
+
+// The owner's edit of one page. False when the lecture is not this user's.
+export async function saveEditedText(userId: string, documentId: string, pageNo: number, text: string): Promise<boolean> {
+  const rows = await db()`with d as (select id from documents where id = ${documentId} and user_id = ${userId} and ${pageNo} <= pages),
+    w as (
+      insert into note_pages (document_id, page_no, text, source, quality)
+      select d.id, ${pageNo}, ${text}, 'edited', 1 from d
+      on conflict (document_id, page_no) do update set text = excluded.text, source = 'edited', quality = 1
+      returning 1
+    )
+    select count(*)::int as n from w`;
+  return rows[0].n > 0;
+}
+
+export async function setReviewed(userId: string, documentId: string, reviewed: boolean): Promise<boolean> {
+  const rows = await db()`update documents set reviewed = ${reviewed} where id = ${documentId} and user_id = ${userId} returning id`;
+  return rows.length > 0;
+}
+
+// The lecture of a stage and one saved page of it, for the quiz source sheet.
+export async function stagePage(userId: string, chapterId: string, pageNo: number) {
+  const rows = await db()`select d.id, d.title, d.subject_id, n.text from documents d
+    left join note_pages n on n.document_id = d.id and n.page_no = ${pageNo}
+    where d.chapter_id = ${chapterId} and d.user_id = ${userId} and ${pageNo} <= d.pages`;
+  const r = rows[0];
+  return r ? { documentId: r.id as string, title: r.title as string, subjectId: r.subject_id as string, text: (r.text as string | null) ?? '' } : null;
+}
