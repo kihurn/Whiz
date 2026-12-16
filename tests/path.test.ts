@@ -88,3 +88,11 @@ test('with nothing new open, a refresh comes before a part-done stage', () => {
   assert.equal(nextStage(['a', 'b', 'c'], open, { a: 'getting-there', b: 'mastered', c: 'mastered' }), 'a');
   assert.equal(nextStage(['a'], open, { a: 'mastered' }), null);
 });
+
+import { pathProgress } from '../lib/path.ts';
+test('pathProgress counts mastered stages and passed tests, final included', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const p = pathProgress(ids, 2, [{ kind: 'test', block: 0 }, { kind: 'test', block: 0 }]);
+  assert.deepEqual(p, { testsPassed: 1, testTotal: 2, done: 3, refresh: 0, steps: 8 });
+  assert.equal(pathProgress(ids, 6, [{ kind: 'test', block: 0 }, { kind: 'final', block: null }]).done, 8);
+});

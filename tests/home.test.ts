@@ -26,7 +26,7 @@ test('counts mastered and refresh stages, and points at the next one', () => {
 });
 
 test('an empty subject has no next stage', () => {
-  assert.deepEqual(summarize({ ...path([]), chapters: [] }, now), { total: 0, started: 0, mastered: 0, refresh: 0, next: null });
+  assert.deepEqual(summarize({ ...path([]), chapters: [] }, now), { total: 0, started: 0, mastered: 0, testsPassed: 0, testTotal: 1, done: 0, steps: 1, refresh: 0, next: null });
 });
 
 test('counts started stages', () => {

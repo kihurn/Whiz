@@ -70,3 +70,23 @@ export function openStages(path: {
     path.progress.filter(row => row.skipped).map(row => row.chapterId),
   );
 }
+
+// Bar progress: mastered stages plus passed tests (the final counts as one test); refresh stages are not counted.
+export function pathProgress(
+  chapterIds: string[],
+  mastered: number,
+  sessions: { kind: 'test' | 'final'; block: number | null }[],
+  refresh = 0,
+) {
+  const tests = buildPath(chapterIds).filter(node => node.kind !== 'stage');
+  const testsPassed = tests.filter(node => sessions.some(s =>
+    node.kind === 'final' ? s.kind === 'final' : s.kind === 'test' && s.block === node.block)).length;
+  return {
+    testsPassed,
+    testTotal: tests.length,
+    done: mastered + testsPassed,
+    // Stages that slipped back (not played for a while): shown amber after the green.
+    refresh,
+    steps: chapterIds.length + tests.length,
+  };
+}

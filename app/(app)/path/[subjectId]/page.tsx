@@ -6,7 +6,7 @@ import { WhizOnPath } from '@/components/whiz-on-path';
 import { ART, type Decor } from '@/lib/art';
 import { requireUser } from '@/lib/auth/server';
 import { isUuid, loadPath } from '@/lib/db';
-import { buildPath, nextStage, openStages, type Node } from '@/lib/path';
+import { buildPath, nextStage, openStages, pathProgress, type Node } from '@/lib/path';
 import { MASTER_CLEARS, stageStatus, type Status } from '@/lib/progress';
 import { BackLink } from '@/components/back-link';
 import { RememberSubject } from '@/components/remember-subject';
@@ -66,6 +66,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
   const current = nextStage(ids, open, statuses);
   const mastered = ids.filter(id => statuses[id] === 'mastered').length;
 
+  const prog = pathProgress(ids, mastered, subject.passed, ids.filter(id => statuses[id] === 'refresh').length);
   const nodes: Node[] = ids.length ? buildPath(ids) : [];
   // The lit part of the path reaches the current stage or the furthest one cleared.
   const reached = current === null
@@ -176,9 +177,9 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
             <BackLink href="/" label="Back to subjects" />
             <h1 className="min-w-0 flex-1 truncate text-[1.35rem]">{subject.name}</h1>
           </div>
-          <p className="sub text-sm">{mastered} of {ids.length} stages mastered</p>
-          <div className="progress" role="progressbar" aria-label="Stages mastered" aria-valuemin={0} aria-valuemax={ids.length} aria-valuenow={mastered}>
-            <i style={{ width: `${ids.length ? (mastered / ids.length) * 100 : 0}%` }} />
+          <p className="sub text-sm">{mastered} of {ids.length} stages mastered · {prog.testsPassed} of {prog.testTotal} tests passed</p>
+          <div className="progress" role="progressbar" aria-label="Stages mastered and tests passed" aria-valuemin={0} aria-valuemax={prog.steps} aria-valuenow={prog.done}>
+            <i style={{ width: `${prog.steps ? (prog.done / prog.steps) * 100 : 0}%` }} />{prog.refresh > 0 && <i className="due" style={{ width: `${(prog.refresh / prog.steps) * 100}%` }} />}
           </div>
           <div className="mt-3"><PathPills /></div>
         </div>

@@ -62,13 +62,13 @@ export default async function Hub() {
       <ul className="flex flex-col gap-4">
         {rows.map(r => (
           <li key={r.id}>
-            <Link href={`/path/${r.id}`} className="subject" aria-label={r.total ? `Open ${r.name}. ${r.mastered} of ${r.total} stages mastered` : `Open ${r.name}. No stages yet`}>
+            <Link href={`/path/${r.id}`} className="subject" aria-label={r.total ? `Open ${r.name}. ${r.mastered} of ${r.total} stages mastered, ${r.testsPassed} of ${r.testTotal} tests passed` : `Open ${r.name}. No stages yet`}>
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <b className="font-(family-name:--font-display) text-[1.1rem] leading-snug">{r.name}</b>
-                <span className="sub text-sm">{r.total ? `${r.mastered} of ${r.total} stages mastered` : 'No stages yet'}</span>
+                <span className="sub text-sm">{r.total ? `${r.mastered} of ${r.total} stages mastered · ${r.testsPassed} of ${r.testTotal} tests passed` : 'No stages yet'}</span>
                 {r.total > 0 && (
-                  <span className="progress !mt-0 block" role="progressbar" aria-label="Stages mastered" aria-valuemin={0} aria-valuemax={r.total} aria-valuenow={r.mastered}>
-                    <i style={{ width: `${(r.mastered / r.total) * 100}%` }} />
+                  <span className="progress !mt-0 block" role="progressbar" aria-label="Stages mastered and tests passed" aria-valuemin={0} aria-valuemax={r.steps} aria-valuenow={r.done}>
+                    <i style={{ width: `${(r.done / r.steps) * 100}%` }} />{r.refresh > 0 && <i className="due" style={{ width: `${(r.refresh / r.steps) * 100}%` }} />}
                   </span>
                 )}
                 {r.refresh > 0 && <span className="sub text-sm">{r.refresh === 1 ? '1 stage is' : `${r.refresh} stages are`} ready for a light refresh</span>}
