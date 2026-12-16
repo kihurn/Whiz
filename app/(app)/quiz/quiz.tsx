@@ -32,6 +32,7 @@ import { selectQuestions, shuffleOptions, stageMix, stageSelectionOptions } from
 import { outbox } from '../quiz-sync';
 import { useStudyTime } from '../use-study-time';
 import type { Finished, saveQuiz } from './actions';
+import { playSound } from '@/lib/sound';
 
 export type Question = QuizQuestion;
 type Saved = Awaited<ReturnType<typeof saveQuiz>>;
@@ -169,7 +170,10 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
       recordAnsweredId(localStorage, userId, chapterId, questionId);
     } catch { }
     const next = answer(round, { questionId, optionId, correct, ms });
-    if (next !== round) setGame({ ...game, round: next, finishedAt: outcome(next) === 'playing' ? undefined : Date.now() });
+    if (next !== round) {
+      playSound(correct ? 'correct' : 'wrong');
+      setGame({ ...game, round: next, finishedAt: outcome(next) === 'playing' ? undefined : Date.now() });
+    }
   };
 
   const discardCurrent = () => {
@@ -884,6 +888,14 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
   const cue = resultCue(round, before, after, refused, hideScores);
   const ended = cue.kind === 'ended';
   const bloomed = cue.kind === 'mastered' || cue.kind === 'revived';
+  const played = useRef(false);
+
+  useEffect(() => {
+    if (played.current || !result || ended || refused) return;
+    played.current = true;
+    playSound(bloomed ? 'chapter-clear' : 'stage-clear');
+  }, [result, ended, refused, bloomed]);
+
   const missed = questions.filter(q => round.answers.some(a => a.questionId === q.id && !a.correct));
   const count = saved?.clears ?? (refused ? atStart.clears : atStart.clears + 1);
   const shown = after === 'not-started' ? (refused ? 'stone' : 'learning') : after;

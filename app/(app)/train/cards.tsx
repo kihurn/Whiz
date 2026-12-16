@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { playSound } from '@/lib/sound';
 import { nextQueue } from '@/lib/train';
 import { useStudyTime } from '../use-study-time';
 
@@ -26,7 +27,14 @@ export function Cards({ userId, cards }: { userId: string; cards: Card[] }) {
     return <p className="card p-6 text-center" tabIndex={-1} ref={focusOnMount}>{cards.length === 1 ? '1 card done.' : `All ${cards.length} cards done.`}</p>;
   }
 
+  const handleFlip = () => {
+    const next = !flipped;
+    playSound(next ? 'flip-back' : 'flip-front');
+    setFlipped(next);
+  };
+
   const move = (gotIt: boolean) => {
+    playSound(gotIt ? 'correct' : 'wrong');
     setRound({ queue: nextQueue(queue, gotIt), step: step + 1 });
     setFlipped(false);
   };
@@ -44,7 +52,7 @@ export function Cards({ userId, cards }: { userId: string; cards: Card[] }) {
       {/* Cards still to come peek out from under this one. */}
       <div className="deck" data-deck={Math.min(queue.length - 1, 2)}>
         {/* Keyed per card, so the next one arrives face up instead of turning back and showing its answer on the way. */}
-        <button key={step} ref={face} type="button" className={`flashcard${flipped ? ' flipped' : ''}`} aria-label="Flip card" onClick={() => setFlipped(!flipped)}>
+        <button key={step} ref={face} type="button" className={`flashcard${flipped ? ' flipped' : ''}`} aria-label="Flip card" onClick={handleFlip}>
           <span className="flipper">
             <span className="face side-q" aria-hidden="true">
               <span className="tag question">Question</span>

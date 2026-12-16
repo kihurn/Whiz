@@ -1,5 +1,5 @@
 import { AppNav } from '@/components/app-nav';
-import { IntroSound } from '@/components/intro-sound';
+import { WelcomeCard } from '@/components/welcome-card';
 import { requireUser } from '@/lib/auth/server';
 import { listSubjects } from '@/lib/db';
 import { QuizSync } from './quiz-sync';
@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
       {children}
       <AppNav subjects={subjects} />
       <QuizSync userId={user.id} />
-      <IntroSound />
+      <WelcomeCard />
     </>
   );
 }

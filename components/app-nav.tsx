@@ -8,6 +8,7 @@ import { ADD_EVENT } from '@/lib/notes-events';
 import { Sheet } from './sheet';
 import { useJobRunner } from './use-job-runner';
 import { useLectureWork } from './use-lecture-work';
+import { playSound } from '@/lib/sound';
 
 // `on` lists the path prefixes that light each tab.
 const TABS = {

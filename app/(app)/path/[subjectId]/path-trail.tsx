@@ -11,6 +11,7 @@ import { activeKey } from '@/lib/quiz-outbox';
 import { entry, savedSlots, type Entry } from '@/lib/quiz-slot';
 import { outbox } from '../../quiz-sync';
 import { LockedStage } from './locked-stage';
+import { playSound } from '@/lib/sound';
 
 export type TrailRow = {
   key: string;
@@ -193,10 +194,13 @@ export function PathTrail({
   );
 
   const toggle = (key: string) => {
+    playSound('button-thud', 0.45);
     setExpanded(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
   const handleOpenNode = (item: TrailRow) => {
+    playSound('button-thud');
+
     const validSlots = typeof localStorage === 'undefined'
       ? []
       : savedSlots(localStorage, userId).filter(s => s.answered > 0);
