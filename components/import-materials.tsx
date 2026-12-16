@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { importStudyMaterials } from '@/app/(app)/notes/actions';
-import { parseImportedPack } from '@/lib/import-materials';
+import { CLAUDE_BONUS_QUESTIONS_PROMPT, parseImportedPack } from '@/lib/import-materials';
 
 export type TargetLecture = { id: string; title: string; pages: number };
 
@@ -19,10 +19,11 @@ export function ImportMaterials({
   const router = useRouter();
   const [method, setMethod] = useState<'llm' | 'pdf'>('llm');
   const [target, setTarget] = useState<string>('new');
-  const [mode, setMode] = useState<'replace' | 'append'>('replace');
+  const [mode, setMode] = useState<'replace' | 'append'>('append');
   const [rawJson, setRawJson] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedWhich, setCopiedWhich] = useState<'chapter' | 'bonus' | null>(null);
+  const [activePreviewPrompt, setActivePreviewPrompt] = useState<'chapter' | 'bonus'>('chapter');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -32,15 +33,23 @@ export function ImportMaterials({
   }, [rawJson]);
 
   const isMultiStage = Boolean(preview && preview.ok && preview.stats.stages > 1);
+  const isQuestionsOnlyPack = Boolean(
+    preview && preview.ok && preview.stats.sections === 0 && preview.stats.questions > 0,
+  );
   const effectiveTarget = isMultiStage ? 'new' : target;
+  // Auto-use 'append' for multi-stage or Turn 2 bonus question packs so existing stages keep their notes
+  const effectiveMode: 'replace' | 'append' =
+    isMultiStage || isQuestionsOnlyPack ? 'append' : effectiveTarget === 'new' ? 'append' : mode;
 
-  const copyPrompt = async () => {
+  const copyPrompt = async (which: 'chapter' | 'bonus') => {
+    const text = which === 'chapter' ? promptTemplate : CLAUDE_BONUS_QUESTIONS_PROMPT;
     try {
-      await navigator.clipboard.writeText(promptTemplate);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      await navigator.clipboard.writeText(text);
+      setCopiedWhich(which);
+      setActivePreviewPrompt(which);
+      setTimeout(() => setCopiedWhich(null), 2500);
     } catch {
-      setCopied(false);
+      setCopiedWhich(null);
     }
   };
 
@@ -64,7 +73,7 @@ export function ImportMaterials({
       const r = await importStudyMaterials({
         subjectId,
         targetDocumentId: effectiveTarget === 'new' ? null : effectiveTarget,
-        mode,
+        mode: effectiveMode,
         rawJson,
         fileName,
       });
@@ -122,22 +131,33 @@ export function ImportMaterials({
         </section>
       ) : (
         <>
-          <section className="card px-4 py-3" aria-labelledby="llm-prompt-h">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <h2 id="llm-prompt-h" className="text-[1.05rem]">1. Ask Claude or Google AI Studio</h2>
-                <p className="sub text-sm">
-                  Copy this prompt, attach one or multiple lecture PDFs, and paste or upload the JSON response below. The AI automatically groups chapters and names every stage.
-                </p>
-              </div>
-              <button type="button" className="btn small whitespace-nowrap" onClick={() => void copyPrompt()}>
-                {copied ? 'Copied prompt' : 'Copy prompt'}
+          <section className="card px-4 py-3.5" aria-labelledby="llm-prompt-h">
+            <h2 id="llm-prompt-h" className="text-[1.05rem]">1. Ask Claude or Google AI Studio</h2>
+            <p className="sub mt-1 text-sm">
+              Turn off Google Search grounding in AI Studio so questions stay 100% locked to your slides. Run <b>Step 1</b> with your PDF first, then reply in the same chat with <b>Step 2</b> to bulk-add 20 extra questions per stage.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn primary small whitespace-nowrap"
+                onClick={() => void copyPrompt('chapter')}
+              >
+                {copiedWhich === 'chapter' ? 'Copied Step 1!' : '1. Copy Chapter Prompt'}
+              </button>
+              <button
+                type="button"
+                className="btn small whitespace-nowrap"
+                onClick={() => void copyPrompt('bonus')}
+              >
+                {copiedWhich === 'bonus' ? 'Copied Step 2!' : '2. Copy +20 Questions Prompt'}
               </button>
             </div>
-            <details className="mt-2">
-              <summary className="link !min-h-9 text-sm">View prompt &amp; JSON format</summary>
+            <details className="mt-2.5">
+              <summary className="link !min-h-9 text-sm">
+                View {activePreviewPrompt === 'chapter' ? 'Step 1 (Chapter + 10 Qs)' : 'Step 2 (+20 Bulk Questions)'} prompt
+              </summary>
               <pre className="mt-2 max-h-60 overflow-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-3 text-xs leading-relaxed whitespace-pre-wrap">
-                {promptTemplate}
+                {activePreviewPrompt === 'chapter' ? promptTemplate : CLAUDE_BONUS_QUESTIONS_PROMPT}
               </pre>
             </details>
           </section>
@@ -153,7 +173,7 @@ export function ImportMaterials({
                   value={effectiveTarget}
                   onChange={e => setTarget(e.target.value)}
                 >
-                  <option value="new">+ Create new stage automatically (AI writes title)</option>
+                  <option value="new">+ Create or match stages automatically (recommended)</option>
                   {lectures.map(l => (
                     <option key={l.id} value={l.id}>
                       Existing lecture: {l.title} ({l.pages} slides)
@@ -165,8 +185,16 @@ export function ImportMaterials({
 
             {isMultiStage && preview && preview.ok && (
               <div className="frow text-sm">
-                <b>Multiple stages detected ({preview.stats.stages})</b>
-                <span className="sub">Each stage and its materials will be added separately and grouped by chapter:</span>
+                <b>
+                  {isQuestionsOnlyPack
+                    ? `Bulk question pack detected (${preview.stats.stages} stages)`
+                    : `Multiple stages detected (${preview.stats.stages})`}
+                </b>
+                <span className="sub">
+                  {isQuestionsOnlyPack
+                    ? 'Matching chapters & stage titles will automatically receive these new questions:'
+                    : 'Each stage will be created or updated automatically and grouped by chapter:'}
+                </span>
                 <ul className="mt-1.5 list-disc pl-5 text-xs">
                   {preview.pack.stages.map((st, idx) => (
                     <li key={idx}>
@@ -178,7 +206,7 @@ export function ImportMaterials({
               </div>
             )}
 
-            {effectiveTarget !== 'new' && (
+            {effectiveTarget !== 'new' && !isQuestionsOnlyPack && (
               <fieldset className="flex flex-col gap-1.5">
                 <legend className="text-sm font-bold">If this lecture already has notes or questions</legend>
                 <div className="choices across">
@@ -244,7 +272,7 @@ export function ImportMaterials({
               className="btn primary"
               disabled={busy || !preview || !preview.ok}
             >
-              {busy ? 'Importing…' : 'Save notes & questions'}
+              {busy ? 'Importing…' : isQuestionsOnlyPack ? 'Add bonus questions' : 'Save notes & questions'}
             </button>
           </form>
         </>

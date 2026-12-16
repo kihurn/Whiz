@@ -5,19 +5,25 @@ import type { Exec } from './jobs.ts';
 import { DIFFICULTY } from './questions-gen.ts';
 import { shuffle } from './selection.ts';
 
-export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks into a single JSON object (output raw JSON only, no markdown fences or extra commentary) organized into Chapters and Stages using this exact structure:
+export const CLAUDE_CHAPTER_PROMPT = `Convert the attached lecture slide deck into ONE single valid JSON object inside a \`\`\`json code block (no extra commentary outside the code block).
+
+STRICT CLOSED-BOOK GROUNDING RULE:
+- Use ONLY facts, definitions, mechanisms, examples, and terminology explicitly present in the attached lecture slides.
+- Do NOT use external knowledge, outside textbooks, or web search. If a detail is not on the slides, do not include it.
+
+Use this exact JSON structure:
 
 {
   "stages": [
     {
-      "chapter": "Chapter 1: Major Unit Name (identical across all stages from the same lecture deck)",
-      "title": "Concise Stage / Sub-topic Title (written automatically by you)",
+      "chapter": "Chapter 1: Major Unit Name (identical across all stages from this lecture deck)",
+      "title": "Concise Stage / Sub-topic Title",
       "sections": [
         {
           "heading": "Coherent topic heading",
           "paragraphs": ["Short, clear explanatory paragraph preserving exact slide terminology."],
           "bullets": ["Concise key point or mechanism step."],
-          "keyTerms": [{ "term": "Term", "definition": "Clear definition." }],
+          "keyTerms": [{ "term": "Term", "definition": "Exact definition from the slides." }],
           "tables": [{ "headers": ["Column 1", "Column 2"], "rows": [["Cell 1", "Cell 2"]] }],
           "sourcePages": [3, 4]
         }
@@ -28,7 +34,7 @@ export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks in
           "difficulty": "medium",
           "stem": "Self-contained exam question naming the exact structure or mechanism?",
           "marks": 3,
-          "modelAnswer": "Complete, concise model answer earning full marks.",
+          "modelAnswer": "Complete, concise model answer earning full marks based strictly on the slides.",
           "keyPoints": [
             "First marking point (1 mark).",
             "Second marking point (1 mark).",
@@ -51,7 +57,7 @@ export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks in
         {
           "type": "scenario",
           "difficulty": "hard",
-          "stem": "Applied clinical or experimental scenario question?",
+          "stem": "Applied clinical or experimental scenario question grounded in the slides?",
           "options": ["Option A", "Option B", "Option C", "Option D"],
           "correct": [0],
           "explanation": "1-2 sentence explanation.",
@@ -96,7 +102,7 @@ export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks in
       "flashcards": [
         {
           "front": "Self-contained prompt naming the exact concept?",
-          "back": "Concise, accurate answer.",
+          "back": "Concise, accurate answer from the slides.",
           "pageNumber": 4,
           "sectionIndex": 0
         }
@@ -106,13 +112,23 @@ export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks in
 }
 
 Rules:
-- Use "chapter" to group stages from the same lecture deck under one Chapter Unit (1 stage for short decks under 12 slides; 2 to 4 stages for dense chapters sharing the exact same "chapter" string, each with its own focused "title").
+- Split the lecture deck naturally into 1–4 sub-theme stages (1 stage for short decks under 12 slides; 2 to 4 stages for dense chapters sharing the exact same "chapter" string). Keep "Chapter 1: ..." unless told a different chapter number.
 - Merge related slides within each stage into thorough, unified note sections using exact slide terminology, with comparison tables wherever structures, phases, or mechanisms are compared.
-- Generate 8–10 questions per stage: prioritize exam-style "structured" questions (at least 2–3 per stage, each with "marks", "modelAnswer", and 2–5 atomic "keyPoints"), and mix in "mcq", "scenario", "multi" (2–3 correct indices), "matching" (3–5 pairs), and "cloze" (numbered {{0}}, {{1}} blanks + 2 plausible "distractors").
-- Scale difficulty progressively across the stages within a chapter: Stage 1 should focus on foundational recognition and core mechanisms (40% easy, 45% medium, 15% hard); Stage 2 should focus on cause-and-effect and comparisons (20% easy, 45% medium, 35% hard); Stages 3–4 should focus on complex application, clinical/experimental scenarios, and multi-mark structured synthesis (10% easy, 30% medium, 60% hard). Never repeat the same concept or phrasing across questions.
-- Every stem, template, and flashcard front MUST be 100% self-contained (never write vague shorthand like "the tube" instead of "the neural tube").
-- Keep all MCQ/scenario/multi options plausible, grammatically parallel, within ±15% of the same length, and free of keyword giveaways or absolute words ("always", "never", "only") unless also in the correct option.
-- Ground every claim strictly in the slides and include accurate 1-based page numbers.`;
+- Generate 15–20 flashcards per stage and the FIRST 10 unique questions per stage (3 "structured", 2 "mcq", 2 "scenario", 1 "multi", 1 "matching", 1 "cloze") following the progressive difficulty curve (Stage 1: 40% easy / 45% medium / 15% hard; Stage 2: 20% easy / 45% medium / 35% hard; Stages 3–4: 10% easy / 30% medium / 60% hard).
+- Every stem, template, and flashcard front MUST be 100% self-contained, options must be parallel within ±15% length with no keyword giveaways or absolute words ("always", "never", "only"), and internal quotes must use single quotes ('...').
+- Ground 100% of claims strictly in the attached slides with accurate 1-based page numbers.`;
+
+export const CLAUDE_BONUS_QUESTIONS_PROMPT = `Now generate 20 MORE completely new, non-repetitive questions for EVERY stage from Turn 1, bundled into ONE single { "stages": [ ... ] } JSON object inside one \`\`\`json code block (so I can bulk-import all 20 add-on questions per stage in a single file without selecting stages one by one).
+
+STRICT RULES:
+- Use ONLY facts explicitly stated in the attached lecture slides—zero external knowledge.
+- Keep "chapter" and "title" character-for-character identical to Turn 1 for every stage, and set "sections": [] and "flashcards": [].
+- Do NOT repeat any concept, scenario, or phrasing used in Turn 1's 10 questions.
+- Mix per stage (20 new questions): 6 "structured" (2–4 marks with atomic "keyPoints"), 4 "mcq", 4 "scenario", 2 "multi", 2 "matching", and 2 "cloze".
+- Maintain the exact same progressive difficulty curve per stage (Stage 1: 40% easy / 45% medium / 15% hard; Stage 2: 20% easy / 45% medium / 35% hard; Stages 3–4: 10% easy / 30% medium / 60% hard).
+- Keep all MCQ/scenario/multi options plausible, grammatically parallel, within ±15% length, free of absolute words ("always", "never", "only"), and use single quotes ('...') inside strings.`;
+
+export const CLAUDE_IMPORT_PROMPT = CLAUDE_CHAPTER_PROMPT;
 
 export type ImportedSection = {
   heading: string;
@@ -949,7 +965,7 @@ export async function saveImportedPack(sql: Exec, input: {
   if (pack.stages.length > 1 && targetDocumentId) {
     return {
       ok: false,
-      message: 'This JSON contains multiple stages. Choose "Create stage(s) automatically" so each stage can be saved separately.',
+      message: 'This JSON contains multiple stages. Choose "Create / match stages automatically" so each stage can be updated together.',
     };
   }
 
@@ -958,17 +974,48 @@ export async function saveImportedPack(sql: Exec, input: {
   let firstChapterId = '';
   let anyCreated = false;
 
+  const existingDocs = await sql(
+    `select d.id as document_id, d.chapter_id, lower(trim(c.unit_title)) as unit_key, lower(trim(c.title)) as title_key
+     from documents d
+     join chapters c on c.id = d.chapter_id
+     where d.subject_id = $1`,
+    [subjectId],
+  );
+
   for (let i = 0; i < pack.stages.length; i++) {
-    const stage = pack.stages[i];
+    const rawStage = pack.stages[i];
     const fallback = (i === 0 ? newTitle : null) || cleanFile || `Stage ${i + 1}`;
+    const resolvedTitle = tidy(rawStage.title || rawStage.chapter || fallback).slice(0, 80) || 'Imported lecture';
+    const resolvedUnit = tidy(rawStage.chapter || cleanFile || resolvedTitle).slice(0, 120) || resolvedTitle;
+
+    const matched = targetDocumentId
+      ? existingDocs.find(r => r.document_id === targetDocumentId) ?? { document_id: targetDocumentId, chapter_id: null }
+      : existingDocs.find(
+        r => r.unit_key === resolvedUnit.toLowerCase() && r.title_key === resolvedTitle.toLowerCase(),
+      );
+
+    let stageToWrite = rawStage;
+    if (matched && mode === 'append' && matched.chapter_id) {
+      const existingPrompts = await sql(
+        `select lower(trim(prompt)) as p from questions where chapter_id = $1 and status = 'approved'`,
+        [matched.chapter_id],
+      );
+      const seen = new Set(existingPrompts.map(r => r.p as string));
+      stageToWrite = {
+        ...rawStage,
+        questions: rawStage.questions.filter(q => !seen.has(tidy(q.prompt).toLowerCase())),
+        flashcards: rawStage.flashcards.filter(c => !seen.has(tidy(c.prompt).toLowerCase())),
+      };
+    }
+
     const res = await writeStage(sql, {
       userId,
       subjectId,
-      targetDocumentId: pack.stages.length === 1 ? targetDocumentId : null,
+      targetDocumentId: matched ? (matched.document_id as string) : null,
       fallbackTitle: fallback,
       fallbackChapter: cleanFile || null,
-      mode: pack.stages.length > 1 ? 'replace' : mode,
-      stage,
+      mode: matched ? mode : 'replace',
+      stage: stageToWrite,
     });
     if (!res.ok) return res;
     documentIds.push(res.documentId);
