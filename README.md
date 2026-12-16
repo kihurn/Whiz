@@ -1,8 +1,5 @@
 <div align="center">
-  <img src="public/mascot/peek.svg" alt="Whiz Mascot" width="120" />
-  <br />
-  <img src="public/mascot/wordmark.svg" alt="Whiz" width="190" />
-  <p><strong>A gentle, chapter-grouped study path with spaced mastery, structured notes, and flashcards.</strong></p>
+  <img src="public/mascot/peek.svg" alt="Whiz Mascot" width="84" />&nbsp;&nbsp;<img src="public/mascot/wordmark.svg" alt="Whiz" width="175" />
 </div>
 
 ## Overview
