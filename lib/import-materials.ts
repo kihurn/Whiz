@@ -10,12 +10,12 @@ export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks in
 {
   "stages": [
     {
-      "chapter": "Chapter 1: Major Unit Name (shared across stages from the same chapter or lecture series)",
+      "chapter": "Chapter 1: Major Unit Name (identical across all stages from the same lecture deck)",
       "title": "Concise Stage / Sub-topic Title (written automatically by you)",
       "sections": [
         {
           "heading": "Coherent topic heading",
-          "paragraphs": ["Short, clear explanatory paragraph."],
+          "paragraphs": ["Short, clear explanatory paragraph preserving exact slide terminology."],
           "bullets": ["Concise key point or mechanism step."],
           "keyTerms": [{ "term": "Term", "definition": "Clear definition." }],
           "tables": [{ "headers": ["Column 1", "Column 2"], "rows": [["Cell 1", "Cell 2"]] }],
@@ -106,13 +106,13 @@ export const CLAUDE_IMPORT_PROMPT = `Convert the attached lecture slide decks in
 }
 
 Rules:
-- Use "chapter" to group related stages under a shared Chapter Unit (e.g., 2 to 5 stages per chapter share the exact same "chapter" string, while each stage has its own focused "title").
-- Merge related slides within each stage into thorough, unified note sections with comparison tables wherever structures, phases, or mechanisms are compared.
-- Prioritize exam-style "structured" questions (each with "marks", "modelAnswer", and 2-5 atomic "keyPoints"), and mix in "mcq", "scenario", "multi" (2-3 correct indices), "matching" (3-5 pairs), and "cloze" (numbered {{0}}, {{1}} blanks + plausible "distractors").
+- Use "chapter" to group stages from the same lecture deck under one Chapter Unit (1 stage for short decks under 12 slides; 2 to 4 stages for dense chapters sharing the exact same "chapter" string, each with its own focused "title").
+- Merge related slides within each stage into thorough, unified note sections using exact slide terminology, with comparison tables wherever structures, phases, or mechanisms are compared.
+- Generate 8–10 questions per stage: prioritize exam-style "structured" questions (at least 2–3 per stage, each with "marks", "modelAnswer", and 2–5 atomic "keyPoints"), and mix in "mcq", "scenario", "multi" (2–3 correct indices), "matching" (3–5 pairs), and "cloze" (numbered {{0}}, {{1}} blanks + 2 plausible "distractors").
 - Scale difficulty progressively across the stages within a chapter: Stage 1 should focus on foundational recognition and core mechanisms (40% easy, 45% medium, 15% hard); Stage 2 should focus on cause-and-effect and comparisons (20% easy, 45% medium, 35% hard); Stages 3–4 should focus on complex application, clinical/experimental scenarios, and multi-mark structured synthesis (10% easy, 30% medium, 60% hard). Never repeat the same concept or phrasing across questions.
 - Every stem, template, and flashcard front MUST be 100% self-contained (never write vague shorthand like "the tube" instead of "the neural tube").
-- Keep all MCQ/scenario/multi options plausible, grammatically parallel, and similar in length.
-- Ground every claim strictly in the slides and include accurate 1-based page numbers.`;
+- Keep all MCQ/scenario/multi options plausible, grammatically parallel, within ±15% of the same length, and free of keyword giveaways or absolute words ("always", "never", "only") unless also in the correct option.
+- Ground every claim strictly in the slides and include accurate 1-based page numbers.;
 
 export type ImportedSection = {
   heading: string;
@@ -267,10 +267,10 @@ function stripTrailingCommas(input: string): string {
   return out;
 }
 
-/** Strips markdown code fences and leading/trailing prose outside the outermost `{ ... }`. */
+/** Strips markdown code fences and leading/trailing prose outside the outermost `{ ... } `. */
 export function extractJsonBlock(raw: string): string {
   let text = raw.replace(/^\uFEFF/, '').trim();
-  const openFence = text.match(/```(?:jsonc?|javascript|js)?\s*(?=\{)/i);
+  const openFence = text.match(/```(?: jsonc ?| javascript | js) ?\s * (?=\{)/i);
   if (openFence && openFence.index !== undefined) {
     text = text.slice(openFence.index + openFence[0].length);
     const closeFence = text.lastIndexOf('```');
@@ -411,25 +411,25 @@ function parseStageObject(
       const bullets = asLines(sec.bullets, 40);
       const keyTerms = Array.isArray(sec.keyTerms)
         ? sec.keyTerms
-            .filter((k): k is { term?: unknown; definition?: unknown } => Boolean(k && typeof k === 'object'))
-            .map(k => ({
-              term: typeof k.term === 'string' ? tidy(k.term).slice(0, 200) : '',
-              definition: typeof k.definition === 'string' ? tidy(k.definition).slice(0, 2000) : '',
-            }))
-            .filter(k => k.term && k.definition)
-            .slice(0, 40)
+          .filter((k): k is { term?: unknown; definition?: unknown } => Boolean(k && typeof k === 'object'))
+          .map(k => ({
+            term: typeof k.term === 'string' ? tidy(k.term).slice(0, 200) : '',
+            definition: typeof k.definition === 'string' ? tidy(k.definition).slice(0, 2000) : '',
+          }))
+          .filter(k => k.term && k.definition)
+          .slice(0, 40)
         : [];
       const tables = Array.isArray(sec.tables)
         ? sec.tables
-            .filter((t): t is { headers?: unknown; rows?: unknown } => Boolean(t && typeof t === 'object'))
-            .map(t => ({
-              headers: asLines(t.headers, 10, 300),
-              rows: Array.isArray(t.rows)
-                ? t.rows.filter(Array.isArray).map(r => asLines(r, 10, 600)).filter(r => r.some(Boolean)).slice(0, 40)
-                : [],
-            }))
-            .filter(t => t.headers.length > 0 && t.rows.length > 0)
-            .slice(0, 10)
+          .filter((t): t is { headers?: unknown; rows?: unknown } => Boolean(t && typeof t === 'object'))
+          .map(t => ({
+            headers: asLines(t.headers, 10, 300),
+            rows: Array.isArray(t.rows)
+              ? t.rows.filter(Array.isArray).map(r => asLines(r, 10, 600)).filter(r => r.some(Boolean)).slice(0, 40)
+              : [],
+          }))
+          .filter(t => t.headers.length > 0 && t.rows.length > 0)
+          .slice(0, 10)
         : [];
       if (paragraphs.length + bullets.length + keyTerms.length + tables.length === 0) {
         return { ok: false, message: `${stageLabel}Section "${heading}" has no paragraphs, bullets, key terms, or tables.` };
@@ -861,7 +861,7 @@ async function writeStage(sql: Exec, input: {
   const allSections = insertedSectionIds.length > 0
     ? insertedSectionIds
     : (await sql(`select id, source_pages from note_sections where document_id = $1 order by batch_number, position`, [documentId]))
-        .map(r => ({ id: r.id as string, sourcePages: r.source_pages as number[] }));
+      .map(r => ({ id: r.id as string, sourcePages: r.source_pages as number[] }));
 
   const resolveSourceRef = (sectionIndex: number | null, pageNumber: number | null) => {
     const byIdx = sectionIndex !== null ? allSections[sectionIndex] : undefined;
