@@ -241,6 +241,11 @@
   .progress i { display: block; height: 100%; border-radius: 99px; background: var(--green-primary); }
   .trail { position: relative; padding-bottom: calc(52px + env(safe-area-inset-bottom)); }
   .trail li { position: relative; }
+  /* The path sits at the bottom, by the nav, when it is shorter than the screen. */
+  .pathbody { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; }
+  .whiztop { padding-top: 92px; } /* room for Whiz above the top stage, clear of the sticky header */
+  .row { scroll-margin-block: 200px 100px; }
+  .addmore { border-style: dashed; box-shadow: none; background: var(--green-tint); }
   .canopy { background: rgba(231, 230, 224, .42); padding-top: 20px; }
   .wave { display: block; width: 100%; height: 28px; fill: rgba(231, 230, 224, .42); }
   .row { display: flex; align-items: center; gap: 8px; padding: 0 14px; position: relative; }

@@ -12,6 +12,7 @@ import { BackLink } from '@/components/back-link';
 import { RememberSubject } from '@/components/remember-subject';
 import { PathPills } from '@/components/path-pills';
 import { Seed } from '@/components/notes-icons';
+import { AddLectureCard } from '@/components/add-lecture-card';
 import { LockedStage } from './locked-stage';
 import { PathEffects } from './path-effects';
 
@@ -171,7 +172,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
   const ahead = rows.filter(item => item.shadowed).length;
 
   return (
-    <main>
+    <main className="flex flex-1 flex-col">
       <div className="head">
         <div className="card px-4 py-3">
           <div className="flex items-center gap-2">
@@ -185,6 +186,8 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
           <div className="mt-3"><PathPills subjectId={subjectId} owner={isOwner(user.email)} /></div>
         </div>
       </div>
+      <div className="pathbody">
+      {ids.length >= 1 && ids.length <= 3 && <AddLectureCard subjectId={subjectId} />}
       {ahead > 0 && (
         <>
           <ol className="trail canopy">{rows.slice(0, ahead).map(row)}</ol>
@@ -193,7 +196,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
           </svg>
         </>
       )}
-      <ol className="trail">{rows.slice(ahead).map((item, index) => row(item, ahead + index))}</ol>
+      <ol className={`trail${ahead === 0 && whiz.at === rows[0]?.key ? ' whiztop' : ''}`}>{rows.slice(ahead).map((item, index) => row(item, ahead + index))}</ol>
       {ids.length === 0 && (
         <div className="lec empty mx-4 mt-4 !w-auto">
           <Seed />
@@ -201,6 +204,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
           <p className="sub mt-1 text-sm">Each lecture PDF you add becomes a stage. Tap the green + below, then choose Add lecture PDF.</p>
         </div>
       )}
+      </div>
       <RememberSubject id={subjectId} />
       <PathEffects />
     </main>
