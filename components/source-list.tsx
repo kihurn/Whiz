@@ -49,7 +49,7 @@ export function SourceList({ subjectId, sources, meter }: { subjectId: string; s
           {full ? <><b>Full.</b> {STORAGE_FULL}</> : meter.state === 'almost' ? <><b>Almost full.</b> {left} MB left. {STORAGE_FULL}</> : `${left} MB left`}
         </p>
       </div>
-      <button type="button" className="btn primary" disabled={full} onClick={() => window.dispatchEvent(new CustomEvent(ADD_EVENT, { detail: { subjectId } }))}>
+      <button type="button" className="btn primary flex items-center justify-center gap-2" disabled={full} onClick={() => window.dispatchEvent(new CustomEvent(ADD_EVENT, { detail: { subjectId } }))}>
         {ICONS.up}Add lecture
       </button>
       {full && <p className="sub text-center text-sm">There is no room for another PDF right now.</p>}
