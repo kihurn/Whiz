@@ -13,16 +13,14 @@ const FAST_MS = 4000;
 const CHAIN_MS = 350;
 const SLOW_MS = 30_000;
 
-// Runs everything by itself while the app is open: finishes reading uploaded lectures, triggers the job that is
-// due (one single-batch run request at a time) and refreshes the screen as batches complete. `quiet`: a quiz or test is on.
-export function useJobRunner(path: string, quiet: boolean, work: ReturnType<typeof useLectureWork>) {
+// Triggers background note/question jobs that are due (one single-batch run request at a time)
+// and refreshes the screen as batches complete. `quiet`: a quiz or test is on.
+export function useJobRunner(path: string, quiet: boolean, work?: ReturnType<typeof useLectureWork>) {
+  void work;
   const router = useRouter();
   const [kick, setKick] = useState(0);
   const running = useRef(false);
   const seen = useRef<string | null>(null);
-  const tried = useRef(new Set<string>()); // lectures read once per visit, so a broken PDF does not loop
-  const latest = useRef(work);
-  useEffect(() => { latest.current = work; });
 
   useEffect(() => {
     const wake = () => setKick(k => k + 1);
@@ -43,8 +41,6 @@ export function useJobRunner(path: string, quiet: boolean, work: ReturnType<type
       if (!quiet) {
         if (seen.current !== null && seen.current !== now) router.refresh();
         seen.current = now;
-        const next = data.unread.find(d => !tried.current.has(d.id));
-        if (next && !latest.current.isBusy()) { tried.current.add(next.id); latest.current.startRead(next.id, next.title); }
       }
       const open = data.jobs.filter(j => j.status === 'queued' || j.status === 'running');
       const paused = data.jobs.filter(j => j.status === 'paused');
@@ -67,8 +63,8 @@ export function useJobRunner(path: string, quiet: boolean, work: ReturnType<type
             }
           });
       }
-      // Nothing open: stop looking until the screen changes or an upload wakes this up.
-      const wait = open.length ? FAST_MS : paused.length || data.unread.some(d => !tried.current.has(d.id)) ? SLOW_MS : 0;
+      // Nothing open: stop looking until the screen changes or a job wakes this up.
+      const wait = open.length ? FAST_MS : paused.length ? SLOW_MS : 0;
       if (wait) timer = setTimeout(() => void tick(), wait);
     };
     void tick();

@@ -109,7 +109,7 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
         <button type="button" className="plus" aria-label="Add a subject or study material" aria-haspopup="dialog" onClick={open}>{ICONS.plus}</button>
         <TabLink tab="practice" on={here('practice')} />
       </nav>
-      {work.reading.phase !== 'idle' && (
+      {(work.reading.phase === 'reading' || work.reading.phase === 'done') && (
         <div className="rstatus" role="status">
           {work.reading.phase === 'reading' ? (
             <>
@@ -120,7 +120,6 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
           ) : (
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm"><b>{work.reading.title}</b><br />{work.reading.text}</p>
-              {work.reading.phase === 'error' && <button type="button" className="btn small" onClick={work.dismissReading}>Got it</button>}
             </div>
           )}
         </div>
