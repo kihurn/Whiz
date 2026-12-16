@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { saveEditedPage } from '@/app/(app)/notes/actions';
 import type { PageKind } from '@/lib/note-quality';
+import { isFlagged } from '@/lib/notes-read';
 import type { PageLink } from '@/lib/page-links';
 import { CHIP_WORD, NEEDS_LOOK, THUMB_WORD, chipKind, generatorText, type ChipKind } from '@/lib/notes-view';
 import type { Figure } from '@/lib/figures-db';
@@ -30,7 +31,8 @@ export function ReviewView({ doc, rows, figures, start }: { doc: Doc; rows: Row[
   const latest = useRef(text);
 
   const kinds = rows.map((r, i) => chipKind(source[i], r.quality, r.kind));
-  const flagged = kinds.filter(k => k === 'check' || k === 'little').length;
+  // The same count the Notes page and Manage sources show.
+  const flagged = rows.filter((r, i) => (source[i] === 'layer' || source[i] === 'ocr') && isFlagged(r.quality)).length;
   const kind = kinds[at];
 
   const flush = async () => {
