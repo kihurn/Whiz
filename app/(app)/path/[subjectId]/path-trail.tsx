@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import type { PlantLook } from '@/components/plant-motion';
 import { Sheet } from '@/components/sheet';
 import { WhizOnPath } from '@/components/whiz-on-path';
@@ -74,7 +74,7 @@ function TrailStageRow({
   prop: 'wand' | 'mug';
   whizAt: string | undefined;
   whizPlants: PlantLook[];
-  onOpenNode: (e: MouseEvent<HTMLAnchorElement>, item: TrailRow) => void;
+  onOpenNode: (item: TrailRow) => void;
 }) {
   const flip = item.flip ?? index % 2 === 1;
   const content = (
@@ -98,16 +98,13 @@ function TrailStageRow({
           data-stage={item.key}
           className={['row', flip && 'flip', item.shadowed && 'shadowed'].filter(Boolean).join(' ')}
         >
-          <Link
-            className="stage rounded-2xl border-2 border-dashed border-[var(--amber-border)] bg-[var(--amber-tint)]/75 p-2"
-            href={item.href}
-            onClick={e => onOpenNode(e, item)}
+          <button
+            type="button"
+            className="stage rounded-2xl border-2 border-dashed border-[var(--amber-border)] bg-[var(--amber-tint)]/75 p-2 text-left"
+            onClick={() => onOpenNode(item)}
           >
             {content}
-          </Link>
-          <Link className="train" href={`/train?chapters=${item.train.join(',')}`} aria-label={`Training: ${item.name}`}>
-            <Art svg={item.trainArt} />
-          </Link>
+          </button>
         </div>
         {!last && (
           <div className={`stones${flip ? ' mirror' : ''}`} aria-hidden="true">
@@ -133,7 +130,7 @@ function TrailStageRow({
       >
         {item.locked
           ? <LockedStage chapterId={item.key}>{content}</LockedStage>
-          : <Link className="stage" href={item.href} onClick={e => onOpenNode(e, item)}>{content}</Link>}
+          : <button type="button" className="stage text-left" onClick={() => onOpenNode(item)}>{content}</button>}
         <Link className="train" href={`/train?chapters=${item.train.join(',')}`} aria-label={`Training: ${item.name}`}>
           <Art svg={item.trainArt} />
         </Link>
@@ -199,13 +196,15 @@ export function PathTrail({
     setExpanded(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleOpenNode = (e: MouseEvent<HTMLAnchorElement>, item: TrailRow) => {
-    if (typeof localStorage === 'undefined') return;
-    const validSlots = savedSlots(localStorage, userId).filter(s => s.answered > 0);
-    if (validSlots.length === 0) return;
+  const handleOpenNode = (item: TrailRow) => {
+    const validSlots = typeof localStorage === 'undefined'
+      ? []
+      : savedSlots(localStorage, userId).filter(s => s.answered > 0);
 
-    e.preventDefault();
-    e.stopPropagation();
+    if (validSlots.length === 0) {
+      router.push(item.href);
+      return;
+    }
 
     const targetId = item.kind === 'stage' ? item.key : `${subjectId}:${item.key}`;
     const found = entry(validSlots, targetId);

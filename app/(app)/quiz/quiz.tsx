@@ -217,6 +217,7 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
                   onClick={() => {
                     const { parked, ...kept } = game;
                     void parked;
+                    gateResolved.current = true; // <-- 1. Here
                     setGame(kept);
                     gateDialog.current?.close();
                     setGate(null);
@@ -229,6 +230,7 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
                   className="btn"
                   onClick={() => {
                     outbox.keep(key, null);
+                    gateResolved.current = true; // <-- 2. Here
                     setGame(dealFresh());
                     setIndex(0);
                     gateDialog.current?.close();
@@ -252,6 +254,7 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
                       gate.slots.forEach(s => outbox.keep(s.key, null));
                     }
                     outbox.keep(key, null);
+                    gateResolved.current = true; // <-- 3. Here
                     setGame(dealFresh());
                     setIndex(0);
                     gateDialog.current?.close();
