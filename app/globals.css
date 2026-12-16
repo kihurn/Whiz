@@ -7,7 +7,7 @@
   --bg-canvas: #FAF9F5; --bg-surface: #FFFFFF; --bg-surface-subtle: #F3F1EA;
   --border-default: #E5E3DC; --border-lip: #D4D1C7;
   --ink-primary: #3C3C3C; --ink-secondary: #75736C; --ink-muted: #9E9B93;
-  --stone-surface: #E7E6E0; --stone-border: #D5D3CB; --stone-lip: #C2C0B6; --stone-ink: #8C8A82;
+  --stone-surface: #E7E6E0; --stone-border: #D5D3CB; --stone-lip: #C2C0B6; --stone-ink: #66645D;
   --green-primary: #48B84E; --green-lip: #36963B; --green-tint: #EAF8EB; --green-border: #9EE0A2; --green-ink: #1F5E24;
   --coral-soft: #FF8E8E; --coral-lip: #E26D6D; --coral-tint: #FFF3F3; --coral-ink: #7D2E2E;
   --amber-warm: #F5A623; --amber-tint: #FFF8EB; --amber-border: #F2D8A7;
@@ -34,7 +34,7 @@
   p { text-wrap: pretty; }
   button { cursor: pointer; }
   button, a, nav { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-  button:focus-visible, a:focus-visible { outline: 3px solid var(--green-lip); outline-offset: 3px; }
+  button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--green-lip); outline-offset: 3px; }
 }
 
 @layer components {
@@ -167,6 +167,7 @@
 
   .switch { appearance: none; position: relative; flex: none; width: 52px; height: 32px; margin: 0; border-radius: 99px; background: var(--border-lip); cursor: pointer; transition: background-color 200ms; }
   .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(40, 38, 30, .25); transition: transform var(--spring-time) var(--spring); }
+  .switch::before { content: ''; position: absolute; inset: -7px -4px; } /* the hit area reaches 44px */
   .switch:checked { background: var(--green-primary); }
   .switch:checked::after { transform: translateX(20px); }
   .switch:disabled { opacity: .5; cursor: default; }
