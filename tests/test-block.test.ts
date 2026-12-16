@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createOutbox } from '../lib/quiz-outbox.ts';
 import { PASS, newRound, answer, outcome, regrade } from '../lib/round.ts';
-import { coveredChapters, FINAL_SIZE, scoreLabel, TEST_SIZE, topicVerdicts } from '../lib/test-block.ts';
+import { coveredChapters, FINAL_SIZE, isMilestoneTest, MILESTONE_TEST_SIZE, scoreLabel, TEST_SIZE, testMaxSize, topicVerdicts } from '../lib/test-block.ts';
 
 const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
@@ -96,4 +96,24 @@ test('a passed block test opens its stages and the next one; a passed final open
   assert.deepEqual([...openStages(path([{ kind: 'test', covered: ['a', 'b', 'c', 'd'] }]))].sort(), ['a', 'b', 'c', 'd', 'e']);
   assert.deepEqual([...openStages(path([{ kind: 'final', covered: eight }]))].sort(), eight);
   assert.deepEqual([...openStages(path([]))], ['a']); // loadPath lists only sessions with score >= PASS
+});
+
+test('milestone chapter tests use MILESTONE_TEST_SIZE (8) while legacy block tests use TEST_SIZE (20)', () => {
+  const chaptered = [
+    { id: 'c1', title: 'S1', unitTitle: 'Chapter 1: Foundations' },
+    { id: 'c2', title: 'S2', unitTitle: 'Chapter 1: Foundations' },
+    { id: 'c3', title: 'S3', unitTitle: 'Chapter 2: Cortex' },
+    { id: 'c4', title: 'S4', unitTitle: 'Chapter 2: Cortex' },
+  ];
+  assert.equal(MILESTONE_TEST_SIZE, 8);
+  assert.equal(isMilestoneTest(chaptered, 0), true);
+  assert.equal(isMilestoneTest(chaptered, 'final'), false);
+  assert.equal(testMaxSize(chaptered, 0), 8);
+  assert.equal(testMaxSize(chaptered, 'final'), FINAL_SIZE);
+  assert.equal(isMilestoneTest(eight, 0), false);
+  assert.equal(testMaxSize(eight, 0), TEST_SIZE);
+
+  const milestoneDealt = [...pool.keys()].slice(0, MILESTONE_TEST_SIZE);
+  const milestonePicks = milestoneDealt.map(id => ({ questionId: id, optionId: 'a', ms: 100 }));
+  assert.equal(regrade('m1', milestoneDealt, milestonePicks, pool, { max: testMaxSize(chaptered, 0), hearts: null })?.score, 1);
 });

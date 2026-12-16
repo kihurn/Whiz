@@ -29,6 +29,12 @@ export function groupConsecutiveChapters(chapters: ChapterInput[]): ConsecutiveG
   return groups;
 }
 
+/** 0-based index of a stage within its chapter group (0 when ungrouped or first in chapter). */
+export function stageIndexInChapter(chapters: ChapterInput[], chapterId: string): number {
+  const group = groupConsecutiveChapters(chapters).find(g => g.ids.includes(chapterId));
+  return group ? Math.max(0, group.ids.indexOf(chapterId)) : 0;
+}
+
 export function blockSizes(n: number): number[] {
   if (n < 4) return [n];
   const blocks = Math.max(2, Math.ceil(n / 5));

@@ -271,7 +271,7 @@ export async function loadTestPool(userId: string, subjectId: string, which: num
       where s.id = ${subjectId}
         and q.type in ('mcq', 'scenario', 'multi', 'structured', 'matching', 'cloze')
         and q.status = 'approved' and not q.is_bonus`,
-    sql`select a.question_id from attempts a
+    sql`select a.question_id, a.is_correct, a.answered_at from attempts a
       join quiz_sessions s on s.id = a.session_id
       where s.user_id = ${userId} and s.subject_id = ${subjectId} order by a.answered_at`,
     // Past scores of this very test, oldest first.
@@ -292,6 +292,11 @@ export async function loadTestPool(userId: string, subjectId: string, which: num
     path,
     questions,
     seen: attempts.map(row => row.question_id as string),
+    missed: missedIds(attempts.map(row => ({
+      questionId: row.question_id as string,
+      correct: Boolean(row.is_correct),
+      at: new Date(row.answered_at as string),
+    }))),
     history: sessions.map(row => ({ sessionId: row.id as string, score: Number(row.score) })),
     hideScores: Boolean(users[0]?.hide_scores),
   };

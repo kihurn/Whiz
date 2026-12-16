@@ -2,8 +2,8 @@ import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth/server';
 import { isUuid, loadTestPool } from '@/lib/db';
 import { buildPath } from '@/lib/path';
-import { selectAcross } from '@/lib/selection';
-import { coveredChapters, FINAL_SIZE, TEST_SIZE } from '@/lib/test-block';
+import { MILESTONE_MIX, MILESTONE_PRIORITY_TYPES, selectAcross, TEST_MIX } from '@/lib/selection';
+import { coveredChapters, isMilestoneTest, testMaxSize } from '@/lib/test-block';
 import { TestPlayer } from './test-player';
 
 type Params = { subject?: string | string[]; block?: string | string[]; final?: string | string[] };
@@ -16,9 +16,9 @@ export default async function TestPage({ searchParams }: { searchParams: Promise
   const blockNo = typeof block === 'string' && /^\d{1,3}$/.test(block) ? Number(block) : null;
   const which = isFinal ? 'final' : blockNo;
   const test = subjectId && which !== null ? await loadTestPool(user.id, subjectId, which) : null;
-  if (!subjectId || !test) redirect('/');
+  if (!subjectId || !test || which === null) redirect('/');
   const ids = test.path.chapters.map(chapter => chapter.id);
-  const covered = which === null ? null : coveredChapters(test.path.chapters, which);
+  const covered = coveredChapters(test.path.chapters, which);
   if (!covered) redirect(`/path/${subjectId}`);
 
   const testNode = buildPath(test.path.chapters).find(
@@ -30,11 +30,17 @@ export default async function TestPage({ searchParams }: { searchParams: Promise
       ? `Test: ${testNode.title}`
       : `Test: stages ${ids.indexOf(covered[0]) + 1} to ${ids.indexOf(covered.at(-1)!) + 1}`;
 
+  const milestone = isMilestoneTest(test.path.chapters, which);
+  const maxSize = testMaxSize(test.path.chapters, which);
+
   // Dealt here; the player shuffles options from its session id. The player keeps what it starts with, so a later refresh cannot swap it.
   const dealt = selectAcross(
     covered.map(id => test.questions.filter(q => q.chapterId === id)),
-    isFinal ? FINAL_SIZE : TEST_SIZE,
+    maxSize,
     test.seen,
+    Math.random,
+    milestone ? MILESTONE_MIX : TEST_MIX,
+    milestone ? { priorityTypes: MILESTONE_PRIORITY_TYPES, missedIds: test.missed } : undefined,
   ).map(({ chapterId: _cid, ...q }) => {
     void _cid;
     return q;

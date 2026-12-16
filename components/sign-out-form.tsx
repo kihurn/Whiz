@@ -6,7 +6,7 @@ import { signOut } from '@/app/(app)/actions';
 function forgetRounds() {
   try {
     for (const key of Object.keys(localStorage)) {
-      if (/^(quiz|quiz-save|study):/.test(key)) localStorage.removeItem(key);
+      if (/^(quiz|quiz-save|quiz-answered|study):/.test(key)) localStorage.removeItem(key);
     }
   } catch {} // storage blocked: sign out anyway
 }

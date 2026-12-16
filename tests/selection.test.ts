@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { arrange, selectAcross, selectQuestions, shuffle, shuffleOptions } from '../lib/selection.ts';
+import {
+  MILESTONE_MIX,
+  MILESTONE_PRIORITY_TYPES,
+  arrange,
+  selectAcross,
+  selectQuestions,
+  shuffle,
+  shuffleOptions,
+  stageMix,
+  stageSelectionOptions,
+} from '../lib/selection.ts';
 import type { Difficulty, Pickable } from '../lib/selection.ts';
 
 const make = (prefix: string, count: number, difficulty: Difficulty = 1): Pickable[] =>
@@ -70,8 +80,71 @@ test('pool smaller than size returns the whole pool', () => {
   assert.equal(selectQuestions(make('e', 2), 5).length, 2);
 });
 
-test('maintains quota when part of a difficulty has been seen', () => {
-  assert.deepEqual(mix(selectQuestions(bank, 50, ids(make('e', 45)))), [20, 20, 10]);
+test('serves unseen questions from the bank before repeating any previously seen question', () => {
+  // 45 easy seen, 40 medium + 15 hard unseen (55 unseen total): a 50-question pull picks 0 seen easy.
+  const selected = selectQuestions(bank, 50, ids(make('e', 45)));
+  assert.equal(selected.length, 50);
+  assert.equal(mix(selected)[0], 0);
+  assert.ok(selected.every(q => !q.id.startsWith('e-')));
+
+  // When fewer than `size` unseen remain, every unseen question is served before filling from seen.
+  const smallBank = [...make('e', 4, 1), ...make('m', 4, 2), ...make('h', 4, 3)];
+  const seen = ['e-0', 'e-1', 'm-0', 'm-1', 'h-0', 'h-1', 'h-2', 'h-3']; // 4 unseen remain (2e, 2m)
+  const round = selectQuestions(smallBank, 8, seen, stageMix(2), () => 0.5);
+  assert.equal(round.length, 8);
+  const unseenIds = ['e-2', 'e-3', 'm-2', 'm-3'];
+  assert.ok(unseenIds.every(id => round.some(q => q.id === id)));
+});
+
+test('progressive stage difficulty ramp shifts weights from Stage 1 to Stage 3+ and prioritizes synthesis types', () => {
+  assert.deepEqual(stageMix(0), [40, 45, 15]);
+  assert.deepEqual(stageMix(1), [20, 45, 35]);
+  assert.deepEqual(stageMix(2), [10, 30, 60]);
+  assert.deepEqual(stageMix(3), [10, 30, 60]);
+
+  assert.deepEqual(mix(selectQuestions(bank, 10, [], stageMix(0))), [4, 4, 2]);
+  assert.deepEqual(mix(selectQuestions(bank, 10, [], stageMix(1))), [2, 4, 4]);
+  assert.deepEqual(mix(selectQuestions(bank, 10, [], stageMix(2))), [1, 3, 6]);
+
+  const typedPool: Pickable[] = [
+    ...make('mcq-e', 4, 1).map(q => ({ ...q, type: 'mcq' })),
+    ...make('cloze-m', 4, 2).map(q => ({ ...q, type: 'cloze' })),
+    ...make('struct-m', 3, 2).map(q => ({ ...q, type: 'structured' })),
+    ...make('mcq-h', 5, 3).map(q => ({ ...q, type: 'mcq' })),
+    ...make('struct-h', 2, 3).map(q => ({ ...q, type: 'structured' })),
+    ...make('scen-h', 2, 3).map(q => ({ ...q, type: 'scenario' })),
+    ...make('multi-h', 2, 3).map(q => ({ ...q, type: 'multi' })),
+  ];
+  const stage3Round = selectQuestions(typedPool, 10, [], stageMix(2), () => 0.4, stageSelectionOptions(2));
+  assert.deepEqual(mix(stage3Round), [1, 3, 6]);
+  // All 6 hard slots are filled by structured/scenario/multi before any hard mcq.
+  const hardTypes = stage3Round.filter(q => q.difficulty === 3).map(q => q.type);
+  assert.ok(hardTypes.every(t => t === 'structured' || t === 'scenario' || t === 'multi'));
+  // All 3 structured medium questions are picked before cloze medium.
+  assert.equal(stage3Round.filter(q => q.difficulty === 2 && q.type === 'structured').length, 3);
+});
+
+test('milestone test pulls 8 questions across stages at 70% hard / 30% medium, prioritizing structured, scenario, and missed', () => {
+  const stagePool = (prefix: string): Pickable[] => [
+    ...make(`${prefix}-mcq-e`, 3, 1).map(q => ({ ...q, type: 'mcq' })),
+    ...make(`${prefix}-mcq-m`, 3, 2).map(q => ({ ...q, type: 'mcq' })),
+    ...make(`${prefix}-scen-m`, 2, 2).map(q => ({ ...q, type: 'scenario' })),
+    ...make(`${prefix}-mcq-h`, 3, 3).map(q => ({ ...q, type: 'mcq' })),
+    ...make(`${prefix}-struct-h`, 2, 3).map(q => ({ ...q, type: 'structured' })),
+  ];
+  const pools = ['s1', 's2', 's3', 's4'].map(stagePool);
+  const missed = ['s1-mcq-h-0', 's2-mcq-m-0'];
+  const seen = ['s1-mcq-h-0', 's2-mcq-m-0', 's3-mcq-h-1'];
+  const dealt = selectAcross(pools, 8, seen, () => 0.3, MILESTONE_MIX, {
+    priorityTypes: MILESTONE_PRIORITY_TYPES,
+    missedIds: missed,
+  });
+  assert.equal(dealt.length, 8);
+  assert.deepEqual(mix(dealt), [0, 2, 6]);
+  assert.ok(['s1', 's2', 's3', 's4'].every(prefix => dealt.some(q => q.id.startsWith(`${prefix}-`))));
+  assert.ok(missed.every(id => dealt.some(q => q.id === id)));
+  const hardNonMissed = dealt.filter(q => q.difficulty === 3 && !missed.includes(q.id));
+  assert.ok(hardNonMissed.every(q => q.type === 'structured' || q.type === 'scenario'));
 });
 
 test('the latest occurrence of a repeated id counts when an exhausted pool restarts', () => {

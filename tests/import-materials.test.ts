@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Pool } from '@neondatabase/serverless';
 import type { Exec } from '../lib/jobs.ts';
-import { parseImportedPack, saveImportedPack, shuffleOptionOrder } from '../lib/import-materials.ts';
+import { CLAUDE_IMPORT_PROMPT, parseImportedPack, saveImportedPack, shuffleOptionOrder } from '../lib/import-materials.ts';
 import { answerText } from '../lib/round.ts';
 
 test('parseImportedPack handles legacy single-stage fenced JSON, shuffles options while preserving correctness', () => {
@@ -187,6 +187,13 @@ test('parseImportedPack rejects invalid or incomplete JSON payloads with clear l
   assert.equal(parseImportedPack('{"questions":[{"type":"structured","stem":"Q?"}]}').ok, false);
   assert.equal(parseImportedPack('{"questions":[{"type":"matching","pairs":[{"left":"A","right":"B"}]}]}').ok, false);
   assert.equal(parseImportedPack('{"questions":[{"type":"cloze","template":"No placeholders","blanks":["x"]}]}').ok, false);
+});
+
+test('CLAUDE_IMPORT_PROMPT includes progressive stage difficulty scaling rule', () => {
+  assert.match(CLAUDE_IMPORT_PROMPT, /Stage 1 should focus on foundational recognition and core mechanisms \(40% easy, 45% medium, 15% hard\)/);
+  assert.match(CLAUDE_IMPORT_PROMPT, /Stage 2 should focus on cause-and-effect and comparisons \(20% easy, 45% medium, 35% hard\)/);
+  assert.match(CLAUDE_IMPORT_PROMPT, /Stages 3–4 should focus on complex application, clinical\/experimental scenarios, and multi-mark structured synthesis \(10% easy, 30% medium, 60% hard\)/);
+  assert.match(CLAUDE_IMPORT_PROMPT, /Never repeat the same concept or phrasing across questions\./);
 });
 
 const url = process.env.DATABASE_URL;

@@ -9,10 +9,12 @@ import { WhizMascot } from '@/components/whiz-mascot';
 import { WhizStreak } from '@/components/whiz-streak';
 import { ART } from '@/lib/art';
 import { MASTER_CLEARS, type Status } from '@/lib/progress';
+import { mergeSeenIds, readAnsweredIds, recordAnsweredId } from '@/lib/quiz-answered';
 import { activeKey, staleGame } from '@/lib/quiz-outbox';
 import { entry, savedSlots, type Entry } from '@/lib/quiz-slot';
 import {
   STAGE_HEARTS,
+  STAGE_SIZE,
   STRUCTURED_PASS_RATIO,
   answer,
   formatQuestionAnswer,
@@ -25,7 +27,7 @@ import {
   type QuizQuestion,
   type Round,
 } from '@/lib/round';
-import { arrange, shuffleOptions } from '@/lib/selection';
+import { selectQuestions, shuffleOptions, stageMix, stageSelectionOptions } from '@/lib/selection';
 import { outbox } from '../quiz-sync';
 import { useStudyTime } from '../use-study-time';
 import type { Finished, saveQuiz } from './actions';
@@ -39,6 +41,8 @@ type Props = {
   title: string;
   backHref: string;
   questions: Question[];
+  seen: string[];
+  stageIndex: number;
   status: Status;
   clears: number;
   hideScores: boolean;
@@ -48,8 +52,6 @@ function deal(questions: Question[], title: string): Game {
   const sessionId = crypto.randomUUID();
   return { round: newRound(sessionId, questions.map(q => q.id), STAGE_HEARTS), questions: shuffleOptions(questions, sessionId), startedAt: Date.now(), title };
 }
-
-const reshuffled = (questions: Question[]) => arrange(questions);
 
 export function stored(key: string): Game | null {
   const game = outbox.read<Game>(key);
@@ -77,9 +79,22 @@ export function Quiz(props: Props) {
   return inBrowser ? <Player {...props} /> : <main className="flex-1" />;
 }
 
-function Player({ userId, chapterId, title, backHref, questions, status, clears, hideScores }: Props) {
+function Player({ userId, chapterId, title, backHref, questions: bank, seen, stageIndex, status, clears, hideScores }: Props) {
   const key = activeKey(userId, chapterId);
-  const [game, setGame] = useState<Game>(() => stored(key) ?? deal(questions, title));
+  const dealFresh = () => {
+    const localAnswered = typeof localStorage === 'undefined' ? [] : readAnsweredIds(localStorage, userId, chapterId);
+    const combinedSeen = mergeSeenIds(seen, localAnswered);
+    const picked = selectQuestions(
+      bank,
+      STAGE_SIZE,
+      combinedSeen,
+      stageMix(stageIndex),
+      Math.random,
+      stageSelectionOptions(stageIndex),
+    );
+    return deal(picked, title);
+  };
+  const [game, setGame] = useState<Game>(() => stored(key) ?? dealFresh());
   const { round } = game;
   const [gate, setGate] = useState<Entry | null>(() => {
     const own = stored(key);
@@ -114,6 +129,9 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
   }, [userId, chapterId, key, game, round, done]);
 
   const choose = (questionId: string, optionId: string, correct: boolean, ms: number) => {
+    try {
+      recordAnsweredId(localStorage, userId, chapterId, questionId);
+    } catch {}
     const next = answer(round, { questionId, optionId, correct, ms });
     if (next !== round) setGame({ ...game, round: next, finishedAt: outcome(next) === 'playing' ? undefined : Date.now() });
   };
@@ -128,7 +146,7 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
       leave();
       return location.reload();
     }
-    setGame(deal(reshuffled(game.questions), title));
+    setGame(dealFresh());
     setIndex(0);
     setReview(false);
   };
@@ -152,7 +170,7 @@ function Player({ userId, chapterId, title, backHref, questions, status, clears,
                 <button type="button" className="btn primary" onClick={() => { const { parked, ...kept } = game; void parked; setGame(kept); setGate(null); }}>
                   Resume (Question {slot.answered + 1} of {slot.total})
                 </button>
-                <button type="button" className="btn" onClick={() => { setGame(deal(questions, title)); setIndex(0); setGate(null); }}>Start new</button>
+                <button type="button" className="btn" onClick={() => { setGame(dealFresh()); setIndex(0); setGate(null); }}>Start new</button>
               </>
             ) : (
               <>

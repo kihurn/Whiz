@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockSizes, buildPath, unlocked, nextStage, passedTests, coverage } from '../lib/path.ts';
+import { blockSizes, buildPath, unlocked, nextStage, passedTests, coverage, stageIndexInChapter } from '../lib/path.ts';
 
 const ids = ['a', 'b', 'c', 'd'];
 const open = (...args: Parameters<typeof unlocked>) => [...unlocked(...args)];
@@ -159,4 +159,10 @@ test('named chapter units place a milestone test after each chapter with 2+ stag
   ]);
   assert.equal(pathProgress(chapters, 0, [pass('test', ['c1', 'c2'])]).testsPassed, 1);
   assert.equal(pathProgress(chapters, 0, []).testTotal, 3);
+  assert.equal(stageIndexInChapter(chapters, 'c1'), 0);
+  assert.equal(stageIndexInChapter(chapters, 'c2'), 1);
+  assert.equal(stageIndexInChapter(chapters, 'c3'), 0);
+  assert.equal(stageIndexInChapter(chapters, 'c4'), 0);
+  assert.equal(stageIndexInChapter(chapters, 'c5'), 1);
+  assert.equal(stageIndexInChapter(chapters, 'missing'), 0);
 });

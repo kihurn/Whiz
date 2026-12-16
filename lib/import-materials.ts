@@ -109,6 +109,7 @@ Rules:
 - Use "chapter" to group related stages under a shared Chapter Unit (e.g., 2 to 5 stages per chapter share the exact same "chapter" string, while each stage has its own focused "title").
 - Merge related slides within each stage into thorough, unified note sections with comparison tables wherever structures, phases, or mechanisms are compared.
 - Prioritize exam-style "structured" questions (each with "marks", "modelAnswer", and 2-5 atomic "keyPoints"), and mix in "mcq", "scenario", "multi" (2-3 correct indices), "matching" (3-5 pairs), and "cloze" (numbered {{0}}, {{1}} blanks + plausible "distractors").
+- Scale difficulty progressively across the stages within a chapter: Stage 1 should focus on foundational recognition and core mechanisms (40% easy, 45% medium, 15% hard); Stage 2 should focus on cause-and-effect and comparisons (20% easy, 45% medium, 35% hard); Stages 3–4 should focus on complex application, clinical/experimental scenarios, and multi-mark structured synthesis (10% easy, 30% medium, 60% hard). Never repeat the same concept or phrasing across questions.
 - Every stem, template, and flashcard front MUST be 100% self-contained (never write vague shorthand like "the tube" instead of "the neural tube").
 - Keep all MCQ/scenario/multi options plausible, grammatically parallel, and similar in length.
 - Ground every claim strictly in the slides and include accurate 1-based page numbers.`;

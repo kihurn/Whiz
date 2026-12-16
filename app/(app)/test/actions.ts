@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth/server';
 import { finishSession, isUuid, loadTestPool, sessionFinishedAt } from '@/lib/db';
 import { regrade, toRegradeEntry } from '@/lib/round';
-import { coveredChapters, FINAL_SIZE, TEST_SIZE } from '@/lib/test-block';
+import { coveredChapters, testMaxSize } from '@/lib/test-block';
 
 // What a finished test sends: ids, chosen options and times. `block` is null for the final.
 export type FinishedTest = {
@@ -34,7 +34,7 @@ export async function saveTest(finished: FinishedTest) {
     const graded = regrade(sessionId, questionIds, picks,
       new Map(test.questions.filter(q => covered.includes(q.chapterId))
         .map(q => [q.id, toRegradeEntry(q)])),
-      { max: block === null ? FINAL_SIZE : TEST_SIZE, hearts: null });
+      { max: testMaxSize(test.path.chapters, which), hearts: null });
     if (!graded) return null;
     await finishSession({
       userId: user.id, sessionId, subjectId, kind: block === null ? 'final' : 'test', chapterId: null, block,

@@ -1,10 +1,8 @@
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth/server';
 import { isUuid, loadRotation, loadStage } from '@/lib/db';
-import { openStages } from '@/lib/path';
+import { openStages, stageIndexInChapter } from '@/lib/path';
 import { stageStatus } from '@/lib/progress';
-import { STAGE_SIZE } from '@/lib/round';
-import { selectQuestions } from '@/lib/selection';
 import { Quiz } from './quiz';
 
 export default async function QuizPage({ searchParams }: { searchParams: Promise<{ chapter?: string | string[] }> }) {
@@ -17,8 +15,7 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
 
   const { seen, hideScores } = await loadRotation(user.id, chapterId);
   const clears = stage.path.progress.find(row => row.chapterId === chapterId)?.clears ?? [];
-  // Dealt here; the player shuffles options from its session id. The player keeps what it starts with, so a later refresh cannot swap it.
-  const questions = selectQuestions(stage.questions, STAGE_SIZE, seen);
+  const stageIndex = stageIndexInChapter(stage.path.chapters, chapterId);
 
   return (
     <Quiz
@@ -27,7 +24,9 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
       chapterId={chapterId}
       title={stage.title}
       backHref={`/path/${stage.subjectId}`}
-      questions={questions}
+      questions={stage.questions}
+      seen={seen}
+      stageIndex={stageIndex}
       status={stageStatus(clears, new Date(), stage.path.timeZone)}
       clears={clears.length}
       hideScores={hideScores}
