@@ -12,7 +12,7 @@ const path = (progress: { chapterId: string; clears: Date[] }[]) => ({
 });
 
 test('a fresh subject starts at its first stage', () => {
-  assert.deepEqual(summarize(path([]), now), { total: 3, started: 0, mastered: 0, refresh: 0, next: 'a' });
+  assert.deepEqual(summarize(path([]), now), { total: 3, started: 0, mastered: 0, testsPassed: 0, testTotal: 1, done: 0, steps: 4, refresh: 0, next: 'a' });
 });
 
 test('counts mastered and refresh stages, and points at the next one', () => {
