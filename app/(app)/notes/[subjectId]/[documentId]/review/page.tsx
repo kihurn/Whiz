@@ -11,10 +11,10 @@ import { whyFlagged } from '@/lib/notes-view';
 
 // Check pages (owner only): every page's picture beside its text. Linked only while some page needs a look.
 export default async function ReviewPage({ params, searchParams }: { params: Promise<{ subjectId: string; documentId: string }>; searchParams: Promise<{ page?: string | string[] }> }) {
-  const user = await requireOwner();
+  await requireOwner();
   const { subjectId, documentId } = await params;
   const { page } = await searchParams;
-  const doc = isUuid(documentId) ? await documentWithPages(user.id, documentId) : null;
+  const doc = isUuid(documentId) ? await documentWithPages(documentId) : null;
   if (!doc || doc.subjectId !== subjectId) notFound();
   const saved = new Map(doc.saved.map(p => [p.pageNo, p]));
   const boilerplate = repeatedLines(doc.saved.map(p => p.text));
@@ -24,5 +24,5 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   });
   const first = rows.find(r => (r.source === 'layer' || r.source === 'ocr') && isFlagged(r.quality))?.pageNo;
   const start = Math.min(doc.pages, Math.max(1, Number(Array.isArray(page) ? page[0] : page) || first || 1));
-  return <ReviewView doc={{ id: doc.id, title: doc.title, pages: doc.pages, subjectId }} rows={rows} figures={await listFigures(exec, user.id, doc.id)} start={start} />;
+  return <ReviewView doc={{ id: doc.id, title: doc.title, pages: doc.pages, subjectId }} rows={rows} figures={await listFigures(exec, doc.id)} start={start} />;
 }

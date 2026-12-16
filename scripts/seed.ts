@@ -61,7 +61,7 @@ export async function seedContent(
   const subjectId = (
     await client.query(
       `insert into subjects (user_id, legacy_id, name) values ($1, $2, $3)
-       on conflict (user_id, legacy_id) do update set name = excluded.name
+       on conflict (legacy_id) do update set name = excluded.name
        returning id`,
       [userId, subject.legacyId, subject.name],
     )

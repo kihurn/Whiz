@@ -1,30 +1,31 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getOwner, requireUser } from '@/lib/auth/server';
+import { getAllowedUser, getOwner, requireUser } from '@/lib/auth/server';
 import { isUuid } from '@/lib/db';
 import { cleanBox } from '@/lib/figures';
 import { addFigures, cleanFound, updateFigure } from '@/lib/figures-db';
 import { sha256 } from '@/lib/hash';
 import { exec } from '@/lib/jobs-server';
 import { hideQuestion, saveQuestion } from '@/lib/question-edit';
+import { parseImportedPack, saveImportedPack } from '@/lib/import-materials';
 import { addDocument, createSubjectRow, documentPages, finishReading, loadDocument, savePages, saveEditedText, unreadDocuments, usedBytes } from '@/lib/notes-db';
-import { cleanEdit, deleteSection, loadSection, removeDocumentRows, saveSection } from '@/lib/notes-sections';
+import { cleanEdit, deleteSection, loadSection, removeLectureAndStage, removeSubjectRow, saveSection, subjectBlobPaths } from '@/lib/notes-sections';
 import { MAX_TEXT, cleanPages } from '@/lib/notes-read';
 import { MAX_FILE, NOT_PDF, STORAGE_FULL, TOO_BIG, CAP, cleanSubjectName, duplicateMessage, ownsPath, pathPrefix, stageTitle } from '@/lib/notes-rules';
 import { storage } from '@/lib/storage';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string };
 const SAFE = 'Something went wrong. Your files are safe, so try again.';
-const NOT_OWNER = 'Only the owner can change lectures.';
+const NOT_OWNER = 'Only the owner can edit this content.';
 
 export async function createSubject(name: unknown): Promise<Result<{ subjectId: string }>> {
   const user = await requireUser();
   const clean = cleanSubjectName(name);
   if (!clean) return { ok: false, message: 'Give the subject a name of up to 60 characters.' };
   const subjectId = await createSubjectRow(user.id, clean);
-  if (!subjectId) return { ok: false, message: 'You already have a subject with that name.' };
-  revalidatePath('/');
+  if (!subjectId) return { ok: false, message: 'A subject with that name already exists.' };
+  revalidatePath('/', 'layout');
   return { ok: true, subjectId };
 }
 
@@ -48,7 +49,7 @@ export async function finalizeUpload(input: { subjectId: unknown; blobPath: unkn
     const { hex, isPdf } = await sha256(stream);
     if (!isPdf) return reject(NOT_PDF);
     // This file is already counted in used if an earlier finalize of it succeeded; that case returns below.
-    if ((await usedBytes(user.id)) + head.size > CAP) return reject(STORAGE_FULL);
+    if ((await usedBytes()) + head.size > CAP) return reject(STORAGE_FULL);
     const result = await addDocument({ userId: user.id, subjectId, title: stageTitle(fileName), blobPath, hash: hex, pages: pages as number, bytes: head.size });
     if (result.status === 'no-subject') return reject(SAFE);
     if (result.status === 'duplicate') {
@@ -56,7 +57,7 @@ export async function finalizeUpload(input: { subjectId: unknown; blobPath: unkn
       if (result.blobPath === blobPath) return { ok: false, message: SAFE };
       return reject(duplicateMessage(result.title));
     }
-    revalidatePath('/');
+    revalidatePath('/', 'layout');
     return { ok: true, documentId: result.documentId, chapterId: result.chapterId };
   } catch (error) {
     console.error('finalizeUpload', error);
@@ -64,20 +65,39 @@ export async function finalizeUpload(input: { subjectId: unknown; blobPath: unkn
   }
 }
 
-// Deletes the PDF, the page text and the stage, unless the stage has answered or hand-written questions: then it stays.
+// Deletes the lecture PDF, its notes, its stage, and its questions, then re-indexes remaining stages on the study plan.
 export async function deleteLecture(documentId: unknown): Promise<Result<{ chapterKept: boolean }>> {
-  const user = await getOwner();
-  if (!user) return { ok: false, message: NOT_OWNER };
+  const user = await getAllowedUser();
+  if (!user) return { ok: false, message: 'Please sign in first.' };
   if (!isUuid(documentId)) return { ok: false, message: SAFE };
   try {
-    const doc = await loadDocument(user.id, documentId);
+    const doc = await loadDocument(documentId);
     if (!doc) return { ok: false, message: 'That lecture is already gone.' };
-    await storage().delete(doc.blobPath); // file first: a retry after a failure still finds the row
-    const { chapterKept } = await removeDocumentRows(exec, user.id, documentId);
-    revalidatePath('/');
-    return { ok: true, chapterKept };
+    if (doc.hasPdf) await storage().delete(doc.blobPath); // file first: a retry after a failure still finds the row
+    await removeLectureAndStage(exec, documentId);
+    revalidatePath('/', 'layout');
+    return { ok: true, chapterKept: false };
   } catch (error) {
     console.error('deleteLecture', error);
+    return { ok: false, message: SAFE };
+  }
+}
+
+// Deletes an entire shared subject and all of its lectures, stages, notes, questions, and study plan data.
+export async function deleteSubject(subjectId: unknown): Promise<Result> {
+  const user = await getAllowedUser();
+  if (!user) return { ok: false, message: 'Please sign in first.' };
+  if (!isUuid(subjectId)) return { ok: false, message: SAFE };
+  try {
+    const { exists, blobPaths } = await subjectBlobPaths(exec, subjectId);
+    if (!exists) return { ok: false, message: 'That subject is already gone.' };
+    const realBlobs = blobPaths.filter(p => !p.startsWith('imported:'));
+    await Promise.allSettled(realBlobs.map(p => storage().delete(p)));
+    await removeSubjectRow(exec, subjectId);
+    revalidatePath('/', 'layout');
+    return { ok: true };
+  } catch (error) {
+    console.error('deleteSubject', error);
     return { ok: false, message: SAFE };
   }
 }
@@ -88,10 +108,10 @@ export async function uploadInfo() {
   try {
     return {
       ok: true as const,
-      used: await usedBytes(user.id),
+      used: await usedBytes(),
       prefix: pathPrefix(user.id),
       viaBlob: Boolean(process.env.BLOB_READ_WRITE_TOKEN), // no token: development uses the local upload route
-      unread: await unreadDocuments(user.id),
+      unread: await unreadDocuments(),
     };
   } catch (error) {
     console.error('uploadInfo', error);
@@ -99,15 +119,15 @@ export async function uploadInfo() {
   }
 }
 
-// Text the browser read from a lecture, a few pages at a time. Scoped to the signed-in user.
+// Text the browser read from a lecture, a few pages at a time.
 export async function saveNotePages(documentId: unknown, pages: unknown): Promise<Result<{ saved: number }>> {
-  const user = await requireUser();
+  await requireUser();
   if (!isUuid(documentId)) return { ok: false, message: SAFE };
   try {
-    const count = await documentPages(user.id, documentId);
+    const count = await documentPages(documentId);
     const clean = count === null ? null : cleanPages(pages, count);
     if (!clean) return { ok: false, message: SAFE };
-    return { ok: true, saved: await savePages(user.id, documentId, clean) };
+    return { ok: true, saved: await savePages(documentId, clean) };
   } catch (error) {
     console.error('saveNotePages', error);
     return { ok: false, message: SAFE };
@@ -120,7 +140,7 @@ export async function saveEditedPage(documentId: unknown, pageNo: unknown, text:
   if (!user) return { ok: false, message: NOT_OWNER };
   if (!isUuid(documentId) || !Number.isInteger(pageNo) || (pageNo as number) < 1 || typeof text !== 'string' || text.length > MAX_TEXT) return { ok: false, message: SAFE };
   try {
-    const saved = await saveEditedText(user.id, documentId, pageNo as number, text.replaceAll('\u0000', ''));
+    const saved = await saveEditedText(documentId, pageNo as number, text.replaceAll('\u0000', ''));
     return saved ? { ok: true } : { ok: false, message: SAFE };
   } catch (error) {
     console.error('saveEditedPage', error);
@@ -130,10 +150,10 @@ export async function saveEditedPage(documentId: unknown, pageNo: unknown, text:
 
 // The browser read the last page. The notes job is created by the next look at /api/jobs.
 export async function finishedReading(documentId: unknown): Promise<Result> {
-  const user = await requireUser();
+  await requireUser();
   if (!isUuid(documentId)) return { ok: false, message: SAFE };
   try {
-    if (!(await finishReading(user.id, documentId))) return { ok: false, message: SAFE };
+    if (!(await finishReading(documentId))) return { ok: false, message: SAFE };
     revalidatePath('/notes', 'layout');
     return { ok: true };
   } catch (error) {
@@ -142,13 +162,13 @@ export async function finishedReading(documentId: unknown): Promise<Result> {
   }
 }
 
-// The owner edits or removes one live question of their own lecture.
+// The owner edits or removes one live generated question.
 export async function changeQuestion(id: unknown, action: unknown, edit?: unknown): Promise<Result> {
   const user = await getOwner();
   if (!user) return { ok: false, message: NOT_OWNER };
   if (!isUuid(id) || (action !== 'save' && action !== 'delete')) return { ok: false, message: SAFE };
   try {
-    const ok = action === 'delete' ? await hideQuestion(exec, user.id, id) : await saveQuestion(exec, user.id, id, edit);
+    const ok = action === 'delete' ? await hideQuestion(exec, id) : await saveQuestion(exec, id, edit);
     if (!ok) return { ok: false, message: action === 'save' ? 'Every field needs text and a correct answer.' : SAFE };
     revalidatePath('/notes', 'layout');
     return { ok: true };
@@ -165,7 +185,7 @@ export async function saveFoundFigures(documentId: unknown, figures: unknown): P
   const clean = cleanFound(figures);
   if (!isUuid(documentId) || !clean) return { ok: false, message: SAFE };
   try {
-    const added = await addFigures(exec, user.id, documentId, 'auto', clean);
+    const added = await addFigures(exec, documentId, 'auto', clean);
     revalidatePath('/notes', 'layout');
     return { ok: true, added };
   } catch (error) {
@@ -181,7 +201,7 @@ export async function addDrawnFigure(documentId: unknown, pageNo: unknown, box: 
   const clean = cleanBox(box);
   if (!isUuid(documentId) || !Number.isInteger(pageNo) || (pageNo as number) < 1 || !clean) return { ok: false, message: 'Draw a bigger box around the picture.' };
   try {
-    if (!(await addFigures(exec, user.id, documentId, 'drawn', [{ pageNo: pageNo as number, ...clean }]))) return { ok: false, message: SAFE };
+    if (!(await addFigures(exec, documentId, 'drawn', [{ pageNo: pageNo as number, ...clean }]))) return { ok: false, message: SAFE };
     revalidatePath('/notes', 'layout');
     return { ok: true };
   } catch (error) {
@@ -197,7 +217,7 @@ export async function changeFigure(id: unknown, change: { caption?: unknown; kep
   const { caption, kept } = change ?? {};
   if (!isUuid(id) || (caption !== undefined && typeof caption !== 'string') || (kept !== undefined && typeof kept !== 'boolean')) return { ok: false, message: SAFE };
   try {
-    if (!(await updateFigure(exec, user.id, id, { caption: caption?.replaceAll('\u0000', '').trim(), kept }))) return { ok: false, message: SAFE };
+    if (!(await updateFigure(exec, id, { caption: caption?.replaceAll('\u0000', '').trim(), kept }))) return { ok: false, message: SAFE };
     revalidatePath('/notes', 'layout');
     return { ok: true };
   } catch (error) {
@@ -213,7 +233,7 @@ export async function saveNoteSection(documentId: unknown, sectionId: unknown, e
   const clean = cleanEdit(edit);
   if (!isUuid(documentId) || !isUuid(sectionId) || !clean) return { ok: false, message: 'A section needs a heading. Keep the text a reasonable length.' };
   try {
-    if (!(await saveSection(exec, user.id, documentId, sectionId, clean))) return { ok: false, message: 'That section is gone. Reload the page.' };
+    if (!(await saveSection(exec, documentId, sectionId, clean))) return { ok: false, message: 'That section is gone. Reload the page.' };
     revalidatePath('/notes', 'layout');
     return { ok: true };
   } catch (error) {
@@ -227,7 +247,7 @@ export async function deleteNoteSection(documentId: unknown, sectionId: unknown)
   if (!user) return { ok: false, message: NOT_OWNER };
   if (!isUuid(documentId) || !isUuid(sectionId)) return { ok: false, message: SAFE };
   try {
-    if (!(await deleteSection(exec, user.id, documentId, sectionId))) return { ok: false, message: SAFE };
+    if (!(await deleteSection(exec, documentId, sectionId))) return { ok: false, message: SAFE };
     revalidatePath('/notes', 'layout');
     return { ok: true };
   } catch (error) {
@@ -238,12 +258,45 @@ export async function deleteNoteSection(documentId: unknown, sectionId: unknown)
 
 // The quiz source sheet: the section a question points at, and its slide. Null when there is none.
 export async function sourcePage(sectionId: unknown, pageNumber: unknown) {
-  const user = await requireUser();
+  await requireUser();
   if (!isUuid(sectionId) || !Number.isInteger(pageNumber) || (pageNumber as number) < 1) return null;
   try {
-    return await loadSection(exec, user.id, sectionId, pageNumber as number);
+    return await loadSection(exec, sectionId, pageNumber as number);
   } catch (error) {
     console.error('sourcePage', error);
     return null;
+  }
+}
+
+// Plugs LLM-generated notes, quiz questions, and flashcards straight into one or more stages.
+export async function importStudyMaterials(input: {
+  subjectId: unknown;
+  targetDocumentId: unknown;
+  mode: unknown;
+  rawJson: unknown;
+}): Promise<Result<{ documentId: string; stageCount: number; stats: { stages: number; sections: number; questions: number; flashcards: number } }>> {
+  const user = await getAllowedUser();
+  if (!user) return { ok: false, message: 'Please sign in first.' };
+  const { subjectId, targetDocumentId, mode, rawJson } = input;
+  if (!isUuid(subjectId)) return { ok: false, message: SAFE };
+  const docId = targetDocumentId === '' || targetDocumentId === null || targetDocumentId === undefined ? null : targetDocumentId;
+  if (docId !== null && !isUuid(docId)) return { ok: false, message: SAFE };
+  const cleanMode = mode === 'append' ? 'append' : 'replace';
+  const parsed = parseImportedPack(typeof rawJson === 'string' ? rawJson : '');
+  if (!parsed.ok) return { ok: false, message: parsed.message };
+  try {
+    const saved = await saveImportedPack(exec, {
+      userId: user.id,
+      subjectId,
+      targetDocumentId: docId,
+      mode: cleanMode,
+      pack: parsed.pack,
+    });
+    if (!saved.ok) return { ok: false, message: saved.message };
+    revalidatePath('/', 'layout');
+    return { ok: true, documentId: saved.documentId, stageCount: saved.stageCount, stats: parsed.stats };
+  } catch (error) {
+    console.error('importStudyMaterials', error);
+    return { ok: false, message: SAFE };
   }
 }

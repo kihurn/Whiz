@@ -13,7 +13,7 @@ export const maxDuration = 300;
 async function handle(request: Request, viaCron: boolean) {
   if (!generatorEnabled()) return Response.json({ error: 'off' }, { status: 503 });
   if (!viaCron) {
-    if (!sameHost(request.headers.get('origin'), request.headers.get('host'))) return new Response(null, { status: 403 });
+    if (!sameHost(request.headers.get('origin'), request.headers.get('host'), request.headers.get('x-forwarded-host'))) return new Response(null, { status: 403 });
     const owner = await getOwner();
     if (!owner || !mayGenerate(owner.email)) return new Response(null, { status: 401 });
   }
@@ -23,9 +23,9 @@ async function handle(request: Request, viaCron: boolean) {
   }
   if (!isUuid(id)) return new Response(null, { status: 400 });
   await resumeJob(exec, id, true);
-  const state = await runJob(id, Date.now() + BUDGET_MS);
+  const state = await runJob(id, Date.now() + BUDGET_MS, viaCron ? Infinity : 1);
   const job = await getJob(exec, id);
-  return Response.json({ state, status: job?.status ?? null });
+  return Response.json({ state, status: job?.status ?? null, done: job?.done ?? 0, total: job?.total ?? 0 });
 }
 
 export async function GET(request: Request) {

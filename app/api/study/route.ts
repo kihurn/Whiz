@@ -4,7 +4,7 @@ import { sameHost } from '@/lib/study';
 
 // Called by useStudyTime. A route, not a server action: keepalive lets the send outlive the page.
 export async function POST(request: Request) {
-  if (!sameHost(request.headers.get('origin'), request.headers.get('host'))) return new Response(null, { status: 403 });
+  if (!sameHost(request.headers.get('origin'), request.headers.get('host'), request.headers.get('x-forwarded-host'))) return new Response(null, { status: 403 });
   const user = await requireUser();
   const { id, ms } = (await request.json().catch(() => null)) ?? {};
   if (!isUuid(id) || !Number.isFinite(ms)) return new Response(null, { status: 400 });

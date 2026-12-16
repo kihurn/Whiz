@@ -1,4 +1,4 @@
-// The owner's small fixes to live generated questions. Every statement is held to the user's own lecture.
+// The owner's small fixes to live generated questions across the shared library.
 // Removing one sets it to 'draft', which no learner query reads, so answer history stays. Pure: runs under node --test.
 import type { Exec } from './jobs.ts';
 
@@ -8,13 +8,13 @@ export type OwnerQuestion = {
   sourceRef: { sectionId?: string; pageNumber?: number } | null;
 };
 
-export async function listQuestions(sql: Exec, userId: string, documentId: string): Promise<OwnerQuestion[]> {
+export async function listQuestions(sql: Exec, documentId: string): Promise<OwnerQuestion[]> {
   const rows = await sql(
     `select q.id, q.type, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty, q.source_ref
      from questions q join documents d on d.chapter_id = q.chapter_id
-     where d.id = $1 and d.user_id = $2 and q.source = 'generated' and q.status = 'approved'
+     where d.id = $1 and q.source = 'generated' and q.status = 'approved'
      order by q.legacy_id`,
-    [documentId, userId],
+    [documentId],
   );
   return rows.map(r => ({
     id: r.id as string, type: r.type as string, prompt: r.prompt as string,
@@ -49,24 +49,24 @@ export function cleanQuestionEdit(stored: { type: string; options: { id: string 
   return { ...base, options: (options as { id: string; text: string }[]).map(o => ({ id: o.id, text: tidy(o.text) })), answer: ids.join(',') };
 }
 
-// Only the generator's own rows of the user's own lecture stage.
-const MINE = `from documents d where d.chapter_id = q.chapter_id and d.user_id = $2 and q.id = $1 and q.source = 'generated'`;
+// Only the generator's own rows of a lecture stage.
+const GENERATED = `from documents d where d.chapter_id = q.chapter_id and q.id = $1 and q.source = 'generated'`;
 
-export async function hideQuestion(sql: Exec, userId: string, id: string): Promise<boolean> {
-  return (await sql(`update questions q set status = 'draft' ${MINE} returning q.id`, [id, userId])).length > 0;
+export async function hideQuestion(sql: Exec, id: string): Promise<boolean> {
+  return (await sql(`update questions q set status = 'draft' ${GENERATED} returning q.id`, [id])).length > 0;
 }
 
-export async function saveQuestion(sql: Exec, userId: string, id: string, input: unknown): Promise<boolean> {
+export async function saveQuestion(sql: Exec, id: string, input: unknown): Promise<boolean> {
   const [stored] = await sql(
     `select q.type, q.options from questions q join documents d on d.chapter_id = q.chapter_id
-     where q.id = $1 and d.user_id = $2 and q.source = 'generated' and q.status = 'approved'`,
-    [id, userId],
+     where q.id = $1 and q.source = 'generated' and q.status = 'approved'`,
+    [id],
   );
   const edit = stored ? cleanQuestionEdit({ type: stored.type as string, options: stored.options as { id: string }[] | null }, input) : null;
   if (!edit) return false;
   const rows = await sql(
-    `update questions q set prompt = $3, explanation = $4, difficulty = $5, options = $6::jsonb, correct_answer = $7 ${MINE} returning q.id`,
-    [id, userId, edit.prompt, edit.explanation || null, edit.difficulty, edit.options && JSON.stringify(edit.options), edit.answer],
+    `update questions q set prompt = $2, explanation = $3, difficulty = $4, options = $5::jsonb, correct_answer = $6 ${GENERATED} returning q.id`,
+    [id, edit.prompt, edit.explanation || null, edit.difficulty, edit.options && JSON.stringify(edit.options), edit.answer],
   );
   return rows.length > 0;
 }

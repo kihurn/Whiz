@@ -7,7 +7,7 @@ import { sameHost } from '@/lib/study';
 // The browser asks here for a short token, then uploads straight to the private store.
 // clientPayload is the JSON {"bytes": number} the browser says it will send; the token itself enforces the limit.
 export async function POST(request: Request) {
-  if (!sameHost(request.headers.get('origin'), request.headers.get('host'))) return new Response(null, { status: 403 });
+  if (!sameHost(request.headers.get('origin'), request.headers.get('host'), request.headers.get('x-forwarded-host'))) return new Response(null, { status: 403 });
   const user = await getAllowedUser();
   if (!user) return new Response(null, { status: 401 });
   const body = (await request.json().catch(() => null)) as HandleUploadBody | null;
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         if (!ownsPath(pathname, user.id)) throw new Error('That file name is not allowed.');
         const bytes = Number((JSON.parse(clientPayload || '{}') as { bytes?: unknown } | null)?.bytes);
-        const used = await usedBytes(user.id);
+        const used = await usedBytes();
         const check = checkUpload({ bytes, type: 'application/pdf', used });
         if (!check.ok) throw new Error(check.message);
         return {

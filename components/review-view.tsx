@@ -110,9 +110,9 @@ export function ReviewView({ doc, rows, figures, start }: { doc: Doc; rows: Row[
   return (
     <div className="wide">
       <main className="flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-6">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <BackLink href={`/notes/${doc.subjectId}/${doc.id}`} label="Back to the notes" />
-          <p className="sub min-w-0 flex-1 truncate text-sm">{doc.title}</p>
+          <p className="sub min-w-0 flex-1 truncate font-(family-name:--font-display) text-[1.05rem] leading-[1.15] font-bold">{doc.title}</p>
         </div>
         <div>
           <h1>Check pages</h1>

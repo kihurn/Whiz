@@ -5,9 +5,9 @@ import { generatorText } from './notes-view.ts';
 
 export const MAX_PAGES = 4;
 export const MAX_CHARS = 3000; // page text per request
-const MAX_TOKENS = 3000; // answer size; with the prompt this stays well under 8,192
-// A batch holds a 300 s lease and one call may take 240 s: no retry call once the first one was slow.
-export const RETRY_WINDOW_MS = 30_000;
+const MAX_TOKENS = 4500; // answer size; well inside C0RE 8,192 output limit
+// A batch holds a 300 s lease and one call may take 240 s: retry fast catches within 45 s.
+export const RETRY_WINDOW_MS = 45_000;
 
 export type Page = { pageNo: number; text: string; source: string; kind: string; quality: number };
 
@@ -48,16 +48,17 @@ export function groupPages(pages: Page[]): number[][] {
   return groups;
 }
 
-const SYSTEM = `You write short study notes from the text of lecture slides.
+const SYSTEM = `You write well-structured study notes from the text of lecture slides.
 Rules:
 - Use only what the slides say. Add no facts, examples, names or numbers of your own, even ones you know are true.
-- Keep the slides' meaning and terminology. Keep every number, definition and named term that matters.
-- Rewrite concisely. Do not copy slide titles twice, and repeat nothing between sections.
+- Consolidate closely related slides in this batch into coherent sections with clear headings rather than making tiny separate sections per slide.
+- Keep the slides' meaning and terminology. Keep every number, measurement, stage sequence, definition and named term that matters.
+- Rewrite concisely and clearly. Do not copy slide titles twice, and repeat nothing between sections.
 - Leave out agenda, thank-you, question, reference and joke slides, and running headers. If nothing is left, return no sections.
 - A video on a slide may only be mentioned as existing. You have not seen it, so never describe or summarise it.
 - Text read from a picture may be garbled. Leave out anything you cannot read with certainty.
-- Each section has a short heading and either short paragraphs or bullets. List a key term only when the slides define or explain it.
-- Add a table only when a slide clearly holds one.
+- Each section has a clear heading, optional short paragraphs, clean bullets, and key terms only when the slides genuinely define or explain them (never repeat the term itself as its definition).
+- Add a comparison table whenever slides compare two or more structures, stages, regions, types, or mechanisms, or clearly present tabular data.
 - sourcePages lists the page numbers the section was written from.`;
 
 export function notesRequest(pages: { pageNo: number; text: string; video: boolean }[], problems: string[] = []): ChatRequest {
@@ -125,11 +126,12 @@ export function checkSections(answer: { sections: (Body & { heading: string; sou
   const texts = new Map(pages.map(p => [p.pageNo, p.text]));
   const out: Section[] = [];
   const lines = (list: string[]) => list.map(s => s.trim()).filter(Boolean);
+  const normTerm = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   for (const s of answer.sections) {
     const body = {
       heading: s.heading.trim(),
       paragraphs: lines(s.paragraphs), bullets: lines(s.bullets),
-      keyTerms: s.keyTerms.map(k => ({ term: k.term.trim(), definition: k.definition.trim() })).filter(k => k.term && k.definition && k.term.toLowerCase() !== k.definition.toLowerCase()),
+      keyTerms: s.keyTerms.map(k => ({ term: k.term.trim(), definition: k.definition.trim() })).filter(k => k.term && k.definition && normTerm(k.term) !== normTerm(k.definition)),
       tables: s.tables.filter(t => t.rows.some(r => r.some(c => c.trim()))),
     };
     if (!body.heading || body.paragraphs.length + body.bullets.length + body.keyTerms.length + body.tables.length === 0) continue;
@@ -144,21 +146,21 @@ export function checkSections(answer: { sections: (Body & { heading: string; sou
   return out;
 }
 
-const loadPages = async (sql: Exec, userId: string, documentId: string): Promise<(Page & { video: boolean })[]> =>
+const loadPages = async (sql: Exec, documentId: string): Promise<(Page & { video: boolean })[]> =>
   (await sql(
-    `select n.page_no, n.text, n.source, n.kind, n.quality from note_pages n join documents d on d.id = n.document_id
-     where d.id = $1 and d.user_id = $2 order by n.page_no`,
-    [documentId, userId],
+    `select n.page_no, n.text, n.source, n.kind, n.quality from note_pages n
+     where n.document_id = $1 order by n.page_no`,
+    [documentId],
   )).map(r => ({ pageNo: r.page_no as number, text: r.text as string, source: r.source as string, kind: r.kind as string, quality: Number(r.quality), video: r.kind === 'video' }));
 
 // The batches of a new job, fixed at its start so a later text edit never shifts them.
-export const planNotes = async (sql: Exec, userId: string, documentId: string) => groupPages(await loadPages(sql, userId, documentId));
+export const planNotes = async (sql: Exec, documentId: string) => groupPages(await loadPages(sql, documentId));
 
 // The 'notes' job handler. Its result is saved with the batch, and the sections with it (saveBatch).
 export function notesHandler(sql: Exec, send: typeof chat = chat): Handler {
   return async (job, batchNumber) => {
     const wanted = (job.params.groups as number[][])[batchNumber - 1];
-    const pages = (await loadPages(sql, job.userId, job.documentId!))
+    const pages = (await loadPages(sql, job.documentId!))
       .filter(p => wanted.includes(p.pageNo))
       .flatMap(p => { const text = noteText(p); return text === null ? [] : [{ pageNo: p.pageNo, text, video: p.video }]; });
     if (pages.length === 0) return { sections: [] };
@@ -180,12 +182,12 @@ export function notesHandler(sql: Exec, send: typeof chat = chat): Handler {
 
 export type NotesJob = { id: string; documentId: string; status: string; total: number; done: number; pauseReason: string | null; retryAfter: string | null };
 
-// The newest job of one kind for each of this user's lectures.
-export async function latestJobs(sql: Exec, userId: string, kind: 'notes' | 'questions' = 'notes'): Promise<NotesJob[]> {
+// The newest job of one kind for each lecture in the shared library.
+export async function latestJobs(sql: Exec, kind: 'notes' | 'questions' = 'notes'): Promise<NotesJob[]> {
   const rows = await sql(
     `select distinct on (document_id) id, document_id, status, total, done, pause_reason, retry_after from generation_jobs
-     where user_id = $1 and kind = $2 and document_id is not null order by document_id, created_at desc`,
-    [userId, kind],
+     where kind = $1 and document_id is not null order by document_id, created_at desc`,
+    [kind],
   );
   return rows.map(r => ({
     id: r.id as string, documentId: r.document_id as string, status: r.status as string, total: r.total as number, done: r.done as number,

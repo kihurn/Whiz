@@ -49,6 +49,77 @@ export function attachFigures<S extends { sourcePages: number[] }, F extends { p
   return out;
 }
 
+export type DocPageMeta = { pageNo: number; kind: string; links: { url: string; host: string; video: boolean }[] };
+
+// For the unified document view: attaches kept figures AND bridges diagram/video slides that sit between
+// adjacent sections (like pure-diagram slides skipped by text extraction) so visual context stays intact.
+export function attachDocumentVisuals<
+  S extends { sourcePages: number[] },
+  F extends { pageNo: number },
+>(
+  sections: S[],
+  figures: F[],
+  pages: DocPageMeta[],
+): (S & { figures: F[]; visualPages: number[]; relatedPages: number[]; videos: DocPageMeta['links'] })[] {
+  if (sections.length === 0) return [];
+  const sortedStarts = sections.map(s => (s.sourcePages.length ? Math.min(...s.sourcePages) : Number.MAX_SAFE_INTEGER));
+  const ownerIndex = (pageNo: number): number => {
+    const direct = sections.findIndex(s => s.sourcePages.includes(pageNo));
+    if (direct !== -1) return direct;
+    if (pageNo <= 1) return -1; // never pull cover slide into body sections unless cited
+    let candidate = -1;
+    for (let i = 0; i < sortedStarts.length; i++) {
+      if (sortedStarts[i] <= pageNo) candidate = i;
+    }
+    return candidate;
+  };
+
+  const out = sections.map(s => ({
+    ...s,
+    figures: [] as F[],
+    visualPages: [] as number[],
+    relatedPages: [...s.sourcePages],
+    videos: [] as DocPageMeta['links'],
+  }));
+
+  const figPages = new Set<number>();
+  for (const f of figures) {
+    const idx = ownerIndex(f.pageNo);
+    if (idx !== -1) {
+      out[idx].figures.push(f);
+      figPages.add(f.pageNo);
+      if (!out[idx].relatedPages.includes(f.pageNo)) out[idx].relatedPages.push(f.pageNo);
+    }
+  }
+
+  for (const p of pages) {
+    const idx = ownerIndex(p.pageNo);
+    if (idx === -1) continue;
+    if ((p.kind === 'picture' || p.kind === 'video') && !out[idx].relatedPages.includes(p.pageNo)) {
+      out[idx].relatedPages.push(p.pageNo);
+    }
+    if (p.kind === 'picture' && !figPages.has(p.pageNo) && !out[idx].visualPages.includes(p.pageNo)) {
+      out[idx].visualPages.push(p.pageNo);
+    }
+  }
+
+  const linkMap = new Map(pages.map(p => [p.pageNo, p.links]));
+  for (const item of out) {
+    item.relatedPages.sort((a, b) => a - b);
+    item.visualPages.sort((a, b) => a - b);
+    const seenUrls = new Set<string>();
+    for (const pageNo of item.relatedPages) {
+      for (const link of linkMap.get(pageNo) ?? []) {
+        if (link.video && !seenUrls.has(link.url)) {
+          seenUrls.add(link.url);
+          item.videos.push(link);
+        }
+      }
+    }
+  }
+  return out;
+}
+
 export type QuestionSource = { sectionId: string; pageNumber: number };
 // The optional source of a question; null when it is missing or not usable.
 export function readSource(input: unknown): QuestionSource | null {

@@ -60,18 +60,44 @@ export default async function Hub() {
         </div>
       )}
       <ul className="flex flex-col gap-4">
-        {rows.map(r => (
-          <li key={r.id}>
-            <Link href={`/path/${r.id}`} className="subject" aria-label={r.total ? `Open ${r.name}. ${r.mastered} of ${r.total} stages mastered, ${r.testsPassed} of ${r.testTotal} tests passed` : `Open ${r.name}. No stages yet`}>
+        {rows.map((r, i) => (
+          <li key={r.id} className="subject-item" style={{ '--i': Math.min(i, 6) } as React.CSSProperties}>
+            <Link
+              href={`/path/${r.id}`}
+              className="subject"
+              aria-label={r.total
+                ? `Open ${r.name}. ${r.mastered} of ${r.total} stages mastered, ${r.testsPassed} of ${r.testTotal} tests passed${r.refresh > 0 ? `, ${r.refresh} ready for a refresh` : ''}`
+                : `Open ${r.name}. No stages yet`}
+            >
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <b className="font-(family-name:--font-display) text-[1.1rem] leading-snug">{r.name}</b>
-                <span className="sub text-sm">{r.total ? `${r.mastered} of ${r.total} stages mastered · ${r.testsPassed} of ${r.testTotal} tests passed` : 'No stages yet'}</span>
+                {r.total ? (
+                  <span className="sub flex flex-col gap-0.5 text-sm leading-snug tabular-nums">
+                    <span>{r.mastered} of {r.total} {r.total === 1 ? 'stage' : 'stages'} mastered</span>
+                    <span>{r.testsPassed} of {r.testTotal} {r.testTotal === 1 ? 'test' : 'tests'} passed</span>
+                  </span>
+                ) : (
+                  <span className="sub text-sm">No stages yet</span>
+                )}
                 {r.total > 0 && (
-                  <span className="progress !mt-0 block" role="progressbar" aria-label="Stages mastered and tests passed" aria-valuemin={0} aria-valuemax={r.steps} aria-valuenow={r.done}>
-                    <i style={{ width: `${(r.done / r.steps) * 100}%` }} />{r.refresh > 0 && <i className="due" style={{ width: `${(r.refresh / r.steps) * 100}%` }} />}
+                  <span
+                    className="progress !mt-0"
+                    role="progressbar"
+                    aria-label="Stages mastered and tests passed"
+                    aria-valuemin={0}
+                    aria-valuemax={r.steps}
+                    aria-valuenow={r.done}
+                    aria-valuetext={`${r.done} of ${r.steps} complete${r.refresh > 0 ? `, ${r.refresh} faded needing refresh` : ''}`}
+                  >
+                    {r.done > 0 && <i style={{ width: `${(r.done / r.steps) * 100}%` }} />}
+                    {r.refresh > 0 && <i className="due" style={{ width: `${(r.refresh / r.steps) * 100}%` }} />}
                   </span>
                 )}
-                {r.refresh > 0 && <span className="sub text-sm">{r.refresh === 1 ? '1 stage is' : `${r.refresh} stages are`} ready for a light refresh</span>}
+                {r.refresh > 0 && (
+                  <span className="text-xs font-bold text-[#7A4E07]">
+                    {r.refresh === 1 ? '1 stage faded — refresh due' : `${r.refresh} stages faded — refresh due`}
+                  </span>
+                )}
               </span>
               <span className="play" aria-hidden="true">
                 <svg viewBox="0 0 20 20"><path d="M7 4.5v11l9-5.5z" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>

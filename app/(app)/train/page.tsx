@@ -12,9 +12,9 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="flex flex-1 flex-col gap-5 px-4 pt-[calc(10px+env(safe-area-inset-top))] pb-6">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <BackLink href={subjectId ? `/path/${subjectId}` : '/'} label="Back to path" />
-        <h1 className="flex-1 text-[1.15rem]">Training</h1>
+        <h1 className="flex-1 text-[1.15rem] leading-none">Training</h1>
       </div>
       {cards.length
         // Shuffled here, not in the client, so server and browser render the same first card.

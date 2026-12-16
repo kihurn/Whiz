@@ -54,6 +54,7 @@ test('a difficulty tag, an explanation and support in the section are required',
   fails({ explanation: 'Golgi showed this in 1873.' }, /Golgi|1873/);
   assert.match(checkCard({ front: 'Who?', back: 'Golgi' }, source)[0], /Golgi/);
   assert.match(checkCard({ front: 'Myelin', back: 'myelin' }, source)[0], /different back/);
+  fails({ stem: 'What does the rest of the tube become?' }, /ambiguous "the tube"/i);
 });
 
 test('repeats are rejected, the request fits its schema, and a row carries ids and its source', () => {
@@ -93,9 +94,8 @@ test('a job saves passing items live, retries a failing one once and records wha
     await sql(`insert into note_sections (document_id, job_id, batch_number, position, heading, body, source_pages, status)
       values ($1, $2, 1, 1, $3, $4::jsonb, '{3}', 'approved')`, [d.id, notes.id, heading, JSON.stringify(body)]);
 
-    const sections = await planQuestions(sql, userId, d.id as string);
+    const sections = await planQuestions(sql, d.id as string);
     assert.equal(sections.length, 1);
-    assert.deepEqual(await planQuestions(sql, 'someone-else', d.id as string), []);
     const answers = [
       { questions: [good, { ...good, stem: 'Another?', correct: [9] }], flashcards: [card] },
       { questions: [{ ...good, stem: 'Still bad?', correct: [9] }], flashcards: [] },

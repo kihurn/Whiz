@@ -175,13 +175,14 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
     <main className="flex flex-1 flex-col">
       <div className="head">
         <div className="card px-4 py-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <BackLink href="/" label="Back to subjects" />
-            <h1 className="min-w-0 flex-1 truncate text-[1.35rem]">{subject.name}</h1>
+            <h1 className="min-w-0 flex-1 truncate text-[1.35rem] leading-[1.15]">{subject.name}</h1>
           </div>
           <p className="sub text-sm">{mastered} of {ids.length} stages mastered · {prog.testsPassed} of {prog.testTotal} tests passed</p>
           <div className="progress" role="progressbar" aria-label="Stages mastered and tests passed" aria-valuemin={0} aria-valuemax={prog.steps} aria-valuenow={prog.done}>
-            <i style={{ width: `${prog.steps ? (prog.done / prog.steps) * 100 : 0}%` }} />{prog.refresh > 0 && <i className="due" style={{ width: `${(prog.refresh / prog.steps) * 100}%` }} />}
+            {prog.done > 0 && <i style={{ width: `${prog.steps ? (prog.done / prog.steps) * 100 : 0}%` }} />}
+            {prog.refresh > 0 && <i className="due" style={{ width: `${prog.steps ? (prog.refresh / prog.steps) * 100 : 0}%` }} />}
           </div>
           <div className="mt-3"><PathPills subjectId={subjectId} owner={isOwner(user.email)} /></div>
         </div>
@@ -201,7 +202,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
         <div className="lec empty mx-4 mt-4 !w-auto">
           <Seed />
           <b className="font-[family-name:var(--font-display)] text-[1.05rem] font-extrabold">Your path is empty</b>
-          <p className="sub mt-1 text-sm">Each lecture PDF you add becomes a stage. Tap the green + below, then choose Add lecture PDF.</p>
+          <p className="sub mt-1 text-sm">Tap the green + below and choose Add study material to add notes and questions for your stages.</p>
         </div>
       )}
       </div>

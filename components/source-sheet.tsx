@@ -33,7 +33,9 @@ export function SourceLink({ source }: { source?: QuestionSource | null }) {
 
   return (
     <>
-      <button type="button" className="link srclink" aria-haspopup="dialog" onClick={() => void open()}>{ICONS.doc}Review this section · p. {valid.pageNumber}</button>
+      <button type="button" className="link srclink" aria-haspopup="dialog" onClick={() => void open()}>
+        {ICONS.doc}<span>Review this section <span aria-hidden="true">·</span> <span className="whitespace-nowrap">p. {valid.pageNumber}</span></span>
+      </button>
       <dialog ref={dialog} className="source" aria-label="Your notes for this question" onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div className="grab" aria-hidden="true" />
         <div className="sbody">
@@ -49,7 +51,7 @@ export function SourceLink({ source }: { source?: QuestionSource | null }) {
             <>
               <p className="sub mt-1.5 text-sm">From your notes · {state.page.title}</p>
               <div className="ghead mt-3 flex-wrap"><span className="ptag">p. {valid.pageNumber}</span>{state.page.section.checkReason && <span className="chip check">check this against the slide</span>}<h2>{state.page.section.heading}</h2></div>
-              <div className="mb-2.5"><PageZoom documentId={state.page.documentId} pageNo={valid.pageNumber} /></div>
+              {state.page.hasPdf && <div className="mb-2.5"><PageZoom documentId={state.page.documentId} pageNo={valid.pageNumber} /></div>}
               <SectionBody section={state.page.section} />
             </>
           )}

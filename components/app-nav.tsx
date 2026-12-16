@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from 'react';
 import { createSubject } from '@/app/(app)/notes/actions';
 import { ADD_EVENT } from '@/lib/notes-events';
 import { Sheet } from './sheet';
-import { UploadPanel } from './upload-panel';
 import { useJobRunner } from './use-job-runner';
 import { useLectureWork } from './use-lecture-work';
 
@@ -32,27 +31,29 @@ function TabLink({ tab, on }: { tab: keyof typeof TABS; on: boolean }) {
   return <Link href={TABS[tab].href} aria-label={TABS[tab].label} aria-current={on ? 'page' : undefined} className="nb">{ICONS[tab]}</Link>;
 }
 
-type Step = 'menu' | 'pick' | 'new' | 'pdf';
+type Step = 'menu' | 'pick' | 'new';
 
 export function AppNav({ subjects }: { subjects: { id: string; name: string }[] }) {
   const path = usePathname();
   const router = useRouter();
   const sheet = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<Step>('menu');
-  const [subjectId, setSubjectId] = useState('');
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
   const [creating, setCreating] = useState(false);
   const work = useLectureWork();
   useJobRunner(path, HIDDEN.some(p => path === p || path.startsWith(`${p}/`)), work);
-  // Other screens ask this nav to open Add lecture PDF.
-  const latest = useRef<{ toPdf: (id: string) => void } | null>(null);
+
+  // Other screens can still trigger ADD_EVENT to jump straight to Add study material.
   useEffect(() => {
-    const add = (e: Event) => { const id = (e as CustomEvent<{ subjectId: string }>).detail.subjectId; latest.current?.toPdf(id); sheet.current?.showModal(); };
+    const add = (e: Event) => {
+      const id = (e as CustomEvent<{ subjectId: string }>).detail?.subjectId;
+      if (id) router.push(`/notes/${id}/import`);
+    };
     window.addEventListener(ADD_EVENT, add);
     return () => window.removeEventListener(ADD_EVENT, add);
-  }, []);
-  // A finished notice goes by itself after a few seconds, and when the route changes. An error stays until Got it.
+  }, [router]);
+
   const { phase } = work.reading;
   const { dismissReading } = work;
   useEffect(() => {
@@ -66,16 +67,21 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
     seenPath.current = path;
     if (phase === 'done') dismissReading();
   }, [path, phase, dismissReading]);
+
   const hidden = HIDDEN.some(p => path === p || path.startsWith(`${p}/`));
   const here = (tab: keyof typeof TABS) => TABS[tab].on.some(p => (p === '/' ? path === '/' : path === p || path.startsWith(`${p}/`)));
   const close = () => sheet.current?.close();
-  // An upload in progress keeps its step when the sheet is opened again.
-  const open = () => { if (!work.isBusy()) { setStep('menu'); setProblem(''); } sheet.current?.showModal(); };
-  const toPdf = (id: string) => { setSubjectId(id); work.resetUpload(); void work.loadInfo(); setStep('pdf'); };
-  useEffect(() => { latest.current = { toPdf }; });
+  const open = () => {
+    setStep('menu');
+    setProblem('');
+    sheet.current?.showModal();
+  };
+  const toStudyMaterial = (id: string) => {
+    close();
+    router.push(`/notes/${id}/import`);
+  };
   if (hidden) return null;
-  const heading = step === 'menu' ? 'Add something' : step === 'new' ? 'New subject' : 'Add a lecture PDF';
-  const subjectName = subjects.find(s => s.id === subjectId)?.name;
+  const heading = step === 'menu' ? 'Add something' : step === 'new' ? 'New subject' : 'Choose a subject';
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,7 +106,7 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
     <>
       <nav aria-label="Main" className="bnav">
         <TabLink tab="subjects" on={here('subjects')} />
-        <button type="button" className="plus" aria-label="Add a subject or lecture PDF" aria-haspopup="dialog" onClick={open}>{ICONS.plus}</button>
+        <button type="button" className="plus" aria-label="Add a subject or study material" aria-haspopup="dialog" onClick={open}>{ICONS.plus}</button>
         <TabLink tab="practice" on={here('practice')} />
       </nav>
       {work.reading.phase !== 'idle' && (
@@ -124,15 +130,15 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
         {step === 'menu' && (
           <>
             <button type="button" className="opt" onClick={() => { setName(''); setProblem(''); setStep('new'); }}>New subject</button>
-            <button type="button" className="opt" disabled={subjects.length === 0} onClick={() => (subjects.length > 1 ? setStep('pick') : toPdf(subjects[0].id))}>Add lecture PDF</button>
-            {subjects.length === 0 && <p className="sub text-sm mt-2">Make a subject first, then add its lecture PDFs.</p>}
+            <button type="button" className="opt" disabled={subjects.length === 0} onClick={() => (subjects.length > 1 ? setStep('pick') : toStudyMaterial(subjects[0].id))}>Add study material</button>
+            {subjects.length === 0 && <p className="sub text-sm mt-2">Make a subject first, then add its study material.</p>}
             <button type="button" className="btn mt-4" onClick={close}>Cancel</button>
           </>
         )}
         {step === 'pick' && (
           <>
             <p className="sub text-sm">Which subject is it for?</p>
-            {subjects.map(s => <button key={s.id} type="button" className="opt" onClick={() => toPdf(s.id)}>{s.name}</button>)}
+            {subjects.map(s => <button key={s.id} type="button" className="opt" onClick={() => toStudyMaterial(s.id)}>{s.name}</button>)}
             <button type="button" className="btn mt-4" onClick={() => setStep('menu')}>Back</button>
           </>
         )}
@@ -146,17 +152,6 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
               <button type="submit" className="btn primary" disabled={creating || name.trim() === ''}>{creating ? 'Adding…' : 'Create subject'}</button>
             </div>
           </form>
-        )}
-        {step === 'pdf' && (
-          <>
-            {subjectName && <p className="sub text-sm">For {subjectName}</p>}
-            <UploadPanel
-              info={work.info} infoError={work.infoError} upload={work.upload} reading={work.reading}
-              onFile={f => void work.choose(f, subjectId)} onReset={work.resetUpload} onRetryInfo={() => void work.loadInfo()}
-              onClose={close}
-              onOpenPath={() => { close(); router.push(`/path/${subjectId}`); }}
-            />
-          </>
         )}
       </Sheet>
     </>

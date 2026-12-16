@@ -1,5 +1,5 @@
 // Small line icons for the notes screens. Decorative: the words beside them say everything.
-const P = { viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
+const P = { viewBox: '0 0 20 20', width: 20, height: 20, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 
 export const ICONS = {
   check: <svg {...P}><path d="M4 10.5l4 4 8-9" /></svg>,

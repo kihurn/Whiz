@@ -38,3 +38,18 @@ export function lectureStatus({ read, ready, flagged, notes, questions }: Lectur
   if (!read) return { text: 'Reading the pages.', busy: true };
   return { text: `No notes yet.${check}`, busy: false };
 }
+
+export type Progress = { what: 'notes' | 'questions'; done: number; total: number; percent: number; paused: boolean; failed: boolean };
+
+export function lectureProgress({ notes, questions }: { notes?: NotesJob; questions?: NotesJob }): Progress | null {
+  const job = notes && notes.status !== 'done' ? notes : questions && questions.status !== 'done' ? questions : null;
+  if (!job || job.total <= 0) return null;
+  return {
+    what: job === notes ? 'notes' : 'questions',
+    done: job.done,
+    total: job.total,
+    percent: Math.min(100, Math.round((job.done / job.total) * 100)),
+    paused: job.status === 'paused',
+    failed: job.status === 'failed',
+  };
+}

@@ -1,0 +1,246 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
+import { importStudyMaterials } from '@/app/(app)/notes/actions';
+import { parseImportedPack } from '@/lib/import-materials';
+
+export type TargetLecture = { id: string; title: string; pages: number };
+
+export function ImportMaterials({
+  subjectId,
+  lectures,
+  promptTemplate,
+}: {
+  subjectId: string;
+  lectures: TargetLecture[];
+  promptTemplate: string;
+}) {
+  const router = useRouter();
+  const [method, setMethod] = useState<'llm' | 'pdf'>('llm');
+  const [target, setTarget] = useState<string>('new');
+  const [mode, setMode] = useState<'replace' | 'append'>('replace');
+  const [rawJson, setRawJson] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const preview = useMemo(() => {
+    if (!rawJson.trim()) return null;
+    return parseImportedPack(rawJson);
+  }, [rawJson]);
+
+  const isMultiStage = Boolean(preview && preview.ok && preview.stats.stages > 1);
+  const effectiveTarget = isMultiStage ? 'new' : target;
+
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(promptTemplate);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const readFile = async (file: File) => {
+    setError('');
+    const text = await file.text();
+    setRawJson(text);
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setError('');
+    if (!preview || !preview.ok) {
+      setError(preview && !preview.ok ? preview.message : 'Paste the JSON output from your LLM first.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await importStudyMaterials({
+        subjectId,
+        targetDocumentId: effectiveTarget === 'new' ? null : effectiveTarget,
+        mode,
+        rawJson,
+      });
+      if (!r.ok) {
+        setError(r.message);
+        return;
+      }
+      router.push(r.stageCount > 1 ? `/notes/${subjectId}` : `/notes/${subjectId}/${r.documentId}`);
+      router.refresh();
+    } catch {
+      setError('Could not save those materials. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="card px-4 py-3.5" aria-labelledby="method-pick-h">
+        <h2 id="method-pick-h" className="text-[1.05rem]">Choose how to add study material</h2>
+        <div className="choices across mt-2.5">
+          <label className="choice">
+            <input type="radio" name="add-method" checked={method === 'llm'} onChange={() => setMethod('llm')} />
+            <span className="font-bold">LLM / JSON import</span>
+            <span className="sub text-xs">Recommended</span>
+          </label>
+          <label className="choice">
+            <input type="radio" name="add-method" checked={method === 'pdf'} onChange={() => setMethod('pdf')} />
+            <span className="font-bold">PDF upload</span>
+            <span className="sub text-xs">Unavailable</span>
+          </label>
+        </div>
+      </section>
+
+      {method === 'pdf' ? (
+        <section className="card flex flex-col gap-3 px-4 py-4" aria-labelledby="pdf-unavail-h">
+          <div className="notice">
+            <svg viewBox="0 0 20 20" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="8" />
+              <path d="M10 6.5v4.5M10 13.8h.01" />
+            </svg>
+            <div>
+              <b id="pdf-unavail-h">PDF rendering &amp; auto-generation is not available right now</b>
+              <p className="mt-1">
+                Generating notes and questions directly from uploaded PDFs is slower and not as accurate or thorough as generating them with Claude or Google AI Studio.
+              </p>
+              <p className="mt-1.5">
+                Use the <b>LLM / JSON import</b> method to add your slides instead—it lets the AI write each stage title, cleaner tables, and stronger questions in one step.
+              </p>
+            </div>
+          </div>
+          <button type="button" className="btn primary" onClick={() => setMethod('llm')}>
+            Use LLM / JSON import
+          </button>
+        </section>
+      ) : (
+        <>
+          <section className="card px-4 py-3" aria-labelledby="llm-prompt-h">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <h2 id="llm-prompt-h" className="text-[1.05rem]">1. Ask Claude or Google AI Studio</h2>
+                <p className="sub text-sm">
+                  Copy this prompt, attach one or multiple lecture PDFs, and paste or upload the JSON response below. The AI automatically names and separates every stage.
+                </p>
+              </div>
+              <button type="button" className="btn small whitespace-nowrap" onClick={() => void copyPrompt()}>
+                {copied ? 'Copied prompt' : 'Copy prompt'}
+              </button>
+            </div>
+            <details className="mt-2">
+              <summary className="link !min-h-9 text-sm">View prompt &amp; JSON format</summary>
+              <pre className="mt-2 max-h-60 overflow-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-3 text-xs leading-relaxed whitespace-pre-wrap">
+                {promptTemplate}
+              </pre>
+            </details>
+          </section>
+
+          <form onSubmit={submit} className="card flex flex-col gap-4 px-4 py-4">
+            <h2 className="text-[1.05rem]">2. Plug materials into this subject</h2>
+
+            {lectures.length > 0 && !isMultiStage && (
+              <label className="flex flex-col gap-1.5">
+                <span className="text-sm font-bold">Destination</span>
+                <select
+                  className="min-h-11 rounded-xl border-2 border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-[15px]"
+                  value={effectiveTarget}
+                  onChange={e => setTarget(e.target.value)}
+                >
+                  <option value="new">+ Create new stage automatically (AI writes title)</option>
+                  {lectures.map(l => (
+                    <option key={l.id} value={l.id}>
+                      Existing lecture: {l.title} ({l.pages} slides)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {isMultiStage && preview && preview.ok && (
+              <div className="frow text-sm">
+                <b>Multiple stages detected ({preview.stats.stages})</b>
+                <span className="sub">Each stage and its materials will be added as its own separate stage automatically:</span>
+                <ul className="mt-1.5 list-disc pl-5 text-xs">
+                  {preview.pack.stages.map((st, idx) => (
+                    <li key={idx}>{st.title || `Stage ${idx + 1}`}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {effectiveTarget !== 'new' && (
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="text-sm font-bold">If this lecture already has notes or questions</legend>
+                <div className="choices across">
+                  <label className="choice">
+                    <input type="radio" name="import-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} />
+                    <span>Replace existing</span>
+                  </label>
+                  <label className="choice">
+                    <input type="radio" name="import-mode" checked={mode === 'append'} onChange={() => setMode('append')} />
+                    <span>Add to existing</span>
+                  </label>
+                </div>
+              </fieldset>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="import-json" className="text-sm font-bold">JSON output from your LLM</label>
+                <label className="link !min-h-9 cursor-pointer text-sm">
+                  Choose .json file
+                  <input
+                    type="file"
+                    accept=".json,application/json,text/plain"
+                    className="sr-only"
+                    onChange={e => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) void readFile(f);
+                    }}
+                  />
+                </label>
+              </div>
+              <textarea
+                id="import-json"
+                className="ta font-mono text-xs"
+                rows={10}
+                placeholder={'{\n  "stages": [\n    {\n      "title": "...",\n      "sections": [...],\n      "questions": [...],\n      "flashcards": [...]\n    }\n  ]\n}'}
+                value={rawJson}
+                onChange={e => { setRawJson(e.target.value); setError(''); }}
+              />
+            </div>
+
+            {preview && preview.ok && (
+              <p className="frow text-sm tabular-nums" role="status">
+                <b>Ready to import</b>
+                {preview.stats.stages} {preview.stats.stages === 1 ? 'stage' : 'stages'} <span aria-hidden="true">·</span>{' '}
+                {preview.stats.sections} note {preview.stats.sections === 1 ? 'section' : 'sections'} <span aria-hidden="true">·</span>{' '}
+                {preview.stats.questions} quiz {preview.stats.questions === 1 ? 'question' : 'questions'} <span aria-hidden="true">·</span>{' '}
+                {preview.stats.flashcards} {preview.stats.flashcards === 1 ? 'flashcard' : 'flashcards'}
+              </p>
+            )}
+
+            {preview && !preview.ok && (
+              <p className="frow soft text-sm" role="status">{preview.message}</p>
+            )}
+
+            {error && <p className="frow soft text-sm" role="alert">{error}</p>}
+
+            <button
+              type="submit"
+              className="btn primary"
+              disabled={busy || !preview || !preview.ok}
+            >
+              {busy ? 'Importing…' : 'Save notes & questions'}
+            </button>
+          </form>
+        </>
+      )}
+    </div>
+  );
+}

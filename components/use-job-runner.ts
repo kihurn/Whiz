@@ -10,10 +10,11 @@ type Waiting = {
   unread: { id: string; title: string }[];
 };
 const FAST_MS = 4000;
+const CHAIN_MS = 350;
 const SLOW_MS = 30_000;
 
 // Runs everything by itself while the app is open: finishes reading uploaded lectures, triggers the job that is
-// due (one run request at a time) and refreshes the screen when progress changes. `quiet`: a quiz or test is on.
+// due (one single-batch run request at a time) and refreshes the screen as batches complete. `quiet`: a quiz or test is on.
 export function useJobRunner(path: string, quiet: boolean, work: ReturnType<typeof useLectureWork>) {
   const router = useRouter();
   const [kick, setKick] = useState(0);
@@ -32,6 +33,7 @@ export function useJobRunner(path: string, quiet: boolean, work: ReturnType<type
   useEffect(() => {
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
+    let chainTimer: ReturnType<typeof setTimeout>;
     const tick = async () => {
       const r = await fetch('/api/jobs').catch(() => null);
       const data = r?.ok ? (await r.json().catch(() => null)) as Waiting | null : null;
@@ -50,13 +52,26 @@ export function useJobRunner(path: string, quiet: boolean, work: ReturnType<type
       if (due && !running.current) {
         running.current = true;
         void fetch('/api/jobs/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jobId: due.id }) })
-          .catch(() => null).finally(() => { running.current = false; });
+          .then(res => (res.ok ? res.json().catch(() => null) : null) as Promise<{ state?: string } | null>)
+          .catch(() => null)
+          .then(res => {
+            running.current = false;
+            if (stop) return;
+            const state = res?.state;
+            if (!quiet && (state === 'saved' || state === 'finished' || state === 'paused' || state === 'failed')) {
+              router.refresh();
+            }
+            if (state === 'saved') {
+              clearTimeout(chainTimer);
+              chainTimer = setTimeout(() => { if (!stop) setKick(k => k + 1); }, CHAIN_MS);
+            }
+          });
       }
       // Nothing open: stop looking until the screen changes or an upload wakes this up.
       const wait = open.length ? FAST_MS : paused.length || data.unread.some(d => !tried.current.has(d.id)) ? SLOW_MS : 0;
       if (wait) timer = setTimeout(() => void tick(), wait);
     };
     void tick();
-    return () => { stop = true; clearTimeout(timer); };
+    return () => { stop = true; clearTimeout(timer); clearTimeout(chainTimer); };
   }, [path, quiet, kick, router]);
 }

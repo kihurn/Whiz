@@ -91,9 +91,9 @@ function SectionEditor({ doc, section: s }: { doc: Doc; section: Section }) {
 export function NotesEditor({ doc, sections, others }: { doc: Doc; sections: Section[]; others: OwnerQuestion[] }) {
   return (
     <main className="flex flex-col p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-10">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <BackLink href={`/notes/${doc.subjectId}/${doc.id}`} label="Back to the notes" />
-        <p className="sub min-w-0 flex-1 truncate text-sm">Edit notes</p>
+        <p className="sub min-w-0 flex-1 truncate font-(family-name:--font-display) text-[1.05rem] leading-[1.15] font-bold">Edit notes</p>
       </div>
       <h1 className="mt-3">{doc.title}</h1>
       <p className="sub mt-1 mb-2 text-sm">Changes show straight away.</p>

@@ -3,7 +3,7 @@ import { BackLink } from '@/components/back-link';
 export default function Install() {
   return (
     <main className="flex flex-col gap-4 p-4 pb-24">
-      <div className="flex items-center gap-2"><BackLink href="/" label="Back to subjects" /><h1 className="text-[1.15rem]">Add Whiz to your Home Screen</h1></div>
+      <div className="flex items-center gap-2.5"><BackLink href="/" label="Back to subjects" /><h1 className="text-[1.15rem] leading-none">Add Whiz to your Home Screen</h1></div>
       <p className="sub">It opens full screen, like any other app.</p>
       <section className="card flex flex-col gap-2 px-4 py-4">
         <b>iPhone (Safari)</b>

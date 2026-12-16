@@ -163,9 +163,8 @@ dbTest('notes: a second trigger waits, sections are saved once with the batch', 
      ($1, 2, 'Myelin is the fatty sheath that covers the axons of some neurons and speeds up impulses.', 'layer', 1)`,
     [documentId],
   );
-  const groups = await planNotes(sql, u, documentId);
+  const groups = await planNotes(sql, documentId);
   assert.deepEqual(groups, [[2]]);
-  assert.deepEqual(await planNotes(sql, 'somebody-else', documentId), []);
   const id = (await createJob(sql, { userId: u, documentId, kind: 'notes', total: 2, params: { groups: [...groups, ...groups] } }))!;
   const answer = {
     sections: [{ heading: 'Myelin', paragraphs: [], bullets: ['Myelin speeds up impulses.'], keyTerms: [], tables: [], sourcePages: [2] }],
@@ -178,5 +177,5 @@ dbTest('notes: a second trigger waits, sections are saved once with the batch', 
   const rows = await sql(`select batch_number, position::int, heading, source_pages, check_flag, status, body from note_sections where job_id = $1`, [id]);
   assert.deepEqual(rows.map(r => [r.batch_number, r.position, r.heading, r.source_pages, r.check_flag, r.status]), [[1, 1, 'Myelin', [2], false, 'approved']]);
   assert.deepEqual((rows[0].body as { bullets: string[] }).bullets, ['Myelin speeds up impulses.']);
-  assert.deepEqual((await latestJobs(sql, u)).map(j => [j.id, j.documentId, j.done, j.total]), [[id, documentId, 1, 2]]);
+  assert.ok((await latestJobs(sql)).some(j => j.id === id && j.documentId === documentId && j.done === 1 && j.total === 2));
 });

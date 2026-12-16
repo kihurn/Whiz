@@ -13,9 +13,9 @@ export default async function DeckPage({ params }: { params: Promise<{ subjectId
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-4 pt-[calc(10px+env(safe-area-inset-top))] pb-6">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <BackLink href="/practice" label="Back to practice decks" />
-        <h1 className="text-[1.3rem]">{deck.name}</h1>
+        <h1 className="text-[1.2rem] leading-none">{deck.name}</h1>
       </div>
       {/* Shuffled here, not in the browser, so server and browser render the same first card. */}
       <DeckSession userId={user.id} all={shuffle(deck.cards)} missed={deck.missed} />

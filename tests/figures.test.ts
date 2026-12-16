@@ -37,7 +37,7 @@ test('cleanFound keeps usable boxes only', () => {
 
 // Needs the database with migrations up to 0008; rolled back.
 const url = process.env.DATABASE_URL;
-test('figures: only the owner of the lecture, found pictures wait to be chosen', { skip: !url && 'DATABASE_URL not set' }, async () => {
+test('figures: shared across the library, found pictures wait to be chosen', { skip: !url && 'DATABASE_URL not set' }, async () => {
   const pool = new Pool({ connectionString: url });
   const client = await pool.connect();
   try {
@@ -49,17 +49,14 @@ test('figures: only the owner of the lecture, found pictures wait to be chosen',
     const [d] = await sql(`insert into documents (user_id, subject_id, title, blob_path, file_hash, pages, bytes) values ($1, $2, 'L', 'p', 'h', 3, 1) returning id`, [u, s.id]);
     const id = d.id as string;
     const found = [{ pageNo: 1, x: 0.123, y: 0.2, w: 0.3, h: 0.4 }, { pageNo: 9, x: 0, y: 0, w: 1, h: 1 }];
-    assert.equal(await addFigures(sql, 'someone-else', id, 'auto', found), 0);
-    assert.equal(await addFigures(sql, u, id, 'auto', found), 1); // page 9 is past the end
-    const [one] = await listFigures(sql, u, id);
+    assert.equal(await addFigures(sql, id, 'auto', found), 1); // page 9 is past the end
+    const [one] = await listFigures(sql, id);
     assert.deepEqual([one.pageNo, one.x, one.w, one.kept], [1, 0.123, 0.3, false]);
-    assert.equal(await updateFigure(sql, 'someone-else', one.id, { kept: false }), false);
-    assert.equal(await updateFigure(sql, u, one.id, { kept: false, caption: 'A neuron' }), true);
-    assert.equal(await addFigures(sql, u, id, 'auto', found), 0);
-    assert.deepEqual((await listFigures(sql, u, id)).map(f => [f.kept, f.caption]), [[false, 'A neuron']]);
-    assert.equal(await addFigures(sql, u, id, 'drawn', found.slice(0, 1)), 1);
-    assert.equal((await listFigures(sql, u, id))[0].kept, true);
-    assert.deepEqual(await listFigures(sql, 'someone-else', id), []);
+    assert.equal(await updateFigure(sql, one.id, { kept: false, caption: 'A neuron' }), true);
+    assert.equal(await addFigures(sql, id, 'auto', found), 0);
+    assert.deepEqual((await listFigures(sql, id)).map(f => [f.kept, f.caption]), [[false, 'A neuron']]);
+    assert.equal(await addFigures(sql, id, 'drawn', found.slice(0, 1)), 1);
+    assert.equal((await listFigures(sql, id))[0].kept, true);
   } finally {
     await client.query('rollback').catch(() => undefined);
     client.release();

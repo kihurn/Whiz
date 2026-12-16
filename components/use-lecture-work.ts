@@ -14,18 +14,18 @@ export type Reading = { phase: 'idle' } | { phase: 'reading'; title: string; lab
 
 const IDLE: Reading = { phase: 'idle' };
 
-// Development only: no Blob token, so the file goes through our own route and local storage.
-function sendToLocal(path: string, file: File, onPercent: (n: number) => void): Promise<string> {
+// Sends the PDF through our own server route (local storage in dev, or proxy fallback when Blob PUT is blocked in preview).
+function sendViaRoute(url: string, path: string, file: File, onPercent: (n: number) => void): Promise<string> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api/notes/upload-dev?name=${encodeURIComponent(path.split('/').pop()!)}`);
+    xhr.open('POST', `${url}?name=${encodeURIComponent(path.split('/').pop()!)}`);
     xhr.setRequestHeader('Content-Type', 'application/pdf');
     xhr.upload.onprogress = e => e.lengthComputable && onPercent((e.loaded / e.total) * 100);
     xhr.onerror = () => reject(new Error('network'));
     xhr.onload = () => {
       const body = (() => { try { return JSON.parse(xhr.responseText) as { pathname?: string; error?: string }; } catch { return {}; } })();
       if (xhr.status === 200 && body.pathname) resolve(body.pathname);
-      else reject(new Error(body.error ?? 'upload'));
+      else reject(new Error(body.error ?? `Upload failed (${xhr.status}).`));
     };
     xhr.send(file);
   });
@@ -78,7 +78,8 @@ export function useLectureWork() {
     if (!check.ok) return dispatch({ type: 'rejected', code: check.code, message: check.message });
     busy.current = true;
     let pages: number;
-    try { pages = await countPages(file); } catch {
+    try { pages = await countPages(file); } catch (e) {
+      console.error('countPages failed', e);
       busy.current = false;
       return dispatch({ type: 'rejected', code: 'unreadable', message: UNREADABLE });
     }
@@ -88,13 +89,20 @@ export function useLectureWork() {
       const onPercent = (n: number) => dispatch({ type: 'progress', percent: n });
       let pathname: string;
       if (info.viaBlob) {
-        const { upload: toBlob } = await import('@vercel/blob/client');
-        pathname = (await toBlob(path, file, {
-          access: 'private', handleUploadUrl: '/api/notes/upload', contentType: 'application/pdf',
-          clientPayload: JSON.stringify({ bytes: file.size }), multipart: file.size > 8 * 1024 * 1024,
-          onUploadProgress: e => onPercent(e.percentage),
-        })).pathname;
-      } else pathname = await sendToLocal(path, file, onPercent);
+        try {
+          const { upload: toBlob } = await import('@vercel/blob/client');
+          pathname = (await toBlob(path, file, {
+            access: 'private', handleUploadUrl: '/api/notes/upload', contentType: 'application/pdf',
+            clientPayload: JSON.stringify({ bytes: file.size }), multipart: file.size > 8 * 1024 * 1024,
+            onUploadProgress: e => onPercent(e.percentage),
+          })).pathname;
+        } catch (blobErr) {
+          const msg = (blobErr as Error).message || '';
+          if (codeForMessage(msg)) throw blobErr;
+          console.warn('Direct Blob upload fell back to proxy route:', msg);
+          pathname = await sendViaRoute('/api/notes/upload-proxy', path, file, onPercent);
+        }
+      } else pathname = await sendViaRoute('/api/notes/upload-dev', path, file, onPercent);
       dispatch({ type: 'saving' });
       const done = await finalizeUpload({ subjectId, blobPath: pathname, fileName: file.name, pages });
       if (!done.ok) {

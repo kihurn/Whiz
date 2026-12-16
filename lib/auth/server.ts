@@ -10,7 +10,7 @@ import { isOwnerEmail } from '../owner.ts';
 export function auth() {
   return createNeonAuth({
     baseUrl: process.env.NEON_AUTH_BASE_URL!,
-    cookies: { secret: process.env.NEON_AUTH_COOKIE_SECRET! },
+    cookies: { secret: process.env.NEON_AUTH_COOKIE_SECRET!, sameSite: 'none' },
   });
 }
 
@@ -34,7 +34,7 @@ export async function endSession() {
   }
   const store = await cookies();
   for (const { name } of store.getAll()) {
-    if (name.startsWith('__Secure-neon-auth')) store.set(name, '', { maxAge: 0, path: '/', secure: true });
+    if (name.startsWith('__Secure-neon-auth')) store.set(name, '', { maxAge: 0, path: '/', secure: true, sameSite: 'none' });
   }
 }
 

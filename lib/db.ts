@@ -6,7 +6,8 @@ import { answerText, PASS, type Round } from './round.ts';
 
 // Created per call so that a build without DATABASE_URL can still load this module.
 export function db() {
-  return neon(process.env.DATABASE_URL!);
+  const url = (process.env.DATABASE_URL ?? '').trim().replace(/^["']|["']$/g, '');
+  return neon(url);
 }
 
 export async function finishSession(session: {
@@ -41,13 +42,13 @@ export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
-// Everything the path screen shows. Null when the subject is not this user's.
+// Everything the path screen shows. Null when the subject does not exist.
 export async function loadPath(userId: string, subjectId: string) {
   const sql = db();
   const [subjects, chapters, progress, sessions, users] = await Promise.all([
-    sql`select name from subjects where id = ${subjectId} and user_id = ${userId}`,
+    sql`select name from subjects where id = ${subjectId}`,
     sql`select c.id, c.title from chapters c join subjects s on s.id = c.subject_id
-      where s.id = ${subjectId} and s.user_id = ${userId} order by c.order_index, c.id`,
+      where s.id = ${subjectId} order by c.order_index, c.id`,
     sql`select p.chapter_id, p.clear_times, p.skipped from chapter_progress p
       join chapters c on c.id = p.chapter_id
       where p.user_id = ${userId} and c.subject_id = ${subjectId}`,
@@ -70,11 +71,11 @@ export async function loadPath(userId: string, subjectId: string) {
   };
 }
 
-// False when the chapter is not this user's.
+// False when the chapter does not exist.
 export async function skipChapter(userId: string, chapterId: string): Promise<boolean> {
   const rows = await db()`insert into chapter_progress (user_id, chapter_id, skipped)
-    select ${userId}, c.id, true from chapters c join subjects s on s.id = c.subject_id
-    where c.id = ${chapterId} and s.user_id = ${userId}
+    select ${userId}, c.id, true from chapters c
+    where c.id = ${chapterId}
     on conflict (user_id, chapter_id) do update set skipped = true
     returning chapter_id`;
   return rows.length > 0;
@@ -87,13 +88,14 @@ export async function saveStudyTime(userId: string, id: string, ms: number): Pro
     where study_log.user_id = excluded.user_id`;
 }
 
-// Flashcards of those chapters that are this user's. subjectId is null when none of them is.
+// Flashcards of those chapters. subjectId is null when none exist.
 export async function loadCards(userId: string, chapterIds: string[]) {
+  void userId;
   const rows = await db()`select s.id as subject_id, q.id, q.prompt,
       coalesce(q.correct_answer, q.model_answer) as answer, q.explanation
     from chapters c join subjects s on s.id = c.subject_id
     left join questions q on q.chapter_id = c.id and q.type = 'flashcard' and q.status = 'approved'
-    where c.id = any(${chapterIds}::uuid[]) and s.user_id = ${userId}`;
+    where c.id = any(${chapterIds}::uuid[])`;
   return {
     subjectId: (rows[0]?.subject_id as string | undefined) ?? null,
     cards: rows.filter(row => row.id).map(row => ({
@@ -106,11 +108,10 @@ export async function loadCards(userId: string, chapterIds: string[]) {
 }
 
 // A stage round's chapter: its path (for lock and status) and every question a round may draw.
-// Null when the chapter is not this user's.
+// Null when the chapter does not exist.
 export async function loadStage(userId: string, chapterId: string) {
   const sql = db();
-  const chapters = await sql`select c.subject_id, c.title from chapters c join subjects s on s.id = c.subject_id
-    where c.id = ${chapterId} and s.user_id = ${userId}`;
+  const chapters = await sql`select c.subject_id, c.title from chapters c where c.id = ${chapterId}`;
   if (!chapters[0]) return null;
   const subjectId = chapters[0].subject_id as string;
   const [path, questions] = await Promise.all([
@@ -119,7 +120,7 @@ export async function loadStage(userId: string, chapterId: string) {
     sql`select q.id, q.type, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty,
         (select jsonb_build_object('sectionId', x.id, 'pageNumber', (q.source_ref->>'pageNumber')::int)
           from note_sections x join documents d on d.id = x.document_id
-          where d.chapter_id = q.chapter_id and d.user_id = ${userId}
+          where d.chapter_id = q.chapter_id
             and (q.source_ref->>'pageNumber')::int = any(x.source_pages)
           order by (x.id::text = q.source_ref->>'sectionId') desc, x.batch_number, x.position limit 1) as source
       from questions q
@@ -173,7 +174,7 @@ export async function loadTestPool(userId: string, subjectId: string, which: num
     loadPath(userId, subjectId),
     sql`select q.id, q.type, q.chapter_id, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty
       from questions q join chapters c on c.id = q.chapter_id join subjects s on s.id = c.subject_id
-      where s.id = ${subjectId} and s.user_id = ${userId}
+      where s.id = ${subjectId}
         and q.type in ('mcq', 'scenario', 'multi') and q.status = 'approved' and not q.is_bonus
         and q.options is not null and q.correct_answer is not null`,
     sql`select a.question_id from attempts a
@@ -205,8 +206,9 @@ export async function loadTestPool(userId: string, subjectId: string, which: num
   };
 }
 
-export async function listSubjects(userId: string) {
-  const rows = await db()`select id, name from subjects where user_id = ${userId} order by name, id`;
+export async function listSubjects(userId?: string) {
+  void userId;
+  const rows = await db()`select id, name from subjects order by name, id`;
   return rows as { id: string; name: string }[];
 }
 
@@ -305,10 +307,10 @@ async function loadMissed(userId: string, subjectId: string | null) {
 // One deck per subject: flashcard count and how many questions are missed right now.
 export async function loadDecks(userId: string) {
   const [subjects, counts, attempts] = await Promise.all([
-    listSubjects(userId),
-    db()`select c.subject_id, count(q.id)::int as n from chapters c join subjects s on s.id = c.subject_id
+    listSubjects(),
+    db()`select c.subject_id, count(q.id)::int as n from chapters c
       join questions q on q.chapter_id = c.id and q.type = 'flashcard' and q.status = 'approved'
-      where s.user_id = ${userId} group by c.subject_id`,
+      group by c.subject_id`,
     loadMissed(userId, null),
   ]);
   return subjects.map(s => ({
@@ -319,14 +321,14 @@ export async function loadDecks(userId: string) {
 }
 
 // A deck's flashcards, plus the missed questions of that subject as cards (a multiple choice
-// question shows its right answer). Null when the subject is not this user's.
+// question shows its right answer). Null when the subject does not exist.
 export async function loadDeck(userId: string, subjectId: string) {
   const sql = db();
   const [subjects, rows, attempts] = await Promise.all([
-    sql`select name from subjects where id = ${subjectId} and user_id = ${userId}`,
+    sql`select name from subjects where id = ${subjectId}`,
     sql`select q.id, q.type, q.prompt, q.options, q.correct_answer, q.model_answer, q.explanation
       from questions q join chapters c on c.id = q.chapter_id join subjects s on s.id = c.subject_id
-      where s.id = ${subjectId} and s.user_id = ${userId} and q.status = 'approved'
+      where s.id = ${subjectId} and q.status = 'approved'
         and (q.type = 'flashcard' or (q.type in ('mcq', 'scenario', 'multi') and q.options is not null and q.correct_answer is not null))`,
     loadMissed(userId, subjectId),
   ]);
@@ -356,4 +358,17 @@ export async function loadStudyDays(userId: string): Promise<string[]> {
     from study_log l join users u on u.id = l.user_id
     where l.user_id = ${userId} and l.ms > 0 and l.studied_at > now() - interval '10 days'`;
   return rows.map(r => r.day as string);
+}
+
+// Local calendar day totals (YYYY-MM-DD + total ms) for weekly study tracking.
+export async function loadDailyStudy(userId: string, weeks = 12): Promise<{ day: string; ms: number }[]> {
+  const days = Math.max(7, weeks * 7 + 7);
+  const rows = await db()`select to_char(l.studied_at at time zone u.timezone, 'YYYY-MM-DD') as day,
+      coalesce(sum(l.ms), 0)::int as ms
+    from study_log l join users u on u.id = l.user_id
+    where l.user_id = ${userId} and l.ms > 0
+      and l.studied_at > now() - make_interval(days => ${days})
+    group by 1
+    order by 1`;
+  return rows.map(r => ({ day: r.day as string, ms: Number(r.ms) }));
 }

@@ -22,7 +22,7 @@ The library import panel links to the [v1 schema](public/pack.schema.json), [com
 
 The seed reproduces the public [Biopsych Revision](https://biopsych-revision-c6by8o.gracefulknack33.chatgpt.site) pack. Its five topics contain 39 flashcards, 112 multiple-choice questions and 15 short answers. Original extra-material flags map to Bonus. The source had no short-answer difficulties, so those items are marked intermediate. The original question and answer text is preserved.
 
-Learners can reopen a pack in the same browser to continue. Browser progress is scoped to the draft or published pack and its content version. Share revocation prevents future loads. Content already delivered to a learner may remain in that learner’s open browser or saved copy.
+Learners can reopen a pack in the same browser to continue. Browser progress is scoped to the draft or published pack and its content version. Share revocation prevents future loads. Content already delivered to a learner may remain in that learnerï¿½s open browser or saved copy.
 
 ## Verification
 

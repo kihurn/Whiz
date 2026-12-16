@@ -10,8 +10,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const user = await getAllowedUser();
   if (!user) return new Response(null, { status: 401 });
   const { id } = await params;
-  const doc = isUuid(id) ? await loadDocument(user.id, id) : null;
-  if (!doc) return new Response(null, { status: 404 }); // someone else's lecture looks the same as none
+  const doc = isUuid(id) ? await loadDocument(id) : null;
+  if (!doc) return new Response(null, { status: 404 });
 
   const etag = `"${doc.hash}"`;
   const headers: Record<string, string> = {

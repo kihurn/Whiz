@@ -59,12 +59,10 @@ test('owner only: edit and remove a live question', { skip: !url && 'DATABASE_UR
       values ($1, 'g', 'flashcard', 'front', 'back', 2, 'generated') returning id`, [c.id]);
     const [doc, id] = [d.id as string, q.id as string];
     const edit = { prompt: 'new', explanation: '', difficulty: 2, options: null, answer: 'back' };
-    assert.equal(await saveQuestion(sql, 'someone-else', id, edit), false);
-    assert.equal(await saveQuestion(sql, u, id, edit), true);
-    assert.deepEqual((await listQuestions(sql, u, doc)).map(x => x.prompt), ['new']);
-    assert.equal(await hideQuestion(sql, 'someone-else', id), false);
-    assert.equal(await hideQuestion(sql, u, id), true);
-    assert.deepEqual(await listQuestions(sql, u, doc), []);
+    assert.equal(await saveQuestion(sql, id, edit), true);
+    assert.deepEqual((await listQuestions(sql, doc)).map(x => x.prompt), ['new']);
+    assert.equal(await hideQuestion(sql, id), true);
+    assert.deepEqual(await listQuestions(sql, doc), []);
   } finally {
     await client.query('rollback').catch(() => undefined);
     client.release();

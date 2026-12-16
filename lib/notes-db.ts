@@ -3,19 +3,20 @@ import { db, saveUser } from './db';
 import type { PageKind } from './note-quality';
 import { readLinks, type PageLink } from './page-links';
 
-// Every query is scoped by the signed-in user's id.
+// Shared study library: subjects, documents, and pages are shared across all allowed users.
+// user_id on subjects/documents records who added them; callers check session / owner permissions.
 
-export async function usedBytes(userId: string): Promise<number> {
-  const rows = await db()`select coalesce(sum(bytes), 0)::float8 as n from documents where user_id = ${userId}`;
+export async function usedBytes(): Promise<number> {
+  const rows = await db()`select coalesce(sum(bytes), 0)::float8 as n from documents where blob_path not like 'imported:%'`;
   return Number(rows[0].n);
 }
 
-// Null when the user already has a subject of that name (any capitalisation).
+// Null when the shared library already has a subject of that name (any capitalisation).
 export async function createSubjectRow(userId: string, name: string): Promise<string | null> {
   await saveUser(userId, null);
   const rows = await db()`insert into subjects (user_id, name)
     select ${userId}, ${name}
-    where not exists (select 1 from subjects where user_id = ${userId} and lower(name) = lower(${name}))
+    where not exists (select 1 from subjects where lower(name) = lower(${name}))
     returning id`;
   return (rows[0]?.id as string | undefined) ?? null;
 }
@@ -24,13 +25,14 @@ export type NewDocument = { userId: string; subjectId: string; title: string; bl
 
 // One statement: the document and its stage (chapter, last in the subject) appear together or not at all.
 export async function addDocument(d: NewDocument) {
+  await saveUser(d.userId, null);
   const chapterId = crypto.randomUUID();
   const sql = db();
-  const rows = await sql`with s as (select id from subjects where id = ${d.subjectId} and user_id = ${d.userId}),
+  const rows = await sql`with s as (select id from subjects where id = ${d.subjectId}),
     doc as (
       insert into documents (user_id, subject_id, chapter_id, title, blob_path, file_hash, pages, bytes)
       select ${d.userId}, s.id, ${chapterId}::uuid, ${d.title}, ${d.blobPath}, ${d.hash}, ${d.pages}, ${d.bytes} from s
-      on conflict (user_id, file_hash) do nothing
+      on conflict (file_hash) do nothing
       returning id
     ),
     ch as (
@@ -42,23 +44,33 @@ export async function addDocument(d: NewDocument) {
     select (select id from doc) as document_id, (select id from ch) as chapter_id, (select count(*) from s)::int as subjects`;
   if (rows[0].document_id) return { status: 'created' as const, documentId: rows[0].document_id as string, chapterId };
   if (!rows[0].subjects) return { status: 'no-subject' as const };
-  const [existing] = await sql`select id, title, blob_path from documents where user_id = ${d.userId} and file_hash = ${d.hash}`;
+  const [existing] = await sql`select id, title, blob_path from documents where file_hash = ${d.hash}`;
   return { status: 'duplicate' as const, id: existing.id as string, title: existing.title as string, blobPath: existing.blob_path as string };
 }
 
-// Null when the lecture is not this user's.
-export async function loadDocument(userId: string, id: string) {
-  const rows = await db()`select id, blob_path, bytes::float8 as bytes, file_hash, title from documents where id = ${id} and user_id = ${userId}`;
+// Null when the lecture does not exist.
+export async function loadDocument(id: string) {
+  const rows = await db()`select id, subject_id, blob_path, bytes::float8 as bytes, file_hash, title from documents where id = ${id}`;
   const r = rows[0];
-  return r ? { id: r.id as string, blobPath: r.blob_path as string, bytes: Number(r.bytes), hash: r.file_hash as string, title: r.title as string } : null;
+  if (!r) return null;
+  const blobPath = r.blob_path as string;
+  return {
+    id: r.id as string,
+    subjectId: r.subject_id as string,
+    blobPath,
+    hasPdf: !blobPath.startsWith('imported:'),
+    bytes: Number(r.bytes),
+    hash: r.file_hash as string,
+    title: r.title as string,
+  };
 }
 
 export type SavedPageRow = { pageNo: number; text: string; source: 'layer' | 'ocr'; quality: number; kind: PageKind; links: PageLink[] };
 
-// Saves page text for one of this user's lectures. A page the owner edited (or the AI read) is never overwritten.
-// Returns how many rows were written; 0 when the lecture is not this user's.
-export async function savePages(userId: string, documentId: string, pages: SavedPageRow[]): Promise<number> {
-  const rows = await db()`with d as (select id from documents where id = ${documentId} and user_id = ${userId}),
+// Saves page text for a shared lecture. A page the owner edited (or the AI read) is never overwritten.
+// Returns how many rows were written; 0 when the lecture does not exist.
+export async function savePages(documentId: string, pages: SavedPageRow[]): Promise<number> {
+  const rows = await db()`with d as (select id from documents where id = ${documentId}),
     w as (
       insert into note_pages (document_id, page_no, text, source, quality, kind, links)
       select d.id, (p->>'pageNo')::int, p->>'text', p->>'source', (p->>'quality')::real, p->>'kind', p->'links'
@@ -72,30 +84,30 @@ export async function savePages(userId: string, documentId: string, pages: Saved
   return rows[0].n as number;
 }
 
-export async function documentPages(userId: string, documentId: string): Promise<number | null> {
-  const rows = await db()`select pages from documents where id = ${documentId} and user_id = ${userId}`;
+export async function documentPages(documentId: string): Promise<number | null> {
+  const rows = await db()`select pages from documents where id = ${documentId}`;
   return rows[0] ? (rows[0].pages as number) : null;
 }
 
-// Lectures whose reading did not finish. documents.reviewed means "read to the end".
-export async function unreadDocuments(userId: string) {
+// Shared lectures whose reading did not finish. documents.reviewed means "read to the end".
+export async function unreadDocuments() {
   const rows = await db()`select d.id, d.title, d.pages from documents d
-    where d.user_id = ${userId} and (not d.reviewed or (select count(*) from note_pages n where n.document_id = d.id) < d.pages)
+    where not d.reviewed or (select count(*) from note_pages n where n.document_id = d.id) < d.pages
     order by d.created_at`;
   return rows.map(r => ({ id: r.id as string, title: r.title as string, pages: r.pages as number }));
 }
 
 export type StageNotes = { chapterId: string; title: string; doc: { id: string; pages: number; saved: number; flagged: number; reviewed: boolean; ready: boolean } | null };
 
-// The subject's stages, each with its lecture if it has one. Null when the subject is not this user's.
-export async function subjectStages(userId: string, subjectId: string) {
+// The subject's stages, each with its lecture if it has one. Null when the subject does not exist.
+export async function subjectStages(subjectId: string) {
   const sql = db();
-  const [subject] = await sql`select name from subjects where id = ${subjectId} and user_id = ${userId}`;
+  const [subject] = await sql`select name from subjects where id = ${subjectId}`;
   if (!subject) return null;
   const rows = await sql`select c.id as chapter_id, c.title, d.id as doc_id, d.pages, d.reviewed, exists (select 1 from note_sections x where x.document_id = d.id) as ready,
       (select count(*) from note_pages n where n.document_id = d.id)::int as saved,
       (select count(*) from note_pages n where n.document_id = d.id and n.source in ('layer', 'ocr') and n.quality < 0.5)::int as flagged
-    from chapters c left join documents d on d.chapter_id = c.id and d.user_id = ${userId}
+    from chapters c left join documents d on d.chapter_id = c.id
     where c.subject_id = ${subjectId} order by c.order_index`;
   const stages: StageNotes[] = rows.map(r => ({
     chapterId: r.chapter_id as string, title: r.title as string,
@@ -104,39 +116,46 @@ export async function subjectStages(userId: string, subjectId: string) {
   return { name: subject.name as string, stages };
 }
 
-export type SourceRow = { id: string; title: string; pages: number; saved: number; flagged: number; reviewed: boolean; ready: boolean; bytes: number };
+export type SourceRow = { id: string; title: string; pages: number; saved: number; flagged: number; reviewed: boolean; ready: boolean; bytes: number; hasPdf: boolean };
 
-export async function subjectSources(userId: string, subjectId: string) {
+export async function subjectSources(subjectId: string) {
   const sql = db();
-  const [subject] = await sql`select name from subjects where id = ${subjectId} and user_id = ${userId}`;
+  const [subject] = await sql`select name from subjects where id = ${subjectId}`;
   if (!subject) return null;
-  const rows = await sql`select d.id, d.title, d.pages, d.reviewed, d.bytes::float8 as bytes, exists (select 1 from note_sections x where x.document_id = d.id) as ready,
+  const rows = await sql`select d.id, d.title, d.pages, d.reviewed, d.bytes::float8 as bytes, d.blob_path,
+      exists (select 1 from note_sections x where x.document_id = d.id) as ready,
       (select count(*) from note_pages n where n.document_id = d.id)::int as saved,
       (select count(*) from note_pages n where n.document_id = d.id and n.source in ('layer', 'ocr') and n.quality < 0.5)::int as flagged
-    from documents d where d.subject_id = ${subjectId} and d.user_id = ${userId} order by d.created_at`;
+    from documents d where d.subject_id = ${subjectId} order by d.created_at`;
   const sources: SourceRow[] = rows.map(r => ({
     id: r.id as string, title: r.title as string, pages: r.pages as number, saved: r.saved as number,
     flagged: r.flagged as number, reviewed: r.reviewed as boolean, ready: r.ready as boolean, bytes: Number(r.bytes),
+    hasPdf: !(r.blob_path as string).startsWith('imported:'),
   }));
   return { name: subject.name as string, sources };
 }
 
 export type NotePageRow = { pageNo: number; text: string; source: 'layer' | 'ocr' | 'ai' | 'edited'; quality: number; kind: PageKind; links: PageLink[] };
 
-// One lecture with its saved page text. Null when it is not this user's.
-export async function documentWithPages(userId: string, documentId: string) {
+// One lecture with its saved page text. Null when it does not exist.
+export async function documentWithPages(documentId: string) {
   const sql = db();
-  const [d] = await sql`select d.id, d.title, d.pages, d.reviewed, d.subject_id, s.name as subject_name
-    from documents d join subjects s on s.id = d.subject_id where d.id = ${documentId} and d.user_id = ${userId}`;
+  const [d] = await sql`select d.id, d.title, d.pages, d.reviewed, d.subject_id, d.chapter_id, d.blob_path, s.name as subject_name
+    from documents d join subjects s on s.id = d.subject_id where d.id = ${documentId}`;
   if (!d) return null;
   const rows = await sql`select page_no, text, source, quality, kind, links from note_pages where document_id = ${documentId} order by page_no`;
   const pages: NotePageRow[] = rows.map(r => ({ pageNo: r.page_no as number, text: r.text as string, source: r.source as NotePageRow['source'], quality: Number(r.quality), kind: r.kind as PageKind, links: readLinks(r.links) }));
-  return { id: d.id as string, title: d.title as string, pages: d.pages as number, reviewed: d.reviewed as boolean, subjectId: d.subject_id as string, subjectName: d.subject_name as string, saved: pages };
+  return {
+    id: d.id as string, title: d.title as string, pages: d.pages as number, reviewed: d.reviewed as boolean,
+    subjectId: d.subject_id as string, chapterId: (d.chapter_id as string | null) ?? null,
+    hasPdf: !(d.blob_path as string).startsWith('imported:'),
+    subjectName: d.subject_name as string, saved: pages,
+  };
 }
 
-// The owner's edit of one page. False when the lecture is not this user's.
-export async function saveEditedText(userId: string, documentId: string, pageNo: number, text: string): Promise<boolean> {
-  const rows = await db()`with d as (select id from documents where id = ${documentId} and user_id = ${userId} and ${pageNo} <= pages),
+// The owner's edit of one page. False when the lecture does not exist.
+export async function saveEditedText(documentId: string, pageNo: number, text: string): Promise<boolean> {
+  const rows = await db()`with d as (select id from documents where id = ${documentId} and ${pageNo} <= pages),
     w as (
       insert into note_pages (document_id, page_no, text, source, quality)
       select d.id, ${pageNo}, ${text}, 'edited', 1 from d
@@ -148,8 +167,8 @@ export async function saveEditedText(userId: string, documentId: string, pageNo:
 }
 
 // The browser has read every page, OCR included: the notes may be written. False while pages are missing.
-export async function finishReading(userId: string, documentId: string): Promise<boolean> {
-  const rows = await db()`update documents d set reviewed = true where d.id = ${documentId} and d.user_id = ${userId}
+export async function finishReading(documentId: string): Promise<boolean> {
+  const rows = await db()`update documents d set reviewed = true where d.id = ${documentId}
     and (select count(*) from note_pages n where n.document_id = d.id) >= d.pages returning d.id`;
   return rows.length > 0;
 }

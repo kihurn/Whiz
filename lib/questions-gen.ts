@@ -66,6 +66,9 @@ export function checkQuestion(q: RawQuestion, source: string): string[] {
   if (clue.length) reasons.push(`A word of the question appears only in the correct option: ${clue.join(', ')}`);
   const unknown = missing([...correct, q.explanation], source);
   if (unknown.length) reasons.push(`Not found in the notes section: ${unknown.slice(0, 8).join(', ')}`);
+  if (/\b(?:front|rest)\s+part\s+of\s+the\s+tube\b/i.test(q.stem) || (/\bthe\s+tube\b/i.test(q.stem) && !/\bneural\s+tube\b/i.test(q.stem))) {
+    reasons.push('Question stem uses ambiguous "the tube" instead of naming the exact structure (e.g., neural tube).');
+  }
   return reasons;
 }
 
@@ -81,6 +84,7 @@ export function checkCard(c: RawCard, source: string): string[] {
 const SYSTEM = `You write tough, fair exam questions and flashcards from one section of study notes.
 Rules:
 - Use only what the section says. Add no facts, names or numbers of your own.
+- Make every question stem 100% self-contained without looking at the notes: explicitly name the exact anatomical structure, cell type, molecule, or process (for example, write "the neural tube", never vague shorthand like "the tube", "the structure", or "the process").
 - Every question has exactly 4 options. All 4 are about the same length (within 15%) and the same grammatical shape: same opening, same punctuation.
 - Every wrong option is a realistic misconception that uses terminology of the same topic. No silly or obviously wrong options.
 - Never repeat a word of the question in the correct option unless a wrong option uses it too.
@@ -89,7 +93,7 @@ Rules:
 - correct lists the positions of the correct options, counted from 0.
 - difficulty "easy": definition or recognition. "medium": a two-step mechanism or a comparison. "hard": application, scenario or select all.
 - explanation: one or two sentences saying why, in the words of the section.
-- Flashcards: one short question on the front, a short answer on the back.`;
+- Flashcards: one short, self-contained question on the front, a short answer on the back.`;
 
 const object = (properties: Record<string, Schema>): Schema => ({ type: 'object', properties, required: Object.keys(properties) });
 const str: Schema = { type: 'string' };
@@ -156,9 +160,9 @@ export function questionsHandler(sql: Exec, send: typeof chat = chat): Handler {
   return async (job, batchNumber) => {
     const id = (job.params.sections as string[])[batchNumber - 1];
     const [row] = await sql(
-      `select s.id, s.heading, s.body, s.source_pages from note_sections s join documents d on d.id = s.document_id
-       where s.id = $1 and d.id = $2 and d.user_id = $3`,
-      [id, job.documentId, job.userId],
+      `select s.id, s.heading, s.body, s.source_pages from note_sections s
+       where s.id = $1 and s.document_id = $2`,
+      [id, job.documentId],
     );
     if (!row) return { questions: [], dropped: [] }; // the notes were written again since the job started
     const section: Section = { id: row.id as string, heading: row.heading as string, body: row.body as Partial<Body>, sourcePages: row.source_pages as number[] };
@@ -182,12 +186,12 @@ export function questionsHandler(sql: Exec, send: typeof chat = chat): Handler {
 }
 
 // The sections a new job works through, fixed at its start. Empty when the lecture has no stage.
-export async function planQuestions(sql: Exec, userId: string, documentId: string): Promise<string[]> {
+export async function planQuestions(sql: Exec, documentId: string): Promise<string[]> {
   const rows = await sql(
     `select s.id from note_sections s join documents d on d.id = s.document_id
-     where d.id = $1 and d.user_id = $2 and d.chapter_id is not null
+     where d.id = $1 and d.chapter_id is not null
      order by s.batch_number, s.position`,
-    [documentId, userId],
+    [documentId],
   );
   return rows.map(r => r.id as string);
 }

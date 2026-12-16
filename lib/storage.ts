@@ -7,7 +7,7 @@ export type { Storage };
 
 // Private Blob store. The token is read per call so a build without it still loads this module.
 function blobStorage(): Storage {
-  const token = () => process.env.BLOB_READ_WRITE_TOKEN!;
+  const token = () => (process.env.BLOB_READ_WRITE_TOKEN ?? '').trim().replace(/^["']|["']$/g, '');
   return {
     async put(path, body) {
       await put(path, body, { access: 'private', contentType: 'application/pdf', addRandomSuffix: false, allowOverwrite: false, token: token() });
