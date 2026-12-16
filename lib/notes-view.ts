@@ -1,29 +1,9 @@
 // What the notes screens show, worked out from saved page text. Pure: runs under node --test.
-import { checkPage, repeatedLines, stripRepeated, type PageKind, type PageReason } from './note-quality.ts';
+import { checkPage, type PageKind, type PageReason } from './note-quality.ts';
 import { isFlagged } from './notes-read.ts';
 
-const TITLE_MAX = 60;
-const PILL_MAX = 22;
 // A number with a unit or a percent sign.
 const MEASURE = /\d\s*(?:%|°C|(?:kg|mg|µg|g|km|cm|mm|µm|nm|mL|ml|L|ms|Hz|kHz|mV|years?|months?|weeks?|days?|hours?|billion|million|thousand)(?!\p{L}))/u;
-
-const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '').trimEnd() || s.slice(0, max - 1)}…`);
-
-// First line that is not a running header, or "Page N".
-export function pageTitle(text: string, pageNo: number, boilerplate: string[] = []): string {
-  for (const line of stripRepeated(text, boilerplate).split('\n')) {
-    if (/[\p{L}\p{N}]/u.test(line)) return cut(line, TITLE_MAX);
-  }
-  return `Page ${pageNo}`;
-}
-
-export const pillLabel = (title: string) => cut(title, PILL_MAX);
-
-// One title per page, with the lines that repeat on most pages ignored.
-export function pageTitles(texts: string[]): string[] {
-  const boilerplate = repeatedLines(texts);
-  return texts.map((t, i) => pageTitle(t, i + 1, boilerplate));
-}
 
 export type ChipKind = 'clean' | 'check' | 'edited' | 'ai' | 'picture' | 'video' | 'little';
 export const CHIP_WORD: Record<ChipKind, string> = {
@@ -67,13 +47,6 @@ export type DocStatus = 'unread' | 'review' | 'reviewed';
 export function docStatus(d: { pages: number; saved: number; reviewed: boolean }): DocStatus {
   if (d.saved < d.pages) return 'unread';
   return d.reviewed ? 'reviewed' : 'review';
-}
-
-// Which section is under the bar: the last one whose top has passed the line, else the first.
-export function activeIndex(tops: number[], line: number): number {
-  let at = 0;
-  tops.forEach((top, i) => { if (top <= line) at = i; });
-  return at;
 }
 
 // Each picture goes with the first section written from its page; a picture of a page no section uses is not shown.

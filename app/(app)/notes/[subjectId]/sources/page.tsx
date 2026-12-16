@@ -25,7 +25,7 @@ export default async function ManageSources({ params }: { params: Promise<{ subj
       </div>
       <div>
         <h1>Manage sources</h1>
-        <p className="sub text-sm">Your lecture PDFs, their text, and storage.</p>
+        <p className="sub text-sm">Your lecture PDFs, their notes, and storage.</p>
       </div>
       <SourceList subjectId={subjectId} sources={data.sources} meter={meter} jobs={jobs} />
     </main>

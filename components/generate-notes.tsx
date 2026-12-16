@@ -25,6 +25,7 @@ export function GenerateNotes({ documentId, draftHref, job: first }: { documentI
   const [job, setJob] = useState<State | undefined>(first);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const [hidden, setHidden] = useState(false); // only the progress line: the job keeps running while this is mounted
   const running = useRef(false);
   const id = job?.id;
   const live = open(job);
@@ -67,16 +68,18 @@ export function GenerateNotes({ documentId, draftHref, job: first }: { documentI
   return (
     <span className="mt-2 flex flex-col items-start gap-1">
       {!live && <button type="button" className="btn small" disabled={busy} onClick={() => void start()}>{busy ? 'Starting…' : job?.status === 'done' ? 'Generate notes again' : 'Generate notes'}</button>}
-      {job && live && (
+      {job && live && hidden && <button type="button" className="link" onClick={() => setHidden(false)}>Show notes progress</button>}
+      {job && live && !hidden && (
         <>
           <span className="pbar w-full" role="progressbar" aria-label="Writing notes" aria-valuemin={0} aria-valuemax={job.total} aria-valuenow={job.done}><i style={{ width: `${(job.done / Math.max(1, job.total)) * 100}%` }} /></span>
           <span className="sub text-sm" role="status">
             {job.status === 'paused' ? `Paused at ${job.done} of ${job.total}. ${PAUSED[job.pauseReason ?? ''] ?? 'Press Resume to continue.'}` : `Writing draft notes: ${job.done} of ${job.total} parts done. Keep this page open.`}
           </span>
           {job.status === 'paused' && <button type="button" className="btn small" onClick={() => void resume()}>Resume</button>}
+          <button type="button" className="link" onClick={() => setHidden(true)}>Hide</button>
         </>
       )}
-      {job?.status === 'done' && <Link className="link" href={draftHref}>Check and approve the notes</Link>}
+      {job?.status === 'done' && <Link className="link" href={draftHref}>Check the draft notes</Link>}
       {job?.status === 'failed' && <span className="sub text-sm" role="status">The notes stopped at {job.done} of {job.total} parts. You can start again.</span>}
       {problem && <span className="sub text-sm" role="alert">{problem}</span>}
     </span>

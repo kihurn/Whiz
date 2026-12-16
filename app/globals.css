@@ -306,15 +306,7 @@
   .errcard { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 18px; text-align: center; border: 2px solid var(--border-default); border-radius: var(--radius); background: var(--bg-surface); box-shadow: 0 5px 0 var(--border-lip); }
   .errcard b { font: 800 1.1rem var(--font-display); }
   .errcard .btn { margin-top: 10px; }
-  .seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: var(--bg-surface-subtle); }
-  .seg2 button { min-height: 44px; border: 0; border-radius: 10px; background: none; font: 800 .95rem var(--font-display); color: var(--ink-secondary); }
-  .seg2 button[aria-selected='true'] { background: var(--bg-surface); color: var(--ink-primary); box-shadow: 0 2px 0 var(--border-lip); }
-  .seg2 button:focus-visible { outline: 3px solid var(--green-lip); outline-offset: 1px; }
-  .npills { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; overflow-x: auto; padding: 8px 14px; background: var(--bg-canvas); border-bottom: 2px solid var(--border-default); scrollbar-width: none; scroll-snap-type: x proximity; }
-  .npills::-webkit-scrollbar { display: none; }
-  .npill { flex: none; min-height: 44px; padding: 0 14px; border: 2px solid var(--border-default); border-radius: 99px; background: var(--bg-surface); font-size: .88rem; font-weight: 700; color: var(--ink-secondary); white-space: nowrap; scroll-snap-align: center; transition: background-color var(--tap), border-color var(--tap), color var(--tap); }
-  .npill[aria-current='true'] { background: var(--green-tint); border-color: var(--green-primary); color: var(--green-ink); }
-  .osec { scroll-margin-top: 68px; margin-top: 26px; }
+  .nsec { scroll-margin-top: 12px; margin-top: 26px; }
   .ghead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   .ghead h2 { flex: 1; min-width: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
   .ptag { flex: none; padding: 1px 8px; border-radius: 99px; background: var(--stone-surface); color: #5F5D56; font-size: 12px; font-weight: 700; }
@@ -330,7 +322,6 @@
   .draw i { position: absolute; border: 3px solid var(--green-primary); background: rgba(88, 204, 2, .18); pointer-events: none; }
   .tagbtn { display: inline-grid; place-items: center; flex: none; min-width: 44px; min-height: 44px; border: 0; background: none; cursor: pointer; }
   .tagbtn .ptag { border: 2px solid var(--stone-border); }
-  .nsec { scroll-margin-top: 12px; margin-top: 26px; }
   .nbody { line-height: 1.6; overflow-wrap: anywhere; }
   .nbody > * + * { margin-top: 10px; }
   .nbody ul { list-style: disc; padding-left: 1.2em; }

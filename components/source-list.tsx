@@ -71,7 +71,8 @@ export function SourceList({ subjectId, sources, meter, jobs }: { subjectId: str
                     <b>{s.title}</b>
                     <span className="file">{s.pages} {s.pages === 1 ? 'page' : 'pages'} · {mb(s.bytes)}</span>
                     <span className="state">
-                      {status === 'reviewed' && <span className="chip ok">{ICONS.check}Reviewed</span>}
+                      {status === 'reviewed' && <span className="chip ok">{ICONS.check}Text reviewed</span>}
+                      {s.ready && <><span className="chip ok">{ICONS.check}Notes approved</span><Link className="link" href={`/notes/${subjectId}/${s.id}/draft`}>Edit notes</Link></>}
                       {status === 'review' && <><span className="chip check">{ICONS.look}Needs review</span>{s.flagged > 0 && <span className="sub text-sm">{s.flagged} {s.flagged === 1 ? 'page' : 'pages'} to check</span>}</>}
                       {status === 'unread' && <><span className="chip check">{ICONS.look}Not fully read yet</span><span className="sub text-sm">{s.saved} of {s.pages} pages read</span></>}
                     </span>
@@ -80,9 +81,9 @@ export function SourceList({ subjectId, sources, meter, jobs }: { subjectId: str
                         <button type="button" className="btn small primary" onClick={() => window.dispatchEvent(new CustomEvent(READ_EVENT, { detail: { id: s.id, title: s.title } }))}>Read it now</button>
                       )}
                       {status !== 'unread' && (
-                        <Link className={`btn small${status === 'review' ? ' primary' : ''}`} href={`/notes/${subjectId}/${s.id}/review`}>{status === 'review' ? 'Review' : 'Look again'}</Link>
+                        <Link className={`btn small${status === 'review' ? ' primary' : ''}`} href={`/notes/${subjectId}/${s.id}/review`}>{status === 'review' ? 'Review text' : 'Fix text'}</Link>
                       )}
-                      {status === 'unread' && s.saved > 0 && <Link className="btn small" href={`/notes/${subjectId}/${s.id}/review`}>Review</Link>}
+                      {status === 'unread' && s.saved > 0 && <Link className="btn small" href={`/notes/${subjectId}/${s.id}/review`}>Review text</Link>}
                       {status !== 'unread' && <RescanButton documentId={s.id} />}
                       <button type="button" className="btn small" aria-label={`Delete ${s.title}`} onClick={() => { setTarget(s); setProblem(''); dialog.current?.showModal(); }}>Delete</button>
                     </span>

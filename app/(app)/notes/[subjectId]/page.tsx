@@ -7,7 +7,7 @@ import { isUuid } from '@/lib/db';
 import { subjectStages } from '@/lib/notes-db';
 import { docStatus } from '@/lib/notes-view';
 
-// The learner's Lecture notes: one row per stage, stage names and page counts only.
+// The learner's Lecture notes: one row per stage with its lecture and whether the notes are ready.
 export default async function LectureNotes({ params }: { params: Promise<{ subjectId: string }> }) {
   const user = await requireUser();
   const { subjectId } = await params;
@@ -53,7 +53,7 @@ export default async function LectureNotes({ params }: { params: Promise<{ subje
               <li key={chapterId} className="lec items-center">
                 <Link className="rowlink" href={`/notes/${subjectId}/${doc.id}`}>
                   <span className="doc">{ICONS.doc}</span>
-                  <span className="body"><b>{title}</b><span className="file">{doc.pages} {doc.pages === 1 ? 'page' : 'pages'}</span></span>
+                  <span className="body"><b>{title}</b><span className="file">{doc.pages} {doc.pages === 1 ? 'page' : 'pages'} · {doc.ready ? 'Notes ready' : 'Notes being prepared'}</span></span>
                 </Link>
                 {owner && status === 'review' && (
                   <Link className="chipbtn inline-flex items-center" href={`/notes/${subjectId}/sources`} aria-label={`${title}: needs review. Open manage sources`}>

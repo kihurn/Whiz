@@ -1,25 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeIndex, attachFigures, chipKind, generatorText, CHIP_WORD, docStatus, pageTitle, pageTitles, pillLabel, readSource, whyFlagged } from '../lib/notes-view.ts';
-
-test('page title is the first real line, running headers skipped', () => {
-  assert.equal(pageTitle('Deep models\n• one', 2), 'Deep models');
-  assert.equal(pageTitle('Course header\nTitle here\nbody', 3, ['Course header']), 'Title here');
-  assert.equal(pageTitle('', 4), 'Page 4');
-  assert.equal(pageTitle('•\n--\n', 5), 'Page 5');
-});
-
-test('long titles are cut on a word with an ellipsis', () => {
-  const t = pageTitle('A very long slide title that keeps going well past sixty characters in a row', 1);
-  assert.ok(t.length <= 60 && t.endsWith('…'));
-  assert.equal(pillLabel('Short'), 'Short');
-  assert.ok(pillLabel('Convolutional neural networks in depth').length <= 22);
-});
-
-test('titles ignore a header that repeats on most pages', () => {
-  const texts = ['HEAD\nOne', 'HEAD\nTwo', 'HEAD\nThree', 'HEAD\nFour'];
-  assert.deepEqual(pageTitles(texts), ['One', 'Two', 'Three', 'Four']);
-});
+import { attachFigures, chipKind, generatorText, CHIP_WORD, docStatus, readSource, whyFlagged } from '../lib/notes-view.ts';
 
 test('chip: edited and ai win over quality, then the flag line', () => {
   assert.equal(chipKind('edited', 0.1), 'edited');
@@ -32,12 +13,6 @@ test('status: unread until every page is saved', () => {
   assert.equal(docStatus({ pages: 5, saved: 3, reviewed: true }), 'unread');
   assert.equal(docStatus({ pages: 5, saved: 5, reviewed: false }), 'review');
   assert.equal(docStatus({ pages: 5, saved: 5, reviewed: true }), 'reviewed');
-});
-
-test('active section is the last one above the line', () => {
-  assert.equal(activeIndex([100, 400, 800], 50), 0);
-  assert.equal(activeIndex([-300, 20, 800], 60), 1);
-  assert.equal(activeIndex([], 60), 0);
 });
 
 test('a question source needs a section and a page', () => {
@@ -56,12 +31,6 @@ test('a picture-like page with real measurements under its title is usable', () 
 
 test('a flagged title-only page says why', () => {
   assert.match(whyFlagged('Only a title'), /picture/);
-});
-
-test('pill titles skip a header repeated across pages, also on the cover page', () => {
-  const H = 'ITS67204/ITS610504 PPIS Lecture 6 · Professional Ethics, Secure Software and Emerging Technologies';
-  const texts = ['Ethics and security\nLecture 6', ...[2, 3, 4, 5].map(n => `Topic ${n}\nbody`)].map(t => `${H}\n${t}`);
-  assert.deepEqual(pageTitles(texts), ['Ethics and security', 'Topic 2', 'Topic 3', 'Topic 4', 'Topic 5']);
 });
 
 test('chips say what to do for each kind', () => {
