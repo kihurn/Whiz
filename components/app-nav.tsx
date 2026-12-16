@@ -15,6 +15,8 @@ const TABS = {
   practice: { href: '/practice', label: 'Practice', on: ['/practice', '/train'] },
 };
 
+const DONE_NOTICE_MS = 6000;
+
 // Hidden while a quiz or test is running; they keep their own full-screen layout.
 const HIDDEN = ['/quiz', '/test', '/install'];
 
@@ -50,6 +52,20 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
     window.addEventListener(READ_EVENT, read);
     return () => { window.removeEventListener(ADD_EVENT, add); window.removeEventListener(READ_EVENT, read); };
   }, []);
+  // A finished notice goes by itself after a few seconds, and when the route changes. An error stays until Got it.
+  const { phase } = work.reading;
+  const { dismissReading } = work;
+  useEffect(() => {
+    if (phase !== 'done') return;
+    const timer = setTimeout(dismissReading, DONE_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [phase, dismissReading]);
+  const seenPath = useRef(path);
+  useEffect(() => {
+    if (seenPath.current === path) return;
+    seenPath.current = path;
+    if (phase === 'done') dismissReading();
+  }, [path, phase, dismissReading]);
   const hidden = HIDDEN.some(p => path === p || path.startsWith(`${p}/`));
   const here = (tab: keyof typeof TABS) => TABS[tab].on.some(p => (p === '/' ? path === '/' : path === p || path.startsWith(`${p}/`)));
   const close = () => sheet.current?.close();

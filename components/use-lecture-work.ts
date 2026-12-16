@@ -59,6 +59,8 @@ export function useLectureWork() {
     loadInfo();
   }, [router, loadInfo]);
 
+  const dismissReading = useCallback(() => setReading(IDLE), []);
+
   const startRead = useCallback((documentId: string, title: string) => {
     if (busy.current) return;
     busy.current = true;
@@ -111,5 +113,5 @@ export function useLectureWork() {
     }
   }, [info, router, loadInfo, startRead]);
 
-  return { upload, info, infoError, reading, loadInfo, choose, startRead, resetUpload: () => dispatch({ type: 'reset' }), dismissReading: () => setReading(IDLE), isBusy: () => busy.current };
+  return { upload, info, infoError, reading, loadInfo, choose, startRead, resetUpload: () => dispatch({ type: 'reset' }), dismissReading, isBusy: () => busy.current };
 }
