@@ -5,15 +5,17 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { deleteLecture } from '@/app/(app)/notes/actions';
 import type { SourceRow } from '@/lib/notes-db';
+import type { NotesJob } from '@/lib/notes-gen';
 import { ADD_EVENT, READ_EVENT } from '@/lib/notes-events';
 import { MB, STORAGE_FULL, type storageMeter } from '@/lib/notes-rules';
 import { docStatus } from '@/lib/notes-view';
+import { GenerateNotes } from './generate-notes';
 import { ICONS } from './notes-icons';
 import { RescanButton } from './rescan-button';
 
 const mb = (bytes: number) => `${Math.max(0.1, Math.round(bytes / MB * 10) / 10)} MB`;
 
-export function SourceList({ subjectId, sources, meter }: { subjectId: string; sources: SourceRow[]; meter: ReturnType<typeof storageMeter> }) {
+export function SourceList({ subjectId, sources, meter, jobs }: { subjectId: string; sources: SourceRow[]; meter: ReturnType<typeof storageMeter>; jobs: NotesJob[] | null }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [target, setTarget] = useState<SourceRow | null>(null);
@@ -84,6 +86,7 @@ export function SourceList({ subjectId, sources, meter }: { subjectId: string; s
                       {status !== 'unread' && <RescanButton documentId={s.id} />}
                       <button type="button" className="btn small" aria-label={`Delete ${s.title}`} onClick={() => { setTarget(s); setProblem(''); dialog.current?.showModal(); }}>Delete</button>
                     </span>
+                    {status === 'reviewed' && jobs && <GenerateNotes documentId={s.id} job={jobs.find(j => j.documentId === s.id)} />}
                   </span>
                 </li>
               );

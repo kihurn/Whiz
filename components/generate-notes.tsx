@@ -1,0 +1,83 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { startNotes } from '@/app/(app)/notes/actions';
+import type { NotesJob } from '@/lib/notes-gen';
+
+const POLL_MS = 4000;
+const PAUSED: Record<string, string> = {
+  approval_needed: 'The model server still has to approve this app.',
+  gpu_busy: 'The PC is busy with another job.',
+  queue_busy: 'The model server has a queue right now.',
+  rate_limited: 'The model server asked us to wait a little.',
+  engine_offline: 'The model is offline. The PC may be off.',
+  unreachable: 'The model server cannot be reached. The PC may be off.',
+  auth: 'The model server did not accept the key.',
+  disabled: 'The notes writer is turned off.',
+};
+
+type State = Omit<NotesJob, 'documentId'>;
+const open = (job: State | undefined) => !!job && ['queued', 'running', 'paused'].includes(job.status);
+
+// Owner only (the server checks too). While this is on screen it drives the job: one run request at a time.
+export function GenerateNotes({ documentId, job: first }: { documentId: string; job?: NotesJob }) {
+  const [job, setJob] = useState<State | undefined>(first);
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  const id = job?.id;
+  const live = open(job);
+
+  useEffect(() => {
+    if (!id || !live) return;
+    let stop = false;
+    const tick = async () => {
+      const r = await fetch(`/api/jobs/${id}`).catch(() => null);
+      if (stop || !r?.ok) return;
+      const next = (await r.json()) as State;
+      setJob(next);
+      const due = next.status === 'paused' && !!next.retryAfter && Date.parse(next.retryAfter) <= Date.now();
+      if (running.current || !(due || next.status === 'queued' || next.status === 'running')) return;
+      running.current = true;
+      void fetch('/api/jobs/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jobId: id }) })
+        .catch(() => null).finally(() => { running.current = false; });
+    };
+    void tick();
+    const timer = setInterval(() => void tick(), POLL_MS);
+    return () => { stop = true; clearInterval(timer); };
+  }, [id, live]);
+
+  const start = async () => {
+    setBusy(true);
+    setProblem('');
+    const r = await startNotes(documentId).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) return setProblem(r?.message ?? 'We could not start that. Nothing was lost, so try again.');
+    setJob({ id: r.jobId, status: 'queued', total: r.total, done: 0, pauseReason: null, retryAfter: null });
+  };
+
+  const resume = async () => {
+    setProblem('');
+    const r = await fetch(`/api/jobs/${id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"resume"}' }).catch(() => null);
+    if (!r?.ok) return setProblem('We could not resume just now. Try again.');
+    setJob(j => j && { ...j, status: 'queued', pauseReason: null, retryAfter: null });
+  };
+
+  return (
+    <span className="mt-2 flex flex-col items-start gap-1">
+      {!live && <button type="button" className="btn small" disabled={busy} onClick={() => void start()}>{busy ? 'Starting…' : job?.status === 'done' ? 'Generate notes again' : 'Generate notes'}</button>}
+      {job && live && (
+        <>
+          <span className="pbar w-full" role="progressbar" aria-label="Writing notes" aria-valuemin={0} aria-valuemax={job.total} aria-valuenow={job.done}><i style={{ width: `${(job.done / Math.max(1, job.total)) * 100}%` }} /></span>
+          <span className="sub text-sm" role="status">
+            {job.status === 'paused' ? `Paused at ${job.done} of ${job.total}. ${PAUSED[job.pauseReason ?? ''] ?? ''}` : `Writing draft notes: ${job.done} of ${job.total} parts done. Keep this page open.`}
+          </span>
+          {job.status === 'paused' && <button type="button" className="btn small" onClick={() => void resume()}>Resume</button>}
+        </>
+      )}
+      {job?.status === 'done' && <span className="sub text-sm" role="status">Draft notes are ready. Learners do not see them before they are approved.</span>}
+      {job?.status === 'failed' && <span className="sub text-sm" role="status">The notes stopped at {job.done} of {job.total} parts. You can start again.</span>}
+      {problem && <span className="sub text-sm" role="alert">{problem}</span>}
+    </span>
+  );
+}

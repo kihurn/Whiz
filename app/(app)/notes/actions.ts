@@ -4,6 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { getOwner, requireUser } from '@/lib/auth/server';
 import { isUuid } from '@/lib/db';
 import { sha256 } from '@/lib/hash';
+import { mayGenerate } from '@/lib/core-client';
+import { exec, startJob } from '@/lib/jobs-server';
+import { latestNotesJobs, planNotes } from '@/lib/notes-gen';
 import { addDocument, createSubjectRow, documentPages, loadDocument, removeDocument, savePages, saveScan, readText, saveEditedText, setReviewed, stagePage, unreadDocuments, usedBytes } from '@/lib/notes-db';
 import { MAX_TEXT, cleanPages, cleanScan } from '@/lib/notes-read';
 import { MAX_FILE, NOT_PDF, STORAGE_FULL, TOO_BIG, CAP, cleanSubjectName, duplicateMessage, ownsPath, pathPrefix, stageTitle } from '@/lib/notes-rules';
@@ -151,6 +154,26 @@ export async function markReviewed(documentId: unknown): Promise<Result> {
     return { ok: true };
   } catch (error) {
     console.error('markReviewed', error);
+    return { ok: false, message: SAFE };
+  }
+}
+
+// Starts the draft notes of a reviewed lecture, or hands back the job already under way.
+export async function startNotes(documentId: unknown): Promise<Result<{ jobId: string; total: number }>> {
+  const user = await getOwner();
+  if (!user || !mayGenerate(user.email)) return { ok: false, message: 'The notes writer is turned off.' };
+  if (!isUuid(documentId)) return { ok: false, message: SAFE };
+  try {
+    const open = (await latestNotesJobs(exec, user.id)).find(j => j.documentId === documentId && ['queued', 'running', 'paused'].includes(j.status));
+    if (open) return { ok: true, jobId: open.id, total: open.total };
+    const [doc] = await exec('select reviewed from documents where id = $1 and user_id = $2', [documentId, user.id]);
+    if (!doc?.reviewed) return { ok: false, message: 'Mark the lecture reviewed first.' };
+    const groups = await planNotes(exec, user.id, documentId);
+    if (groups.length === 0) return { ok: false, message: 'There is no page text to write notes from.' };
+    const jobId = await startJob(user.email, { userId: user.id, documentId, kind: 'notes', total: groups.length, params: { groups } });
+    return jobId ? { ok: true, jobId, total: groups.length } : { ok: false, message: SAFE };
+  } catch (error) {
+    console.error('startNotes', error);
     return { ok: false, message: SAFE };
   }
 }
