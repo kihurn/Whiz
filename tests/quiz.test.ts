@@ -8,5 +8,5 @@ test('open stages come from clears, skips and passed tests, as on the path', () 
   assert.deepEqual([...open], ['a', 'c']);
   const later = openStages({ chapters, progress: [{ chapterId: 'a', clears: [new Date()], skipped: false }], passed: [] });
   assert.deepEqual([...later], ['a', 'b']);
-  assert.equal(openStages({ chapters, progress: [], passed: [{ kind: 'final', block: null }] }).size, 4);
+  assert.equal(openStages({ chapters, progress: [], passed: [{ kind: 'final', covered: chapters.map(c => c.id) }] }).size, 4);
 });

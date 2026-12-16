@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockSizes, buildPath, unlocked, nextStage, passedTests } from '../lib/path.ts';
+import { blockSizes, buildPath, unlocked, nextStage, passedTests, coverage } from '../lib/path.ts';
 
 const ids = ['a', 'b', 'c', 'd'];
 const open = (...args: Parameters<typeof unlocked>) => [...unlocked(...args)];
@@ -31,6 +31,15 @@ test('puts a test after every block but the last and a final at the end', () => 
     { kind: 'final', chapterIds: ['a', 'b', 'c', 'd', 'e'] },
   ]);
   assert.deepEqual(buildPath(['a', 'b', 'c']).map(node => node.kind), ['stage', 'stage', 'stage', 'final']);
+  assert.deepEqual(buildPath(['a', 'b']).map(node => node.kind), ['stage', 'stage', 'final']);
+});
+
+test('one stage or none has no final and no tests', () => {
+  assert.deepEqual(buildPath(['a']), [{ kind: 'stage', chapterId: 'a' }]);
+  assert.deepEqual(buildPath([]), []);
+  assert.deepEqual(pathProgress(['a'], 1, []), { testsPassed: 0, testTotal: 0, done: 1, refresh: 0, steps: 1 });
+  assert.deepEqual(pathProgress([], 0, []), { testsPassed: 0, testTotal: 0, done: 0, refresh: 0, steps: 0 });
+  assert.deepEqual(coverage(['a'], 'final', null), []);
 });
 
 test('opens the first stage and each stage after a cleared one', () => {
@@ -69,11 +78,13 @@ test('opens a passed test saved in another order', () => {
 
 const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']; // tests after stage 4
 
-test('a passed block test covers its block and the final covers all', () => {
-  assert.deepEqual(passedTests(eight, [{ kind: 'test', block: 0 }]), [['a', 'b', 'c', 'd']]);
-  assert.deepEqual(passedTests(eight, [{ kind: 'final', block: null }]), [eight]);
-  // A block that no longer exists after the content changed is ignored.
-  assert.deepEqual(passedTests(eight, [{ kind: 'test', block: 5 }]), []);
+test('a pass covers the stages it saved, nothing newer', () => {
+  assert.deepEqual(passedTests(eight, [{ kind: 'test', covered: ['a', 'b', 'c', 'd'] }]), [['a', 'b', 'c', 'd']]);
+  assert.deepEqual(passedTests(eight, [{ kind: 'final', covered: eight }]), [eight]);
+  // Stages that no longer exist, and passes with nothing saved, are ignored.
+  assert.deepEqual(passedTests(eight, [{ kind: 'test', covered: ['x', 'a'] }, { kind: 'test', covered: [] }]), [['a']]);
+  const grown = [...eight, 'i', 'j'];
+  assert.deepEqual(open(grown, {}, passedTests(grown, [{ kind: 'final', covered: eight }])), eight.concat('i').sort());
 });
 
 test('the next stage is the lowest open one with under two clears', () => {
@@ -90,9 +101,40 @@ test('with nothing new open, a refresh comes before a part-done stage', () => {
 });
 
 import { pathProgress } from '../lib/path.ts';
+const six = ['a', 'b', 'c', 'd', 'e', 'f'];
+const pass = (kind: 'test' | 'final', covered: string[]) => ({ kind, covered });
+
 test('pathProgress counts mastered stages and passed tests, final included', () => {
-  const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
-  const p = pathProgress(ids, 2, [{ kind: 'test', block: 0 }, { kind: 'test', block: 0 }]);
-  assert.deepEqual(p, { testsPassed: 1, testTotal: 2, done: 3, refresh: 0, steps: 8 });
-  assert.equal(pathProgress(ids, 6, [{ kind: 'test', block: 0 }, { kind: 'final', block: null }]).done, 8);
+  const t0 = pass('test', ['a', 'b', 'c']);
+  assert.deepEqual(pathProgress(six, 2, [t0, t0]), { testsPassed: 1, testTotal: 2, done: 3, refresh: 0, steps: 8 });
+  assert.equal(pathProgress(six, 6, [t0, pass('final', six)]).done, 8);
+  assert.equal(pathProgress(six, 6, [pass('final', [...six].reverse())]).testsPassed, 1); // order does not matter
+});
+
+test('adding lectures reshuffles blocks: old passes are not inherited and the final is pending again', () => {
+  const t0 = pass('test', ['a', 'b', 'c']);
+  const f = pass('final', six);
+  const seven = [...six, 'g']; // blocks 4 + 3
+  assert.deepEqual(buildPath(seven).filter(n => n.kind === 'test'), [{ kind: 'test', block: 0, chapterIds: ['a', 'b', 'c', 'd'] }]);
+  assert.equal(pathProgress(seven, 0, [t0, f]).testsPassed, 0);
+  assert.equal(pathProgress(six, 0, [t0, f]).testsPassed, 2);
+  // Same blocks after an add keep their pass: 10 stages split 5 + 5, 11 split 4 + 4 + 3 does not.
+  const ten = Array.from({ length: 10 }, (_, i) => `s${i}`);
+  const early = pass('test', ten.slice(0, 5));
+  assert.equal(pathProgress(ten, 0, [early]).testsPassed, 1);
+  assert.equal(pathProgress([...ten, 's10'], 0, [early]).testsPassed, 0);
+  // A stage added at the end of a smaller path: block 0 is unchanged only if its stages are.
+  assert.equal(pathProgress([...six, 'g', 'h'], 0, [pass('test', ['a', 'b', 'c', 'd'])]).testsPassed, 1);
+});
+
+test('a test pass never counts as the final or the other way round', () => {
+  assert.equal(pathProgress(['a', 'b'], 0, [pass('test', ['a', 'b'])]).testsPassed, 0);
+  assert.equal(pathProgress(six, 0, [pass('final', ['a', 'b', 'c'])]).testsPassed, 0);
+});
+
+test('coverage is what the migration backfills', () => {
+  assert.deepEqual(coverage(eight, 'test', 0), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(coverage(eight, 'test', 1), []); // the last block has no test
+  assert.deepEqual(coverage(eight, 'final', null), eight);
+  assert.deepEqual(coverage(['a'], 'final', null), []);
 });

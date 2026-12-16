@@ -19,11 +19,12 @@ export async function finishSession(session: {
   score: number;
   cleared: boolean;
   attempts: Round['answers'];
+  covered?: string[]; // the stages a test or final covers, for passes
 }): Promise<void> {
   const s = session;
   await db()`select finish_session(
     ${s.userId}, ${s.sessionId}, ${s.subjectId}, ${s.kind}, ${s.chapterId}, ${s.block},
-    ${s.startedAt}, ${s.score}, ${s.cleared}, ${JSON.stringify(s.attempts)}::jsonb
+    ${s.startedAt}, ${s.score}, ${s.cleared}, ${JSON.stringify(s.attempts)}::jsonb, ${s.covered ?? null}::uuid[]
   )`;
 }
 
@@ -49,7 +50,7 @@ export async function loadPath(userId: string, subjectId: string) {
     sql`select p.chapter_id, p.clear_times, p.skipped from chapter_progress p
       join chapters c on c.id = p.chapter_id
       where p.user_id = ${userId} and c.subject_id = ${subjectId}`,
-    sql`select kind, block from quiz_sessions
+    sql`select kind, covered_chapter_ids from quiz_sessions
       where user_id = ${userId} and subject_id = ${subjectId} and kind in ('test', 'final')
         and finished_at is not null and score >= ${PASS}`,
     sql`select timezone from users where id = ${userId}`,
@@ -63,7 +64,7 @@ export async function loadPath(userId: string, subjectId: string) {
       clears: (row.clear_times as (string | Date)[]).map(time => new Date(time)),
       skipped: row.skipped as boolean,
     })),
-    passed: sessions as { kind: 'test' | 'final'; block: number | null }[],
+    passed: sessions.map(row => ({ kind: row.kind as 'test' | 'final', covered: (row.covered_chapter_ids as string[] | null) ?? [] })),
     timeZone: (users[0]?.timezone as string) ?? 'Asia/Kuala_Lumpur',
   };
 }

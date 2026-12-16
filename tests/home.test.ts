@@ -26,9 +26,21 @@ test('counts mastered and refresh stages, and points at the next one', () => {
 });
 
 test('an empty subject has no next stage', () => {
-  assert.deepEqual(summarize({ ...path([]), chapters: [] }, now), { total: 0, started: 0, mastered: 0, testsPassed: 0, testTotal: 1, done: 0, steps: 1, refresh: 0, next: null });
+  assert.deepEqual(summarize({ ...path([]), chapters: [] }, now), { total: 0, started: 0, mastered: 0, testsPassed: 0, testTotal: 0, done: 0, steps: 0, refresh: 0, next: null });
 });
 
 test('counts started stages', () => {
   assert.equal(summarize(path([{ chapterId: 'a', clears: [day('12-14')] }]), now).started, 1);
+});
+
+test('one stage has no final to count', () => {
+  const s = summarize({ ...path([]), chapters: [{ id: 'a' }] }, now);
+  assert.equal(s.testTotal, 0);
+  assert.equal(s.steps, 1);
+});
+
+test('a final passed before a lecture was added is pending again', () => {
+  const grown = { ...path([]), passed: [{ kind: 'final' as const, covered: ['a', 'b', 'c'] }] };
+  assert.equal(summarize(grown, now).testsPassed, 1);
+  assert.equal(summarize({ ...grown, chapters: [...grown.chapters, { id: 'd' }] }, now).testsPassed, 0);
 });

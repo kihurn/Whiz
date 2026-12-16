@@ -39,6 +39,7 @@ export async function saveTest(finished: FinishedTest) {
     await finishSession({
       userId: user.id, sessionId, subjectId, kind: block === null ? 'final' : 'test', chapterId: null, block,
       startedAt: new Date(Math.min(Math.max(0, startedAt), Date.now())),
+      covered,
       ...graded,
     });
     at = await sessionFinishedAt(user.id, sessionId);

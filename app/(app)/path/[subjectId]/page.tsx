@@ -125,7 +125,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
   const rows = nodes.map((node, index) => ({ ...view(node), shadowed: index > reached })).reverse();
 
   // Whiz stands at the next stage, or rests at the top with a mug once nothing is left to do.
-  const whiz = { at: current ?? 'final', plants: rows.flatMap(item => 'look' in item && item.look ? [item.look] : []) };
+  const whiz = { at: current ?? rows[0]?.key, plants: rows.flatMap(item => 'look' in item && item.look ? [item.look] : []) };
 
   const row = (item: (typeof rows)[number], index: number) => {
     const flip = index % 2 === 1;

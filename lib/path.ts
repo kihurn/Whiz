@@ -20,7 +20,19 @@ export function buildPath(chapterIds: string[]): Node[] {
     if (block < sizes.length - 1) stages.push({ kind: 'test', block, chapterIds: ids });
     return stages;
   });
-  return [...nodes, { kind: 'final', chapterIds }];
+  // With one stage a final would only repeat its quiz.
+  return chapterIds.length < 2 ? nodes : [...nodes, { kind: 'final', chapterIds }];
+}
+
+// A finished test or final, with the stages it covered when it was taken.
+export type PassedTest = { kind: 'test' | 'final'; covered: string[] };
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && new Set(a).size === a.length && a.every(id => b.includes(id));
+
+// The stages a test node covers (none if the path has no such node): the same rule the migration backfills with.
+export function coverage(chapterIds: string[], kind: 'test' | 'final', block: number | null): string[] {
+  const node = buildPath(chapterIds).find(n => kind === 'final' ? n.kind === 'final' : n.kind === 'test' && n.block === block);
+  return node && node.kind !== 'stage' ? node.chapterIds : [];
 }
 
 export function unlocked(
@@ -40,14 +52,11 @@ export function unlocked(
     || skipped.includes(id)));
 }
 
-// The chapters each passed test covered, for unlocked().
-export function passedTests(chapterIds: string[], sessions: { kind: 'test' | 'final'; block: number | null }[]): string[][] {
-  const tests = buildPath(chapterIds).filter(node => node.kind === 'test');
-  return sessions.flatMap(session => {
-    if (session.kind === 'final') return [chapterIds];
-    const node = tests.find(test => test.block === session.block);
-    return node ? [node.chapterIds] : [];
-  });
+// The chapters each pass covered when it was taken, for unlocked(). A pass opens what it covered, nothing newer.
+export function passedTests(chapterIds: string[], sessions: PassedTest[]): string[][] {
+  return sessions
+    .map(session => session.covered.filter(id => chapterIds.includes(id)))
+    .filter(covered => covered.length > 0);
 }
 
 // The stage that carries the "Next" bubble: new ground first, then a refresh, then a part-done stage.
@@ -60,7 +69,7 @@ export function nextStage(chapterIds: string[], open: Set<string>, statuses: Rec
 export function openStages(path: {
   chapters: { id: string }[];
   progress: { chapterId: string; clears: Date[]; skipped: boolean }[];
-  passed: { kind: 'test' | 'final'; block: number | null }[];
+  passed: PassedTest[];
 }): Set<string> {
   const ids = path.chapters.map(chapter => chapter.id);
   return unlocked(
@@ -75,12 +84,13 @@ export function openStages(path: {
 export function pathProgress(
   chapterIds: string[],
   mastered: number,
-  sessions: { kind: 'test' | 'final'; block: number | null }[],
+  sessions: PassedTest[],
   refresh = 0,
 ) {
   const tests = buildPath(chapterIds).filter(node => node.kind !== 'stage');
+  // A pass counts only for the exact stages it covered: new or reshuffled blocks start pending.
   const testsPassed = tests.filter(node => sessions.some(s =>
-    node.kind === 'final' ? s.kind === 'final' : s.kind === 'test' && s.block === node.block)).length;
+    s.kind === node.kind && sameSet(s.covered, node.chapterIds))).length;
   return {
     testsPassed,
     testTotal: tests.length,

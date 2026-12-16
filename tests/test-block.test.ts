@@ -13,6 +13,8 @@ test('a block test covers its block, the final covers all', () => {
   assert.equal(coveredChapters(eight, -1), null);
   assert.equal(coveredChapters(eight, 0.5), null);
   assert.equal(coveredChapters([], 'final'), null);
+  assert.equal(coveredChapters(['a'], 'final'), null); // one stage has no final
+  assert.equal(coveredChapters(['a'], 0), null);
 });
 
 test('topics are solid at 80% right, otherwise to revisit, in the order of the covered topics', () => {
@@ -89,9 +91,9 @@ test('the outbox keeps a test round under its own slot', async () => {
 
 test('a passed block test opens its stages and the next one; a passed final opens all; a low score opens nothing', async () => {
   const { openStages } = await import('../lib/path.ts');
-  const path = (passed: { kind: 'test' | 'final'; block: number | null }[]) =>
+  const path = (passed: { kind: 'test' | 'final'; covered: string[] }[]) =>
     ({ chapters: eight.map(id => ({ id })), progress: [], passed });
-  assert.deepEqual([...openStages(path([{ kind: 'test', block: 0 }]))].sort(), ['a', 'b', 'c', 'd', 'e']);
-  assert.deepEqual([...openStages(path([{ kind: 'final', block: null }]))].sort(), eight);
+  assert.deepEqual([...openStages(path([{ kind: 'test', covered: ['a', 'b', 'c', 'd'] }]))].sort(), ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual([...openStages(path([{ kind: 'final', covered: eight }]))].sort(), eight);
   assert.deepEqual([...openStages(path([]))], ['a']); // loadPath lists only sessions with score >= PASS
 });

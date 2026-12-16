@@ -1,4 +1,4 @@
-import { openStages, nextStage, pathProgress } from './path.ts';
+import { openStages, nextStage, pathProgress, type PassedTest } from './path.ts';
 import { stageStatus, type Status } from './progress.ts';
 
 // What Home shows for one subject, from the same data the path page reads.
@@ -6,7 +6,7 @@ export function summarize(
   path: {
     chapters: { id: string }[];
     progress: { chapterId: string; clears: Date[]; skipped: boolean }[];
-    passed: { kind: 'test' | 'final'; block: number | null }[];
+    passed: PassedTest[];
     timeZone: string;
   },
   now: Date,
