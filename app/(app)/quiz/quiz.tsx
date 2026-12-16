@@ -11,9 +11,9 @@ import { ART } from '@/lib/art';
 import { MASTER_CLEARS, type Status } from '@/lib/progress';
 import { activeKey, staleGame } from '@/lib/quiz-outbox';
 import { entry, savedSlots, type Entry } from '@/lib/quiz-slot';
-import { STAGE_HEARTS, answer, heartsLeft, newRound, outcome, resultCue, streak, type Round } from '@/lib/round';
+import { STAGE_HEARTS, answer, answerText, heartsLeft, newRound, outcome, pickId, resultCue, streak, type Round } from '@/lib/round';
 import type { QuestionSource } from '@/lib/notes-view';
-import { shuffle, shuffleOptions } from '@/lib/selection';
+import { arrange, shuffleOptions, type Difficulty } from '@/lib/selection';
 import { outbox } from '../quiz-sync';
 import { useStudyTime } from '../use-study-time';
 import type { Finished, saveQuiz } from './actions';
@@ -24,7 +24,9 @@ export type Question = {
   options: { id: string; text: string }[];
   correct: string;
   explanation: string | null;
-  /** Where in the lecture notes the answer is explained. Optional: nothing supplies it yet, and the link stays hidden without it. */
+  multi?: boolean; // select all that apply: `correct` is the right ids joined by commas
+  difficulty?: Difficulty;
+  /** Where in the lecture notes the answer is explained. The link stays hidden without it. */
   source?: QuestionSource | null;
 };
 type Saved = Awaited<ReturnType<typeof saveQuiz>>;
@@ -50,7 +52,7 @@ function deal(questions: Question[], title: string): Game {
 }
 
 // The same questions again, in another order, for when the server cannot give a new set.
-const reshuffled = (questions: Question[]) => shuffle(questions);
+const reshuffled = (questions: Question[]) => arrange(questions);
 
 // The game a reload resumes: mid-round, or a finished one still showing its results.
 export function stored(key: string): Game | null {
@@ -238,6 +240,11 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
   const [shownAt] = useState(() => performance.now());
   const picked = round.answers.find(a => a.questionId === question.id);
   const hearts = heartsLeft(round); // null in a test
+  const [chosen, setChosen] = useState<string[]>([]); // a select-all question before it is checked
+  const ids = (value: string) => (question.multi ? value.split(',') : [value]);
+  const mine = picked ? ids(picked.optionId) : chosen;
+  // `at` is the tap's event time, on the same clock as performance.now().
+  const choose = (optionId: string, at: number) => onChoose(question.id, optionId, optionId === question.correct, at - shownAt);
 
   return (
     <main className="quiz">
@@ -262,23 +269,31 @@ export function Question({ question, chapterId, round, index, backHref, onChoose
         <h1 className="sr-only">Question {index + 1} of {round.questionIds.length}</h1>
         <p className="sub mt-2 mb-1.5" aria-hidden="true">Question {index + 1} of {round.questionIds.length}</p>
         <h2 className="whitespace-pre-line wrap-anywhere outline-none" tabIndex={-1} ref={focusOnMount}>{question.prompt}</h2>
+        {question.multi && <p className="sub mt-1.5 text-sm">Select all that apply</p>}
         {question.options.map(option => {
-          const right = picked && option.id === question.correct;
-          const wrong = picked && !picked.correct && option.id === picked.optionId;
+          const right = picked && ids(question.correct).includes(option.id);
+          const wrong = picked && !right && mine.includes(option.id);
           return (
             <button
               key={option.id}
               type="button"
               className={`opt${right ? ' right' : wrong ? ' picked' : picked ? ' dim' : ''}`}
               disabled={picked !== undefined}
-              onClick={() => onChoose(question.id, option.id, option.id === question.correct, performance.now() - shownAt)}
+              aria-pressed={question.multi && !picked ? chosen.includes(option.id) : undefined}
+              onClick={e => (question.multi
+                ? setChosen(c => (c.includes(option.id) ? c.filter(id => id !== option.id) : [...c, option.id]))
+                : choose(option.id, e.timeStamp))}
             >
               <span className="min-w-0 wrap-anywhere">{option.text}</span>
-              {right && <span className="mark">{picked.correct ? 'Right' : 'Answer'} {tick}</span>}
+              {right && <span className="mark">{mine.includes(option.id) ? 'Right' : 'Answer'} {tick}</span>}
               {wrong && <span className="mark">Your pick</span>}
+              {question.multi && !picked && chosen.includes(option.id) && <span className="mark" aria-hidden="true">Chosen</span>}
             </button>
           );
         })}
+        {question.multi && !picked && (
+          <button type="button" className="btn primary mt-4" disabled={chosen.length === 0} onClick={e => choose(pickId(chosen), e.timeStamp)}>Check answer</button>
+        )}
       </div>
       <div aria-live="polite" className={picked ? `drawer ${picked.correct ? 'right' : 'wrong'}` : undefined}>
         {picked && (
@@ -399,7 +414,7 @@ function Results({ round, questions, chapterId, title, backHref, status, clears,
         {missed.map(q => (
           <div key={q.id} className="why wrap-anywhere">
             <h2 className="mb-2 text-base whitespace-pre-line">{q.prompt}</h2>
-            <p className="mb-1 font-bold">Answer: {q.options.find(o => o.id === q.correct)?.text}</p>
+            <p className="mb-1 font-bold">Answer: {answerText(q.options, q.correct, q.multi)}</p>
             <p>{q.explanation}</p>
           </div>
         ))}

@@ -50,13 +50,22 @@ export function streak(round: Round): number {
   return round.answers.length - 1 - lastWrong;
 }
 
+// How a pick of several options is stored and compared: the ids in order, joined by commas.
+export const pickId = (ids: string[]) => [...ids].sort().join(',');
+
+// The text of the right answer, or of each right answer of a select-all question.
+export function answerText(options: { id: string; text: string }[], correct: string, multi = false): string {
+  const ids = multi ? correct.split(',') : [correct];
+  return options.filter(o => ids.includes(o.id)).map(o => o.text).join('; ');
+}
+
 // The server's own reading of a finished stage round. `pool` is the chapter's questions as the
 // database has them now. Null when the client's claim does not add up, so it must not be saved.
 export function regrade(
   sessionId: string,
   questionIds: unknown,
   picks: unknown,
-  pool: Map<string, { correct: string; options: string[] }>,
+  pool: Map<string, { correct: string; options: string[]; multi?: boolean }>,
   // A test has no hearts and draws up to its own size.
   rules: { max: number; hearts: number | null } = { max: STAGE_SIZE, hearts: STAGE_HEARTS },
 ): { attempts: Round['answers']; cleared: boolean; score: number } | null {
@@ -70,9 +79,12 @@ export function regrade(
   for (const pick of picks) {
     const { questionId, optionId, ms } = pick ?? {};
     const question = pool.get(questionId);
-    if (!question?.options.includes(optionId) || !Number.isFinite(ms)) return null;
+    if (!question || !Number.isFinite(ms)) return null;
+    const ids: string[] = question.multi && typeof optionId === 'string' ? optionId.split(',') : [optionId];
+    if (new Set(ids).size !== ids.length || !ids.every(id => question.options.includes(id))) return null;
+    const picked = pickId(ids);
     round = answer(round, {
-      questionId, optionId, correct: optionId === question.correct,
+      questionId, optionId: picked, correct: picked === question.correct,
       ms: Math.min(MAX_ITEM_MS, Math.max(0, ms)),
     });
   }

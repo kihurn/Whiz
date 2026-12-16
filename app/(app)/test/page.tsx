@@ -25,7 +25,7 @@ export default async function TestPage({ searchParams }: { searchParams: Promise
     covered.map(id => test.questions.filter(q => q.chapterId === id)),
     isFinal ? FINAL_SIZE : TEST_SIZE,
     test.seen,
-  ).map(q => ({ id: q.id, prompt: q.prompt, options: q.options, correct: q.correct, explanation: q.explanation }));
+  ).map(q => ({ id: q.id, prompt: q.prompt, options: q.options, correct: q.correct, explanation: q.explanation, multi: q.multi, difficulty: q.difficulty }));
   const titles = new Map(test.path.chapters.map(chapter => [chapter.id, chapter.title]));
 
   return (

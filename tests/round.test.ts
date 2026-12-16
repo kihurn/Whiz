@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PASS, answer, heartsLeft, isPerfect, newRound, outcome, regrade, resultCue, streak, testScore } from '../lib/round.ts';
+import { PASS, answer, answerText, heartsLeft, isPerfect, newRound, outcome, regrade, resultCue, streak, testScore } from '../lib/round.ts';
 import type { Round } from '../lib/round.ts';
 
 const ids = ['q1', 'q2', 'q3', 'q4', 'q5'];
@@ -125,6 +125,21 @@ test('a client cannot claim a clear it did not play', () => {
   assert.equal(regrade('s', dealt, 'nope', pool), null);
   assert.equal(regrade('s', dealt, [null], pool), null);
   assert.equal(regrade('s', [], [], new Map()), null);
+});
+
+test('a select-all pick is right only with every correct option, in any order', () => {
+  const multi = new Map([['m', { correct: 'a,c', options: ['a', 'b', 'c', 'd'], multi: true }]]);
+  const rules = { max: 10, hearts: 3 };
+  const grade = (optionId: string) => regrade('s', ['m'], [{ questionId: 'm', optionId, ms: 1 }], multi, rules);
+  assert.equal(grade('c,a')!.attempts[0].correct, true);
+  assert.equal(grade('a,c')!.score, 1);
+  assert.equal(grade('a')!.attempts[0].correct, false);
+  assert.equal(grade('a,b,c')!.attempts[0].correct, false);
+  assert.equal(grade('a,a'), null);
+  assert.equal(grade('a,z'), null);
+  const options = ['a', 'b', 'c'].map(id => ({ id, text: id.toUpperCase() }));
+  assert.equal(answerText(options, 'a,c', true), 'A; C');
+  assert.equal(answerText(options, 'b'), 'B');
 });
 
 test('item times are kept inside what the database column takes', () => {

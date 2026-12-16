@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ART } from '@/lib/art';
 import { PASS, answer, newRound, outcome, testScore, type Round } from '@/lib/round';
 import { activeKey } from '@/lib/quiz-outbox';
-import { shuffle, shuffleOptions } from '@/lib/selection';
+import { arrange, shuffleOptions } from '@/lib/selection';
 import { scoreLabel, topicVerdicts } from '@/lib/test-block';
 import { Art, focusOnMount, Question, stored, type Question as Q } from '../quiz/quiz';
 import { outbox, testSlot } from '../quiz-sync';
@@ -89,7 +89,7 @@ function Player({ userId, subjectId, block, title, backHref, questions, topics, 
       leave();
       return location.reload();
     }
-    setGame(deal(shuffle(game.questions)));
+    setGame(deal(arrange(game.questions)));
     setIndex(0);
   };
 

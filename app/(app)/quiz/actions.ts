@@ -29,7 +29,7 @@ export async function saveQuiz(finished: Finished) {
   if (!at) {
     if (!openStages(stage.path).has(chapterId)) return null;
     const graded = regrade(sessionId, questionIds, picks,
-      new Map(stage.questions.map(q => [q.id, { correct: q.correct, options: q.options.map(o => o.id) }])));
+      new Map(stage.questions.map(q => [q.id, { correct: q.correct, options: q.options.map(o => o.id), multi: q.multi }])));
     if (!graded) return null;
     await finishSession({
       userId: user.id, sessionId, subjectId: stage.subjectId, kind: 'stage', chapterId, block: null,

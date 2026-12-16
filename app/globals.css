@@ -198,6 +198,7 @@
   .opt:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 0 0 var(--border-lip); }
   .opt .mark { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
   .opt .mark svg { width: 24px; height: 24px; }
+  .opt[aria-pressed='true'] { border-color: var(--green-primary); background: var(--green-tint); box-shadow: 0 5px 0 var(--green-lip); }
   .opt.right { background: var(--green-tint); border-color: var(--green-primary); box-shadow: 0 5px 0 var(--green-lip); color: var(--green-ink); }
   .opt.picked { background: var(--coral-tint); border-color: var(--coral-soft); box-shadow: 0 5px 0 var(--coral-lip); color: var(--coral-ink); animation: nudge 300ms var(--ease-in-out); }
   .opt.dim { color: var(--ink-secondary); box-shadow: none; transform: translateY(2px); }

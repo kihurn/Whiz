@@ -1,7 +1,8 @@
 import 'server-only';
 import { neon } from '@neondatabase/serverless';
 import { missedIds } from './missed.ts';
-import { PASS, type Round } from './round.ts';
+import type { QuestionSource } from './notes-view.ts';
+import { answerText, PASS, type Round } from './round.ts';
 
 // Created per call so that a build without DATABASE_URL can still load this module.
 export function db() {
@@ -114,9 +115,16 @@ export async function loadStage(userId: string, chapterId: string) {
   const subjectId = chapters[0].subject_id as string;
   const [path, questions] = await Promise.all([
     loadPath(userId, subjectId),
-    sql`select id, prompt, options, correct_answer, explanation, difficulty from questions
-      where chapter_id = ${chapterId} and type = 'mcq' and status = 'approved' and not is_bonus
-        and options is not null and correct_answer is not null`,
+    // `source`: the approved notes section a question points at, else one holding its page, else none.
+    sql`select q.id, q.type, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty,
+        (select jsonb_build_object('sectionId', x.id, 'pageNumber', (q.source_ref->>'pageNumber')::int)
+          from note_sections x join documents d on d.id = x.document_id
+          where d.chapter_id = q.chapter_id and d.user_id = ${userId} and x.status = 'approved'
+            and (q.source_ref->>'pageNumber')::int = any(x.source_pages)
+          order by (x.id::text = q.source_ref->>'sectionId') desc, x.batch_number, x.position limit 1) as source
+      from questions q
+      where q.chapter_id = ${chapterId} and q.type in ('mcq', 'scenario', 'multi') and q.status = 'approved' and not q.is_bonus
+        and q.options is not null and q.correct_answer is not null`,
   ]);
   if (!path) return null;
   return {
@@ -130,23 +138,23 @@ export async function loadStage(userId: string, chapterId: string) {
       correct: row.correct_answer as string,
       explanation: row.explanation as string | null,
       difficulty: row.difficulty as 1 | 2 | 3,
+      multi: row.type === 'multi',
+      source: row.source as QuestionSource | null,
     })),
   };
 }
 
-// What a new round needs besides the pool. `seen` is oldest first, `rounds` counts earlier ones.
+// What a new round needs besides the pool. `seen` is oldest first.
 export async function loadRotation(userId: string, chapterId: string) {
   const sql = db();
-  const [attempts, sessions, users] = await Promise.all([
+  const [attempts, users] = await Promise.all([
     sql`select a.question_id from attempts a
       join quiz_sessions s on s.id = a.session_id join questions q on q.id = a.question_id
       where s.user_id = ${userId} and q.chapter_id = ${chapterId} and q.status = 'approved' order by a.answered_at`,
-    sql`select count(*)::int as n from quiz_sessions where user_id = ${userId} and chapter_id = ${chapterId}`,
     sql`select hide_scores from users where id = ${userId}`,
   ]);
   return {
     seen: attempts.map(row => row.question_id as string),
-    rounds: sessions[0].n as number,
     hideScores: Boolean(users[0]?.hide_scores),
   };
 }
@@ -163,10 +171,10 @@ export async function loadTestPool(userId: string, subjectId: string, which: num
   const sql = db();
   const [path, questions, attempts, sessions, users] = await Promise.all([
     loadPath(userId, subjectId),
-    sql`select q.id, q.chapter_id, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty
+    sql`select q.id, q.type, q.chapter_id, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty
       from questions q join chapters c on c.id = q.chapter_id join subjects s on s.id = c.subject_id
       where s.id = ${subjectId} and s.user_id = ${userId}
-        and q.type = 'mcq' and q.status = 'approved' and not q.is_bonus
+        and q.type in ('mcq', 'scenario', 'multi') and q.status = 'approved' and not q.is_bonus
         and q.options is not null and q.correct_answer is not null`,
     sql`select a.question_id from attempts a
       join quiz_sessions s on s.id = a.session_id
@@ -189,6 +197,7 @@ export async function loadTestPool(userId: string, subjectId: string, which: num
       correct: row.correct_answer as string,
       explanation: row.explanation as string | null,
       difficulty: row.difficulty as 1 | 2 | 3,
+      multi: row.type === 'multi',
     })),
     seen: attempts.map(row => row.question_id as string),
     history: sessions.map(row => ({ sessionId: row.id as string, score: Number(row.score) })),
@@ -318,16 +327,18 @@ export async function loadDeck(userId: string, subjectId: string) {
     sql`select q.id, q.type, q.prompt, q.options, q.correct_answer, q.model_answer, q.explanation
       from questions q join chapters c on c.id = q.chapter_id join subjects s on s.id = c.subject_id
       where s.id = ${subjectId} and s.user_id = ${userId} and q.status = 'approved'
-        and (q.type = 'flashcard' or (q.type = 'mcq' and q.options is not null and q.correct_answer is not null))`,
+        and (q.type = 'flashcard' or (q.type in ('mcq', 'scenario', 'multi') and q.options is not null and q.correct_answer is not null))`,
     loadMissed(userId, subjectId),
   ]);
   if (!subjects[0]) return null;
   const card = (r: (typeof rows)[number]) => {
-    const option = (r.options as { id: string; text: string }[] | null)?.find(o => o.id === r.correct_answer);
+    const options = r.options as { id: string; text: string }[] | null;
     return {
       id: r.id as string,
       prompt: r.prompt as string,
-      answer: (r.type === 'mcq' ? option?.text : (r.correct_answer ?? r.model_answer)) as string | null,
+      answer: (options && r.type !== 'flashcard' && r.type !== 'structured'
+        ? answerText(options, r.correct_answer as string, r.type === 'multi')
+        : (r.correct_answer ?? r.model_answer)) as string | null,
       explanation: r.explanation as string | null,
     };
   };

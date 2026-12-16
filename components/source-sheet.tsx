@@ -12,7 +12,7 @@ type Found = NonNullable<Awaited<ReturnType<typeof sourcePage>>>;
 type State = { phase: 'idle' | 'loading' | 'none' | 'error' } | { phase: 'ready'; page: Found };
 
 // "Review this section" under a quiz explanation, and the sheet it opens. Shown only when the question has a source;
-// without one it renders nothing. Nothing fills `source` yet: no question column holds it.
+// without one it renders nothing.
 export function SourceLink({ source }: { source?: QuestionSource | null }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<State>({ phase: 'idle' });

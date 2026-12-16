@@ -20,7 +20,7 @@ test('every learner query on questions filters to approved', () => {
       // Each template literal is one statement.
       for (const sql of readFileSync(new URL(file, root), 'utf8').match(/`[^`]*`/g) ?? []) {
         if (!/\b(from|join)\s+questions\b/.test(sql)) continue;
-        assert.match(sql, /status = 'approved'/, `${file}: ${sql}`);
+        assert.match(sql, /\bq\.status = 'approved'/, `${file}: ${sql}`);
         checked++;
       }
     }

@@ -33,7 +33,7 @@ export async function saveTest(finished: FinishedTest) {
     if (!covered) return null;
     const graded = regrade(sessionId, questionIds, picks,
       new Map(test.questions.filter(q => covered.includes(q.chapterId))
-        .map(q => [q.id, { correct: q.correct, options: q.options.map(o => o.id) }])),
+        .map(q => [q.id, { correct: q.correct, options: q.options.map(o => o.id), multi: q.multi }])),
       { max: block === null ? FINAL_SIZE : TEST_SIZE, hearts: null });
     if (!graded) return null;
     await finishSession({

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { selectAcross, selectQuestions, shuffle } from '../lib/selection.ts';
+import { arrange, selectAcross, selectQuestions, shuffle } from '../lib/selection.ts';
 import type { Difficulty, Pickable } from '../lib/selection.ts';
 
 const make = (prefix: string, count: number, difficulty: Difficulty = 1): Pickable[] =>
@@ -22,18 +22,40 @@ test('shuffle returns a reordered copy', () => {
   assert.deepEqual(items, ['a', 'b', 'c']);
 });
 
-test('two 50-question attempts cover the bank without repeats and split rounding', () => {
-  const first = selectQuestions(bank, 50);
-  const second = selectQuestions(bank, 50, ids(first), 1);
-  assert.deepEqual(mix(first), [23, 20, 7]);
-  assert.deepEqual(mix(second), [22, 20, 8]);
-  assert.equal(new Set(ids([...first, ...second])).size, 100);
+test('a stage round of 10 is 4 easy, 4 medium, 2 hard', () => {
+  assert.deepEqual(mix(selectQuestions(bank, 10)), [4, 4, 2]);
+  assert.deepEqual(mix(selectQuestions(bank, 7)), [3, 3, 1]); // a smaller round scales
 });
 
-test('sets of 30 alternate the rounded mark and 100 keeps the exact mix', () => {
-  assert.deepEqual(mix(selectQuestions(bank, 30, [], 0)), [14, 12, 4]);
-  assert.deepEqual(mix(selectQuestions(bank, 30, [], 1)), [13, 12, 5]);
-  assert.deepEqual(mix(selectQuestions(bank, 100)), [45, 40, 15]);
+test('tests and the final lean hard', () => {
+  const pools = ['a', 'b', 'c', 'd'].map(name => [...make(`${name}-e`, 20, 1), ...make(`${name}-m`, 20, 2), ...make(`${name}-h`, 20, 3)]);
+  assert.deepEqual(mix(selectAcross(pools, 20)), [4, 8, 8]);
+  assert.deepEqual(mix(selectAcross(pools.slice(0, 3), 30)), [6, 12, 12]);
+});
+
+test('a short tier is made up from the nearest one', () => {
+  const pool = (e: number, m: number, h: number) => [...make('e', e, 1), ...make('m', m, 2), ...make('h', h, 3)];
+  assert.deepEqual(mix(selectQuestions(pool(9, 9, 0), 10)), [4, 6, 0]); // hard comes from medium
+  assert.deepEqual(mix(selectQuestions(pool(0, 9, 9), 10)), [0, 8, 2]); // easy comes from medium
+  assert.deepEqual(mix(selectQuestions(pool(9, 0, 9), 10)), [8, 0, 2]); // medium: the heavier neighbour
+  assert.deepEqual(mix(selectQuestions(pool(0, 0, 12), 10)), [0, 0, 10]);
+});
+
+test('easy first, hard in the middle, and no two hard ones together while others remain', () => {
+  const touching = (list: Pickable[]) => list.some((q, i) => i > 0 && q.difficulty === 3 && list[i - 1].difficulty === 3);
+  for (let n = 0; n < 200; n++) {
+    const round = selectQuestions(bank, 10);
+    assert.equal(round[0].difficulty, 1);
+    assert.notEqual(round[9].difficulty, 3);
+    assert.equal(touching(round), false);
+  }
+  for (const [e, m, h] of [[1, 4, 5], [2, 2, 3], [0, 6, 6], [1, 0, 1]]) {
+    const list = arrange([...make('e', e, 1), ...make('m', m, 2), ...make('h', h, 3)]);
+    assert.equal(list.length, e + m + h);
+    assert.equal(touching(list), false, `${e} ${m} ${h}`);
+  }
+  assert.equal(arrange(make('h', 3, 3)).length, 3);
+  assert.equal(arrange([...make('m', 1, 2), ...make('h', 3, 3)])[0].difficulty, 2);
 });
 
 test('retains unseen questions when a bucket runs short and never duplicates within a set', () => {
@@ -49,7 +71,7 @@ test('pool smaller than size returns the whole pool', () => {
 });
 
 test('maintains quota when part of a difficulty has been seen', () => {
-  assert.deepEqual(mix(selectQuestions(bank, 50, ids(make('e', 45)))), [23, 20, 7]);
+  assert.deepEqual(mix(selectQuestions(bank, 50, ids(make('e', 45)))), [20, 20, 10]);
 });
 
 test('the latest occurrence of a repeated id counts when an exhausted pool restarts', () => {

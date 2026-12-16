@@ -2,6 +2,10 @@ export type Difficulty = 1 | 2 | 3;
 export type Pickable = { id: string; difficulty: Difficulty };
 
 const difficulties: Difficulty[] = [1, 2, 3];
+// Percent easy, medium, hard. A stage round of 10 is 4, 4, 2; tests and the final lean hard.
+export type Mix = [number, number, number];
+export const STAGE_MIX: Mix = [40, 40, 20];
+export const TEST_MIX: Mix = [20, 40, 40];
 
 export function shuffle<T>(items: T[], random: () => number = Math.random): T[] {
   const shuffled = [...items];
@@ -29,11 +33,27 @@ export function shuffleOptions<O, Q extends { id: string; options: O[] }>(questi
   return questions.map(q => ({ ...q, options: shuffle(q.options, seededRandom(`${seed}:${q.id}`)) }));
 }
 
+// Easy first, hard ones spread through the middle. Two hard ones do not touch while enough others remain,
+// so a missed hard question is always followed by an easier one first.
+export function arrange<T extends { difficulty?: Difficulty }>(items: T[], random: () => number = Math.random): T[] {
+  const shuffled = shuffle(items, random);
+  const hard = shuffled.filter(item => item.difficulty === 3);
+  const rest = shuffled.filter(item => item.difficulty !== 3);
+  const easy = rest.findIndex(item => item.difficulty === 1);
+  if (easy > 0) rest.unshift(...rest.splice(easy, 1));
+  // A gap is "after the n-th other question". The last gap is used only when there is no room elsewhere.
+  const span = hard.length < rest.length ? rest.length - 1 : rest.length;
+  const count = Math.min(hard.length, span);
+  const gaps = new Set(Array.from({ length: count }, (_, i) => 1 + Math.floor((i + 0.5) * span / count)));
+  const out = rest.flatMap((item, i) => (gaps.has(i + 1) ? [item, hard.pop()!] : [item]));
+  return [...out, ...hard];
+}
+
 export function selectQuestions<T extends Pickable>(
   pool: T[],
   size: number,
   seen: string[] = [],
-  attempt = 0,
+  mix: Mix = STAGE_MIX,
   random: () => number = Math.random,
 ): T[] {
   const count = Math.min(size, pool.length);
@@ -44,20 +64,25 @@ export function selectQuestions<T extends Pickable>(
   const ordered = shuffle(pool, random).sort((a, b) =>
     (recency.get(a.id) ?? -1) - (recency.get(b.id) ?? -1));
   const selected = new Set<T>();
-  const easyCount = (attempt % 2 ? Math.floor : Math.ceil)(count * 45 / 100);
-  const mediumCount = Math.round(count * 40 / 100);
-  const quotas = [easyCount, mediumCount, count - easyCount - mediumCount];
+  const take = (difficulty: Difficulty, n: number) => {
+    const found = ordered.filter(q => q.difficulty === difficulty && !selected.has(q)).slice(0, Math.max(0, n));
+    found.forEach(q => selected.add(q));
+    return found.length;
+  };
+  // Whole quotas by largest remainder; on a tie the harder tier gets the extra one.
+  const exact = mix.map(percent => count * percent / 100);
+  const quotas = exact.map(Math.floor);
+  [2, 1, 0].sort((a, b) => (exact[b] % 1) - (exact[a] % 1))
+    .slice(0, count - quotas.reduce((sum, n) => sum + n, 0)).forEach(i => quotas[i]++);
 
-  // Each difficulty draws unseen questions first, preserving the mix where its pool allows.
-  difficulties.forEach((difficulty, index) => {
-    ordered.filter(question => question.difficulty === difficulty)
-      .slice(0, quotas[index]).forEach(question => selected.add(question));
+  // Each difficulty draws unseen questions first. A short tier is made up from the nearest one.
+  const short = difficulties.map((difficulty, i) => quotas[i] - take(difficulty, quotas[i]));
+  difficulties.forEach((difficulty, i) => {
+    const nearest = difficulties.filter(d => d !== difficulty)
+      .sort((a, b) => Math.abs(a - difficulty) - Math.abs(b - difficulty) || mix[b - 1] - mix[a - 1]);
+    for (const other of nearest) short[i] -= take(other, short[i]);
   });
-  for (const question of ordered) {
-    if (selected.size === count) break;
-    selected.add(question);
-  }
-  return shuffle([...selected], random);
+  return arrange([...selected], random);
 }
 
 export function selectAcross<T extends Pickable>(
@@ -78,7 +103,5 @@ export function selectAcross<T extends Pickable>(
       }
     }
   }
-  // Random rounding side: always rounding up would never draw a hard question from a share of 5.
-  return shuffle(pools.flatMap((pool, index) =>
-    selectQuestions(pool, shares[index], seen, Number(random() < 0.5), random)), random);
+  return arrange(pools.flatMap((pool, index) => selectQuestions(pool, shares[index], seen, TEST_MIX, random)), random);
 }
