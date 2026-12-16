@@ -204,13 +204,20 @@ export function PathTrail({
     const validSlots = savedSlots(localStorage, userId).filter(s => s.answered > 0);
     if (validSlots.length === 0) return;
 
+    e.preventDefault();
+    e.stopPropagation();
+
     const targetId = item.kind === 'stage' ? item.key : `${subjectId}:${item.key}`;
     const found = entry(validSlots, targetId);
     if (found.kind === 'resume' || found.kind === 'overwrite') {
-      e.preventDefault();
       setPending({ gate: found, targetHref: item.href, targetKey: targetId });
-      gateDialog.current?.showModal();
+      if (!gateDialog.current?.open) {
+        gateDialog.current?.showModal();
+      }
+      return;
     }
+
+    router.push(item.href);
   };
 
   const closeSheet = () => {
@@ -273,10 +280,10 @@ export function PathTrail({
                 aria-expanded={isOpen}
                 onClick={() => toggle(unit.key)}
                 className={`flex w-full items-center gap-3 border-2 border-b-4 rounded-2xl px-4 py-3 text-left transition-colors ${isCompleted
-                    ? 'border-[var(--green-border)] bg-[var(--green-tint)] text-[var(--green-ink)]'
-                    : isUpcoming
-                      ? 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-secondary)]'
-                      : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
+                  ? 'border-[var(--green-border)] bg-[var(--green-tint)] text-[var(--green-ink)]'
+                  : isUpcoming
+                    ? 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--ink-secondary)]'
+                    : 'border-[var(--border-default)] bg-white text-[var(--ink-primary)]'
                   }`}
               >
                 <div className="min-w-0 flex-1">
@@ -313,10 +320,10 @@ export function PathTrail({
               {isOpen && (
                 <ol
                   className={`trail !pb-2 ${unit.rows[0]?.hasWhiz
-                      ? 'whiztop'
-                      : unit.rows[0]?.current
-                        ? 'pt-7'
-                        : 'pt-2'
+                    ? 'whiztop'
+                    : unit.rows[0]?.current
+                      ? 'pt-7'
+                      : 'pt-2'
                     }`}
                 >
                   {unit.rows.map((item, idx) => (
