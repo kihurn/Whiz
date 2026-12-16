@@ -63,12 +63,18 @@ export function SectionBody({ section: s, variant = 'card' }: { section: Body; v
         </dl>
       )}
       {s.tables.map((t, i) => (
-        <div key={i} className="scroll">
-          <table className="notes-table tabular-nums">
+        <div key={i} className="scroll w-full overflow-x-auto">
+          <table className="notes-table w-max min-w-full border-collapse tabular-nums">
             <thead>
               <tr>
                 {t.headers.map((h, j) => (
-                  <th key={j} scope="col">{h}</th>
+                  <th
+                    key={j}
+                    scope="col"
+                    className="break-normal [word-break:normal] [overflow-wrap:normal] first:min-w-[8.5rem] [&:not(:first-child)]:min-w-[13rem]"
+                  >
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -76,7 +82,12 @@ export function SectionBody({ section: s, variant = 'card' }: { section: Body; v
               {t.rows.map((r, j) => (
                 <tr key={j}>
                   {r.map((c, k) => (
-                    <td key={k}>{c}</td>
+                    <td
+                      key={k}
+                      className="break-normal [word-break:normal] [overflow-wrap:normal] first:min-w-[8.5rem] first:max-w-[11rem] [&:not(:first-child)]:min-w-[13rem] [&:not(:first-child)]:max-w-[18rem]"
+                    >
+                      {c}
+                    </td>
                   ))}
                 </tr>
               ))}
