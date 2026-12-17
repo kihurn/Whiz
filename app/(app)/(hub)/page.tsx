@@ -7,6 +7,7 @@ import { requireUser } from '@/lib/auth/server';
 import { listSubjects, loadPath, loadSettings } from '@/lib/db';
 import { minutesLeft } from '@/lib/goal';
 import { summarize } from '@/lib/home';
+import { playSound } from '@/lib/sound';
 
 // One line for the greeting card. A quiet day is never a problem: it only says how today stands.
 function greeting(subjects: number, goal: number, todayMs: number) {
@@ -64,6 +65,7 @@ export default async function Hub() {
           <li key={r.id} className="subject-item" style={{ '--i': Math.min(i, 6) } as React.CSSProperties}>
             <Link
               href={`/path/${r.id}`}
+              onPointerDown={() => playSound('button-thud')}
               className="subject"
               aria-label={r.total
                 ? `Open ${r.name}. ${r.mastered} of ${r.total} stages mastered, ${r.testsPassed} of ${r.testTotal} tests passed${r.refresh > 0 ? `, ${r.refresh} ready for a refresh` : ''}`
