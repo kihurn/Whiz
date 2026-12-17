@@ -7,7 +7,7 @@ import { requireUser } from '@/lib/auth/server';
 import { listSubjects, loadPath, loadSettings } from '@/lib/db';
 import { minutesLeft } from '@/lib/goal';
 import { summarize } from '@/lib/home';
-import { playSound } from '@/lib/sound';
+import { SoundLink } from '@/components/sound-link';
 
 // One line for the greeting card. A quiet day is never a problem: it only says how today stands.
 function greeting(subjects: number, goal: number, todayMs: number) {
@@ -63,9 +63,8 @@ export default async function Hub() {
       <ul className="flex flex-col gap-4">
         {rows.map((r, i) => (
           <li key={r.id} className="subject-item" style={{ '--i': Math.min(i, 6) } as React.CSSProperties}>
-            <Link
+            <SoundLink
               href={`/path/${r.id}`}
-              onPointerDown={() => playSound('button-thud')}
               className="subject"
               aria-label={r.total
                 ? `Open ${r.name}. ${r.mastered} of ${r.total} stages mastered, ${r.testsPassed} of ${r.testTotal} tests passed${r.refresh > 0 ? `, ${r.refresh} ready for a refresh` : ''}`
@@ -104,7 +103,7 @@ export default async function Hub() {
               <span className="play" aria-hidden="true">
                 <svg viewBox="0 0 20 20"><path d="M7 4.5v11l9-5.5z" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
               </span>
-            </Link>
+            </SoundLink>
           </li>
         ))}
       </ul>
