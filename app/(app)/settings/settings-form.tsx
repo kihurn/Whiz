@@ -1,9 +1,19 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { useToast } from '@/components/toast';
 import { GOALS } from '@/lib/goal';
+import { isBgmMuted, isSoundMuted, setBgmMuted, setSoundMuted, startBgm } from '@/lib/sound';
 import { saveSettingsAction } from './actions';
+
+const soundListeners = new Set<() => void>();
+const subscribeSound = (cb: () => void) => {
+  soundListeners.add(cb);
+  return () => {
+    soundListeners.delete(cb);
+  };
+};
+const emitSoundChange = () => soundListeners.forEach(cb => cb());
 
 type Values = { goal: number; hideScores: boolean; timeZone: string };
 
@@ -15,6 +25,19 @@ export function SettingsForm({ initial, zones }: { initial: Values; zones: strin
   const stored = useRef(initial);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const { show, toast } = useToast();
+  const soundMuted = useSyncExternalStore(subscribeSound, isSoundMuted, () => false);
+  const bgmMuted = useSyncExternalStore(subscribeSound, isBgmMuted, () => false);
+
+  const toggleSound = (enabled: boolean) => {
+    setSoundMuted(!enabled);
+    emitSoundChange();
+  };
+
+  const toggleBgm = (enabled: boolean) => {
+    setBgmMuted(!enabled);
+    if (enabled) void startBgm();
+    emitSoundChange();
+  };
 
   // One save at a time, in the order of the taps, so a slow earlier one cannot land after a later one.
   function change(patch: Partial<Values>) {
@@ -53,6 +76,16 @@ export function SettingsForm({ initial, zones }: { initial: Values; zones: strin
         <label htmlFor="hide-scores" className="min-w-0 flex-1"><b>Hide scores</b><br /><small className="sub">Show how it went, without the numbers.</small></label>
         <span className="text-sm font-extrabold" aria-hidden="true">{values.hideScores ? 'On' : 'Off'}</span>
         <input id="hide-scores" type="checkbox" role="switch" className="switch" checked={values.hideScores} onChange={event => change({ hideScores: event.target.checked })} />
+      </div>
+      <div className="card flex min-h-11 items-center gap-3 px-4 py-3">
+        <label htmlFor="sound-effects" className="min-w-0 flex-1"><b>Sound effects</b><br /><small className="sub">Play button, card, and answer sounds.</small></label>
+        <span className="text-sm font-extrabold" aria-hidden="true">{soundMuted ? 'Off' : 'On'}</span>
+        <input id="sound-effects" type="checkbox" role="switch" className="switch" checked={!soundMuted} onChange={event => toggleSound(event.target.checked)} />
+      </div>
+      <div className="card flex min-h-11 items-center gap-3 px-4 py-3">
+        <label htmlFor="background-music" className="min-w-0 flex-1"><b>Background music</b><br /><small className="sub">Play ambient music while studying.</small></label>
+        <span className="text-sm font-extrabold" aria-hidden="true">{bgmMuted ? 'Off' : 'On'}</span>
+        <input id="background-music" type="checkbox" role="switch" className="switch" checked={!bgmMuted} onChange={event => toggleBgm(event.target.checked)} />
       </div>
       <label className="card flex flex-col gap-2 px-4 py-3">
         <b>Time zone</b>

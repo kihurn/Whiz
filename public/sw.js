@@ -1,8 +1,10 @@
 // Caches static assets and one offline page only. Never auth, /api, POST, RSC or signed-in HTML.
 // Bump this whenever a file under /mascot changes: those are cached first-hit-wins.
-const CACHE = 'whiz-static-v3';
+const CACHE = 'whiz-static-v4';
 const OFFLINE = '/offline.html';
-const STATIC = /^\/(_next\/static|mascot|sounds)\//;
+const STATIC = /^\/(_next\/static|mascot)\//;
+const SOUNDS = /^\/sounds\/.+\.mp3$/;
+const BGM = /-bgm\.mp3$/;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.add(OFFLINE)).then(() => self.skipWaiting()));
@@ -24,6 +26,20 @@ self.addEventListener('fetch', e => {
 
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
+    return;
+  }
+  if (SOUNDS.test(url.pathname)) {
+    if (BGM.test(url.pathname)) return;
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const res = await fetch(req);
+        if (res.ok) void cache.put(req, res.clone());
+        return res;
+      } catch {
+        return (await cache.match(req)) || new Response(null, { status: 504 });
+      }
+    })());
     return;
   }
   if (STATIC.test(url.pathname)) {

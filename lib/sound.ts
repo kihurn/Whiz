@@ -130,6 +130,25 @@ let bgmSource: AudioBufferSourceNode | null = null;
 let bgmGain: GainNode | null = null;
 let bgmTimer: ReturnType<typeof setInterval> | null = null;
 let bgmSwitching = false;
+let visibilityBound = false;
+
+function handleVisibilityChange() {
+    if (!ctx || !bgmSource) return;
+    if (document.visibilityState === 'hidden') {
+        if (ctx.state === 'running') {
+            void ctx.suspend().catch(() => { });
+        }
+        return;
+    }
+    if (document.visibilityState === 'visible' && !isBgmMuted()) {
+        if (ctx.state === 'suspended') {
+            void ctx.resume().catch(() => { });
+        }
+        if (bgmGain) {
+            bgmGain.gain.setTargetAtTime(BGM_VOLUME, ctx.currentTime, 0.2);
+        }
+    }
+}
 
 export function getBgmPeriod(date = new Date()): BgmPeriod {
     const hour = date.getHours();
@@ -166,6 +185,7 @@ async function loadBgmBuffer(period: BgmPeriod, audioCtx: AudioContext): Promise
 
 async function transitionToPeriod(target: BgmPeriod) {
     if (bgmSwitching || currentPeriod === target) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const audioCtx = getContext();
     if (!audioCtx) return;
 
@@ -202,6 +222,10 @@ async function transitionToPeriod(target: BgmPeriod) {
         bgmSource = nextSource;
         bgmGain = nextGain;
         currentPeriod = target;
+
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && audioCtx.state === 'running') {
+            void audioCtx.suspend().catch(() => { });
+        }
     } finally {
         bgmSwitching = false;
     }
@@ -209,6 +233,10 @@ async function transitionToPeriod(target: BgmPeriod) {
 
 export async function startBgm() {
     if (typeof window === 'undefined') return;
+    if (typeof document !== 'undefined' && !visibilityBound) {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        visibilityBound = true;
+    }
     await transitionToPeriod(getBgmPeriod());
 
     if (!bgmTimer) {

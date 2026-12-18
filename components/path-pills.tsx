@@ -3,7 +3,7 @@ import Link from 'next/link';
 const ICON = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 // Compact header pills for Notes and Sources on the subject path bar.
-export function PathPills({ subjectId }: { subjectId: string; owner?: boolean }) {
+export function PathPills({ subjectId }: { subjectId: string }) {
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       <Link href={`/notes/${subjectId}`} className="tpill">

@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { notFound } from 'next/navigation';
 import type { PlantLook } from '@/components/plant-motion';
 import { ART, type Decor } from '@/lib/art';
-import { isOwner, requireUser } from '@/lib/auth/server';
+import { requireUser } from '@/lib/auth/server';
 import { isUuid, loadPath } from '@/lib/db';
 import { buildPath, groupConsecutiveChapters, nextStage, openStages, pathProgress, recentActivityKey, type Node } from '@/lib/path';
 import { MASTER_CLEARS, stageStatus, type Status } from '@/lib/progress';
@@ -192,14 +192,12 @@ function PathHeader({
   mastered,
   totalStages,
   prog,
-  owner,
 }: Readonly<{
   subjectId: string;
   subjectName: string;
   mastered: number;
   totalStages: number;
   prog: ReturnType<typeof pathProgress>;
-  owner: boolean;
 }>) {
   const donePct = prog.steps ? (prog.done / prog.steps) * 100 : 0;
   const duePct = prog.steps ? (prog.refresh / prog.steps) * 100 : 0;
@@ -211,15 +209,18 @@ function PathHeader({
           <BackLink href="/" label="Back to subjects" />
           <h1 className="min-w-0 flex-1 truncate text-[1.35rem] leading-[1.15]">{subjectName}</h1>
         </div>
-        <p className="sub text-sm">{mastered} of {totalStages} stages mastered · {prog.testsPassed} of {prog.testTotal} tests passed</p>
+        <p className="sub text-sm">
+          {mastered} of {totalStages} stages mastered
+          {prog.testTotal > 0 ? ` · ${prog.testsPassed} of ${prog.testTotal} tests passed` : ''}
+        </p>
         <progress
           className="progress"
-          aria-label="Stages mastered and tests passed"
+          aria-label={prog.testTotal > 0 ? 'Stages mastered and tests passed' : 'Stages mastered'}
           max={Math.max(1, prog.steps)}
           value={prog.done}
           style={{ '--done-pct': `${donePct}%`, '--due-pct': `${duePct}%` } as CSSProperties}
         />
-        <div className="mt-3"><PathPills subjectId={subjectId} owner={owner} /></div>
+        <div className="mt-3"><PathPills subjectId={subjectId} /></div>
       </div>
     </div>
   );
@@ -266,7 +267,6 @@ export default async function PathPage({ params }: Readonly<{ params: Promise<{ 
     }),
   );
   const whizPlants = nodeItems.flatMap(item => (item.look ? [item.look] : []));
-  const owner = isOwner(user.email);
   const hasChapterHierarchy = subject.chapters.some(c => Boolean(c.unitTitle?.trim()));
 
   if (hasChapterHierarchy && ids.length > 0) {
@@ -285,7 +285,6 @@ export default async function PathPage({ params }: Readonly<{ params: Promise<{ 
           mastered={mastered}
           totalStages={ids.length}
           prog={prog}
-          owner={owner}
         />
         <div className="pathbody">
           {ids.length >= 1 && ids.length <= 3 && <AddLectureCard subjectId={subjectId} />}
@@ -326,7 +325,6 @@ export default async function PathPage({ params }: Readonly<{ params: Promise<{ 
         mastered={mastered}
         totalStages={ids.length}
         prog={prog}
-        owner={owner}
       />
       <div className="pathbody">
         {ids.length >= 1 && ids.length <= 3 && <AddLectureCard subjectId={subjectId} />}

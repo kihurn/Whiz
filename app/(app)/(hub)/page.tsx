@@ -23,8 +23,9 @@ type HubSubjectRow = {
 
 function subjectAriaLabel(r: HubSubjectRow): string {
   if (!r.total) return `Open ${r.name}. No stages yet`;
+  const testsNote = r.testTotal > 0 ? `, ${r.testsPassed} of ${r.testTotal} tests passed` : '';
   const refreshNote = r.refresh > 0 ? `, ${r.refresh} ready for a refresh` : '';
-  return `Open ${r.name}. ${r.mastered} of ${r.total} stages mastered, ${r.testsPassed} of ${r.testTotal} tests passed${refreshNote}`;
+  return `Open ${r.name}. ${r.mastered} of ${r.total} stages mastered${testsNote}${refreshNote}`;
 }
 
 function subjectValueText(r: HubSubjectRow): string {
@@ -104,7 +105,9 @@ export default async function Hub() {
                   {r.total ? (
                     <span className="sub flex flex-col gap-0.5 text-sm leading-snug tabular-nums">
                       <span>{r.mastered} of {r.total} {r.total === 1 ? 'stage' : 'stages'} mastered</span>
-                      <span>{r.testsPassed} of {r.testTotal} {r.testTotal === 1 ? 'test' : 'tests'} passed</span>
+                      {r.testTotal > 0 && (
+                        <span>{r.testsPassed} of {r.testTotal} {r.testTotal === 1 ? 'test' : 'tests'} passed</span>
+                      )}
                     </span>
                   ) : (
                     <span className="sub text-sm">No stages yet</span>
@@ -112,7 +115,7 @@ export default async function Hub() {
                   {r.total > 0 && (
                     <progress
                       className="progress !mt-0"
-                      aria-label="Stages mastered and tests passed"
+                      aria-label={r.testTotal > 0 ? 'Stages mastered and tests passed' : 'Stages mastered'}
                       aria-valuetext={subjectValueText(r)}
                       max={Math.max(1, r.steps)}
                       value={r.done}

@@ -22,7 +22,7 @@ next-env.d.ts
 *.pem
 
 # local databases, storage & runtime data
-.neon/
+.neon
 .blob-dev/
 .data/
 .learner-work/
