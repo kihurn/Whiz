@@ -35,7 +35,7 @@ function clearNotes(today: PathSnapshot, played: Set<string>) {
  */
 export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnapshot & { pathId: string; flip: boolean; prop?: WhizProp }) {
   const still = useReducedMotion() ?? false;
-  const perch = useRef<HTMLDivElement>(null);
+  const perch = useRef<HTMLButtonElement>(null);
   const hopper = useRef<HTMLDivElement>(null);
   const skip = useRef<() => void>(undefined);
   const [act, setAct] = useState<{ pose: WhizPose; prop: WhizProp; plantSide: 'left' | 'right' }>();
@@ -144,22 +144,18 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
   };
 
   return (
-    // The card is a link. Tapping Whiz greets him, and ends whatever is playing, instead of opening the stage.
-    <div
+    // Tapping Whiz greets him and skips any transition instead of opening the stage.
+    <button
+      type="button"
       ref={perch}
-      role="button"
-      tabIndex={0}
       aria-label="Greet Whiz"
-      className={styles.perch}
+      className={`${styles.perch} appearance-none border-0 bg-transparent p-0 text-left`}
       data-flip={flip ? '' : undefined}
       onClick={handleActivate}
-      onKeyDown={event => {
-        if (event.key === 'Enter' || event.key === ' ') handleActivate(event);
-      }}
     >
       <div ref={hopper} className={styles.hopper}>
         <WhizMascot size={SIZE} interactive={false} greetTick={greetTick} {...(act ?? { pose: 'cheerful', prop })} />
       </div>
-    </div>
+    </button>
   );
 }

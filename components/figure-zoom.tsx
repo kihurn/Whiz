@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Box } from '@/lib/figures';
 import { ICONS } from './notes-icons';
 import { PageImage } from './page-image';
@@ -11,17 +11,27 @@ export function FigureZoom({
   pageNo,
   crop,
   caption,
-}: {
+}: Readonly<{
   documentId: string;
   pageNo: number;
   crop?: Box;
   caption?: string;
-}) {
+}>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [showFullSlide, setShowFullSlide] = useState(false);
   const label = caption || `Slide ${pageNo} figure`;
   const pg = `pg${String(pageNo).padStart(2, '0')}`;
+
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    const onBackdropClick = (e: MouseEvent) => {
+      if (e.target === el) el.close();
+    };
+    el.addEventListener('click', onBackdropClick);
+    return () => el.removeEventListener('click', onBackdropClick);
+  }, []);
 
   return (
     <figure className="notes-fig">
@@ -45,9 +55,6 @@ export function FigureZoom({
         className="zoom"
         aria-label={`${label} (${pg})`}
         onClose={() => setOpen(false)}
-        onClick={e => {
-          if (e.target === e.currentTarget) e.currentTarget.close();
-        }}
       >
         {open && (
           <PageImage

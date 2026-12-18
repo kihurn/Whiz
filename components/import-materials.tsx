@@ -7,15 +7,176 @@ import { CLAUDE_BONUS_QUESTIONS_PROMPT, parseImportedPack } from '@/lib/import-m
 
 export type TargetLecture = { id: string; title: string; pages: number };
 
+type ParsedStageSummary = {
+  key: string;
+  chapter?: string | null;
+  title: string;
+};
+
+type ParsedPreview = ReturnType<typeof parseImportedPack>;
+type OkPreview = Extract<ParsedPreview, { ok: true }>;
+
+function resolveEffectiveMode(
+  isMultiStage: boolean,
+  isQuestionsOnlyPack: boolean,
+  effectiveTarget: string,
+  mode: 'replace' | 'append',
+): 'replace' | 'append' {
+  if (isMultiStage || isQuestionsOnlyPack) return 'append';
+  return effectiveTarget === 'new' ? 'append' : mode;
+}
+
+function submitLabel(busy: boolean, isQuestionsOnlyPack: boolean): string {
+  if (busy) return 'Importing…';
+  return isQuestionsOnlyPack ? 'Add bonus questions' : 'Save notes & questions';
+}
+
+function buildStageSummaries(stages: OkPreview['pack']['stages']): ParsedStageSummary[] {
+  const seen = new Map<string, number>();
+  return stages.map((st, idx) => {
+    const label = st.title || `Stage ${idx + 1}`;
+    const base = `${st.chapter ?? 'no-ch'}:${label}`;
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return {
+      key: `${base}#${count}`,
+      chapter: st.chapter,
+      title: label,
+    };
+  });
+}
+
+function MethodPicker({
+  method,
+  onChange,
+}: Readonly<{ method: 'llm' | 'pdf'; onChange: (value: 'llm' | 'pdf') => void }>) {
+  return (
+    <section className="card px-4 py-3.5" aria-labelledby="method-pick-h">
+      <h2 id="method-pick-h" className="text-[1.05rem]">Choose how to add study material</h2>
+      <div className="choices across mt-2.5">
+        <label className="choice">
+          <input type="radio" name="add-method" checked={method === 'llm'} onChange={() => onChange('llm')} />
+          <span className="font-bold">LLM / JSON import</span>
+          <span className="sub text-xs">Recommended</span>
+        </label>
+        <label className="choice">
+          <input type="radio" name="add-method" checked={method === 'pdf'} onChange={() => onChange('pdf')} />
+          <span className="font-bold">PDF upload</span>
+          <span className="sub text-xs">Unavailable</span>
+        </label>
+      </div>
+    </section>
+  );
+}
+
+function PdfUnavailableNotice({ onSwitchToLlm }: Readonly<{ onSwitchToLlm: () => void }>) {
+  return (
+    <section className="card flex flex-col gap-3 px-4 py-4" aria-labelledby="pdf-unavail-h">
+      <div className="notice">
+        <svg viewBox="0 0 20 20" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="8" />
+          <path d="M10 6.5v4.5M10 13.8h.01" />
+        </svg>
+        <div>
+          <b id="pdf-unavail-h">PDF rendering &amp; auto-generation is not available right now</b>
+          <p className="mt-1">
+            Generating notes and questions directly from uploaded PDFs is slower and not as accurate or thorough as generating them with Claude or Google AI Studio.
+          </p>
+          <p className="mt-1.5">
+            Use the <b>LLM / JSON import</b> method to add your slides instead—it lets the AI write each stage title, cleaner tables, and stronger questions in one step.
+          </p>
+        </div>
+      </div>
+      <button type="button" className="btn primary" onClick={onSwitchToLlm}>
+        Use LLM / JSON import
+      </button>
+    </section>
+  );
+}
+
+function PromptStepCard({
+  promptTemplate,
+  copiedWhich,
+  activePreviewPrompt,
+  onCopy,
+}: Readonly<{
+  promptTemplate: string;
+  copiedWhich: 'chapter' | 'bonus' | null;
+  activePreviewPrompt: 'chapter' | 'bonus';
+  onCopy: (which: 'chapter' | 'bonus') => void;
+}>) {
+  return (
+    <section className="card px-4 py-3.5" aria-labelledby="llm-prompt-h">
+      <h2 id="llm-prompt-h" className="text-[1.05rem]">1. Ask Claude or Google AI Studio</h2>
+      <p className="sub mt-1 text-sm">
+        Turn off Google Search grounding in AI Studio so questions stay 100% locked to your slides. Run <b>Step 1</b> with your PDF first, then reply in the same chat with <b>Step 2</b> to bulk-add 20 extra questions per stage.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn primary small whitespace-nowrap"
+          onClick={() => onCopy('chapter')}
+        >
+          {copiedWhich === 'chapter' ? 'Copied Step 1!' : '1. Copy Chapter Prompt'}
+        </button>
+        <button
+          type="button"
+          className="btn small whitespace-nowrap"
+          onClick={() => onCopy('bonus')}
+        >
+          {copiedWhich === 'bonus' ? 'Copied Step 2!' : '2. Copy +20 Questions Prompt'}
+        </button>
+      </div>
+      <details className="mt-2.5">
+        <summary className="link !min-h-9 text-sm">
+          View {activePreviewPrompt === 'chapter' ? 'Step 1 (Chapter + 10 Qs)' : 'Step 2 (+20 Bulk Questions)'} prompt
+        </summary>
+        <pre className="mt-2 max-h-60 overflow-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-3 text-xs leading-relaxed whitespace-pre-wrap">
+          {activePreviewPrompt === 'chapter' ? promptTemplate : CLAUDE_BONUS_QUESTIONS_PROMPT}
+        </pre>
+      </details>
+    </section>
+  );
+}
+
+function MultiStagePreviewBanner({
+  preview,
+  isQuestionsOnlyPack,
+}: Readonly<{ preview: OkPreview; isQuestionsOnlyPack: boolean }>) {
+  const summaries = buildStageSummaries(preview.pack.stages);
+  return (
+    <div className="frow text-sm">
+      <b>
+        {isQuestionsOnlyPack
+          ? `Bulk question pack detected (${preview.stats.stages} stages)`
+          : `Multiple stages detected (${preview.stats.stages})`}
+      </b>
+      <span className="sub">
+        {isQuestionsOnlyPack
+          ? 'Matching chapters & stage titles will automatically receive these new questions:'
+          : 'Each stage will be created or updated automatically and grouped by chapter:'}
+      </span>
+      <ul className="mt-1.5 list-disc pl-5 text-xs">
+        {summaries.map(st => (
+          <li key={st.key}>
+            {st.chapter ? <span className="sub">{st.chapter} · </span> : null}
+            {st.title}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ImportMaterials({
   subjectId,
   lectures,
   promptTemplate,
-}: {
+}: Readonly<{
   subjectId: string;
   lectures: TargetLecture[];
   promptTemplate: string;
-}) {
+}>) {
   const router = useRouter();
   const [method, setMethod] = useState<'llm' | 'pdf'>('llm');
   const [target, setTarget] = useState<string>('new');
@@ -32,14 +193,13 @@ export function ImportMaterials({
     return parseImportedPack(rawJson, { shuffleOptions: false });
   }, [rawJson]);
 
-  const isMultiStage = Boolean(preview && preview.ok && preview.stats.stages > 1);
+  const isMultiStage = Boolean(preview?.ok && preview.stats.stages > 1);
   const isQuestionsOnlyPack = Boolean(
-    preview && preview.ok && preview.stats.sections === 0 && preview.stats.questions > 0,
+    preview?.ok && preview.stats.sections === 0 && preview.stats.questions > 0,
   );
   const effectiveTarget = isMultiStage ? 'new' : target;
   // Auto-use 'append' for multi-stage or Turn 2 bonus question packs so existing stages keep their notes
-  const effectiveMode: 'replace' | 'append' =
-    isMultiStage || isQuestionsOnlyPack ? 'append' : effectiveTarget === 'new' ? 'append' : mode;
+  const effectiveMode = resolveEffectiveMode(isMultiStage, isQuestionsOnlyPack, effectiveTarget, mode);
 
   const copyPrompt = async (which: 'chapter' | 'bonus') => {
     const text = which === 'chapter' ? promptTemplate : CLAUDE_BONUS_QUESTIONS_PROMPT;
@@ -64,8 +224,8 @@ export function ImportMaterials({
     e.preventDefault();
     if (busy) return;
     setError('');
-    if (!preview || !preview.ok) {
-      setError(preview && !preview.ok ? preview.message : 'Paste the JSON output from your LLM first.');
+    if (!preview?.ok) {
+      setError(preview?.ok === false ? preview.message : 'Paste the JSON output from your LLM first.');
       return;
     }
     setBusy(true);
@@ -92,75 +252,18 @@ export function ImportMaterials({
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="card px-4 py-3.5" aria-labelledby="method-pick-h">
-        <h2 id="method-pick-h" className="text-[1.05rem]">Choose how to add study material</h2>
-        <div className="choices across mt-2.5">
-          <label className="choice">
-            <input type="radio" name="add-method" checked={method === 'llm'} onChange={() => setMethod('llm')} />
-            <span className="font-bold">LLM / JSON import</span>
-            <span className="sub text-xs">Recommended</span>
-          </label>
-          <label className="choice">
-            <input type="radio" name="add-method" checked={method === 'pdf'} onChange={() => setMethod('pdf')} />
-            <span className="font-bold">PDF upload</span>
-            <span className="sub text-xs">Unavailable</span>
-          </label>
-        </div>
-      </section>
+      <MethodPicker method={method} onChange={setMethod} />
 
       {method === 'pdf' ? (
-        <section className="card flex flex-col gap-3 px-4 py-4" aria-labelledby="pdf-unavail-h">
-          <div className="notice">
-            <svg viewBox="0 0 20 20" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="10" cy="10" r="8" />
-              <path d="M10 6.5v4.5M10 13.8h.01" />
-            </svg>
-            <div>
-              <b id="pdf-unavail-h">PDF rendering &amp; auto-generation is not available right now</b>
-              <p className="mt-1">
-                Generating notes and questions directly from uploaded PDFs is slower and not as accurate or thorough as generating them with Claude or Google AI Studio.
-              </p>
-              <p className="mt-1.5">
-                Use the <b>LLM / JSON import</b> method to add your slides instead—it lets the AI write each stage title, cleaner tables, and stronger questions in one step.
-              </p>
-            </div>
-          </div>
-          <button type="button" className="btn primary" onClick={() => setMethod('llm')}>
-            Use LLM / JSON import
-          </button>
-        </section>
+        <PdfUnavailableNotice onSwitchToLlm={() => setMethod('llm')} />
       ) : (
         <>
-          <section className="card px-4 py-3.5" aria-labelledby="llm-prompt-h">
-            <h2 id="llm-prompt-h" className="text-[1.05rem]">1. Ask Claude or Google AI Studio</h2>
-            <p className="sub mt-1 text-sm">
-              Turn off Google Search grounding in AI Studio so questions stay 100% locked to your slides. Run <b>Step 1</b> with your PDF first, then reply in the same chat with <b>Step 2</b> to bulk-add 20 extra questions per stage.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn primary small whitespace-nowrap"
-                onClick={() => void copyPrompt('chapter')}
-              >
-                {copiedWhich === 'chapter' ? 'Copied Step 1!' : '1. Copy Chapter Prompt'}
-              </button>
-              <button
-                type="button"
-                className="btn small whitespace-nowrap"
-                onClick={() => void copyPrompt('bonus')}
-              >
-                {copiedWhich === 'bonus' ? 'Copied Step 2!' : '2. Copy +20 Questions Prompt'}
-              </button>
-            </div>
-            <details className="mt-2.5">
-              <summary className="link !min-h-9 text-sm">
-                View {activePreviewPrompt === 'chapter' ? 'Step 1 (Chapter + 10 Qs)' : 'Step 2 (+20 Bulk Questions)'} prompt
-              </summary>
-              <pre className="mt-2 max-h-60 overflow-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-3 text-xs leading-relaxed whitespace-pre-wrap">
-                {activePreviewPrompt === 'chapter' ? promptTemplate : CLAUDE_BONUS_QUESTIONS_PROMPT}
-              </pre>
-            </details>
-          </section>
+          <PromptStepCard
+            promptTemplate={promptTemplate}
+            copiedWhich={copiedWhich}
+            activePreviewPrompt={activePreviewPrompt}
+            onCopy={which => void copyPrompt(which)}
+          />
 
           <form onSubmit={submit} className="card flex flex-col gap-4 px-4 py-4">
             <h2 className="text-[1.05rem]">2. Plug materials into this subject</h2>
@@ -183,27 +286,8 @@ export function ImportMaterials({
               </label>
             )}
 
-            {isMultiStage && preview && preview.ok && (
-              <div className="frow text-sm">
-                <b>
-                  {isQuestionsOnlyPack
-                    ? `Bulk question pack detected (${preview.stats.stages} stages)`
-                    : `Multiple stages detected (${preview.stats.stages})`}
-                </b>
-                <span className="sub">
-                  {isQuestionsOnlyPack
-                    ? 'Matching chapters & stage titles will automatically receive these new questions:'
-                    : 'Each stage will be created or updated automatically and grouped by chapter:'}
-                </span>
-                <ul className="mt-1.5 list-disc pl-5 text-xs">
-                  {preview.pack.stages.map((st, idx) => (
-                    <li key={idx}>
-                      {st.chapter ? <span className="sub">{st.chapter} · </span> : null}
-                      {st.title || `Stage ${idx + 1}`}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            {isMultiStage && preview?.ok && (
+              <MultiStagePreviewBanner preview={preview} isQuestionsOnlyPack={isQuestionsOnlyPack} />
             )}
 
             {effectiveTarget !== 'new' && !isQuestionsOnlyPack && (
@@ -226,7 +310,7 @@ export function ImportMaterials({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="import-json" className="text-sm font-bold">JSON output from your LLM</label>
                 <label className="link !min-h-9 cursor-pointer text-sm">
-                  Choose .json file
+                  <span>Choose .json file</span>
                   <input
                     type="file"
                     accept=".json,application/json,text/plain"
@@ -250,19 +334,19 @@ export function ImportMaterials({
               />
             </div>
 
-            {preview && preview.ok && (
-              <p className="frow text-sm tabular-nums" role="status">
+            {preview?.ok && (
+              <output className="frow block text-sm tabular-nums">
                 <b>Ready to import</b>
                 {preview.stats.chapters > 0 && <>{preview.stats.chapters} {preview.stats.chapters === 1 ? 'chapter' : 'chapters'} <span aria-hidden="true">·</span>{' '}</>}
                 {preview.stats.stages} {preview.stats.stages === 1 ? 'stage' : 'stages'} <span aria-hidden="true">·</span>{' '}
                 {preview.stats.sections} note {preview.stats.sections === 1 ? 'section' : 'sections'} <span aria-hidden="true">·</span>{' '}
                 {preview.stats.questions} quiz {preview.stats.questions === 1 ? 'question' : 'questions'} <span aria-hidden="true">·</span>{' '}
                 {preview.stats.flashcards} {preview.stats.flashcards === 1 ? 'flashcard' : 'flashcards'}
-              </p>
+              </output>
             )}
 
-            {preview && !preview.ok && (
-              <p className="frow soft text-sm" role="status">{preview.message}</p>
+            {preview?.ok === false && (
+              <output className="frow soft block text-sm">{preview.message}</output>
             )}
 
             {error && <p className="frow soft text-sm" role="alert">{error}</p>}
@@ -270,9 +354,9 @@ export function ImportMaterials({
             <button
               type="submit"
               className="btn primary"
-              disabled={busy || !preview || !preview.ok}
+              disabled={busy || !preview?.ok}
             >
-              {busy ? 'Importing…' : isQuestionsOnlyPack ? 'Add bonus questions' : 'Save notes & questions'}
+              {submitLabel(busy, isQuestionsOnlyPack)}
             </button>
           </form>
         </>

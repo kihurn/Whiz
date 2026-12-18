@@ -3,7 +3,22 @@
 import { useState } from 'react';
 import { formatStudyDuration, type StudyWeek } from '@/lib/study-weeks';
 
-export function WeeklyStudy({ weeks, goalMinutes }: { weeks: StudyWeek[]; goalMinutes: number }) {
+function formatReadout(day: StudyWeek['days'][number]): string {
+  if (day.ms <= 0) return '';
+  if (day.minutes === 0) return '<1m';
+  return `${day.minutes}m`;
+}
+
+function barColorClass(day: StudyWeek['days'][number], hitGoal: boolean): string {
+  if (day.ms > 0) {
+    return hitGoal
+      ? 'border border-(--green-lip) bg-(--green-primary)'
+      : 'border border-(--green-border) bg-(--green-primary)/80';
+  }
+  return day.isFuture ? 'bg-(--bg-surface-subtle)/60' : 'bg-(--border-default)/70';
+}
+
+export function WeeklyStudy({ weeks, goalMinutes }: Readonly<{ weeks: StudyWeek[]; goalMinutes: number }>) {
   const [index, setIndex] = useState(Math.max(0, weeks.length - 1));
   const week = weeks[index];
   if (!week) return null;
@@ -69,7 +84,7 @@ export function WeeklyStudy({ weeks, goalMinutes }: { weeks: StudyWeek[]; goalMi
           {week.days.map(d => {
             const effectiveMins = d.ms > 0 ? Math.max(1, d.minutes) : 0;
             const barPx = effectiveMins > 0 ? Math.max(8, Math.round((effectiveMins / maxDayMinutes) * 86)) : 4;
-            const readout = d.ms <= 0 ? '' : d.minutes === 0 ? '<1m' : `${d.minutes}m`;
+            const readout = formatReadout(d);
             const hitGoal = goalMinutes > 0 && d.minutes >= goalMinutes;
             return (
               <div
@@ -82,16 +97,7 @@ export function WeeklyStudy({ weeks, goalMinutes }: { weeks: StudyWeek[]; goalMi
                 </span>
                 <div className="flex h-[86px] w-full items-end justify-center">
                   <div
-                    className={[
-                      'w-full max-w-7 rounded-t-lg transition-all duration-300',
-                      d.ms > 0
-                        ? hitGoal
-                          ? 'border border-(--green-lip) bg-(--green-primary)'
-                          : 'border border-(--green-border) bg-(--green-primary)/80'
-                        : d.isFuture
-                          ? 'bg-(--bg-surface-subtle)/60'
-                          : 'bg-(--border-default)/70',
-                    ].join(' ')}
+                    className={`w-full max-w-7 rounded-t-lg transition-all duration-300 ${barColorClass(d, hitGoal)}`}
                     style={{ height: `${barPx}px` }}
                   />
                 </div>

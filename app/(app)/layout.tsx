@@ -6,7 +6,7 @@ import { QuizSync } from './quiz-sync';
 
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await requireUser();
-  const subjects = await listSubjects(user.id);
+  const subjects = await listSubjects();
   return (
     <>
       {children}

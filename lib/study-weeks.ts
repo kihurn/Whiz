@@ -62,6 +62,34 @@ export function formatStudyDuration(ms: number): string {
   return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
 }
 
+function weekLabel(offset: number, rangeLabel: string): string {
+  if (offset === 0) return 'This week';
+  if (offset === 1) return 'Last week';
+  return rangeLabel;
+}
+
+function buildWeekDays(start: string, today: string, byDay: Map<string, number>) {
+  let totalMs = 0;
+  let activeDays = 0;
+  const days: StudyWeekDay[] = [];
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(start, i);
+    const ms = byDay.get(day) ?? 0;
+    totalMs += ms;
+    if (ms > 0) activeDays++;
+    days.push({
+      day,
+      short: SHORT_DAYS[i],
+      label: FULL_DAYS[i],
+      ms,
+      minutes: ms > 0 ? Math.round(ms / 60_000) : 0,
+      isToday: day === today,
+      isFuture: day > today,
+    });
+  }
+  return { totalMs, activeDays, days };
+}
+
 export function buildStudyWeeks(daily: DailyStudyRow[], today: string, count = 12): StudyWeek[] {
   const byDay = new Map<string, number>();
   for (const row of daily) {
@@ -77,28 +105,8 @@ export function buildStudyWeeks(daily: DailyStudyRow[], today: string, count = 1
     const start = addDays(currentMonday, -offset * 7);
     const end = addDays(start, 6);
     const rangeLabel = `${MONTH_DAY.format(parseUtcDay(start))} – ${MONTH_DAY.format(parseUtcDay(end))}`;
-    const label = offset === 0 ? 'This week' : offset === 1 ? 'Last week' : rangeLabel;
-
-    let totalMs = 0;
-    let activeDays = 0;
-    const days: StudyWeekDay[] = [];
-    for (let i = 0; i < 7; i++) {
-      const day = addDays(start, i);
-      const ms = byDay.get(day) ?? 0;
-      totalMs += ms;
-      if (ms > 0) activeDays++;
-      days.push({
-        day,
-        short: SHORT_DAYS[i],
-        label: FULL_DAYS[i],
-        ms,
-        minutes: ms > 0 ? Math.round(ms / 60_000) : 0,
-        isToday: day === today,
-        isFuture: day > today,
-      });
-    }
-
-    weeks.push({ start, end, label, rangeLabel, totalMs, activeDays, days });
+    const { totalMs, activeDays, days } = buildWeekDays(start, today, byDay);
+    weeks.push({ start, end, label: weekLabel(offset, rangeLabel), rangeLabel, totalMs, activeDays, days });
   }
 
   return weeks;

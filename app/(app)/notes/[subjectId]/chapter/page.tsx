@@ -14,10 +14,10 @@ import { attachDocumentVisuals } from '@/lib/notes-view';
 export default async function ChapterNotesPage({
   params,
   searchParams,
-}: {
+}: Readonly<{
   params: Promise<{ subjectId: string }>;
   searchParams: Promise<{ name?: string | string[] }>;
-}) {
+}>) {
   const user = await requireUser();
   const { subjectId } = await params;
   const { name } = await searchParams;

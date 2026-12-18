@@ -4,17 +4,48 @@ import { useMemo, useState } from 'react';
 import type { DeckCard } from '@/lib/db';
 import { Cards } from '../../train/cards';
 
+function EmptyDeckState({
+  mode,
+  selectedChapter,
+  hasAllCards,
+  onShowAll,
+}: Readonly<{
+  mode: 'all' | 'missed';
+  selectedChapter: string;
+  hasAllCards: boolean;
+  onShowAll: () => void;
+}>) {
+  if (mode === 'all') {
+    return (
+      <p className="card sub p-6 text-center">
+        {selectedChapter === 'all' ? 'No cards here yet' : `No flashcards in "${selectedChapter}" yet`}
+      </p>
+    );
+  }
+  return (
+    <div className="card flex flex-col items-center gap-3 px-5 py-7 text-center">
+      <b className="font-(family-name:--font-display) text-[1.05rem]">Nothing missed right now</b>
+      <p className="sub text-sm">Questions you miss in a lesson or test wait here until you get them right.</p>
+      {hasAllCards && (
+        <button type="button" className="btn primary" onClick={onShowAll}>
+          Shuffle all cards
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function DeckSession({
   userId,
   chapters,
   all,
   missed,
-}: {
+}: Readonly<{
   userId: string;
   chapters: string[];
   all: DeckCard[];
   missed: DeckCard[];
-}) {
+}>) {
   const [mode, setMode] = useState<'all' | 'missed'>('all');
   const [selectedChapter, setSelectedChapter] = useState<string>('all');
 
@@ -37,13 +68,13 @@ export function DeckSession({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-2" role="group" aria-label="Card filter">
+        <fieldset className="m-0 flex gap-2 border-0 p-0" aria-label="Card filter">
           {pills.map(([key, name]) => (
             <button key={key} type="button" className="pill" aria-pressed={mode === key} onClick={() => setMode(key)}>
               {name}
             </button>
           ))}
-        </div>
+        </fieldset>
         {chapters.length > 0 && (
           <select
             aria-label="Filter by chapter"
@@ -62,21 +93,12 @@ export function DeckSession({
       </div>
 
       {cards.length === 0 ? (
-        mode === 'all' ? (
-          <p className="card sub p-6 text-center">
-            {selectedChapter === 'all' ? 'No cards here yet' : `No flashcards in "${selectedChapter}" yet`}
-          </p>
-        ) : (
-          <div className="card flex flex-col items-center gap-3 px-5 py-7 text-center">
-            <b className="font-(family-name:--font-display) text-[1.05rem]">Nothing missed right now</b>
-            <p className="sub text-sm">Questions you miss in a lesson or test wait here until you get them right.</p>
-            {all.length > 0 && (
-              <button type="button" className="btn primary" onClick={() => setMode('all')}>
-                Shuffle all cards
-              </button>
-            )}
-          </div>
-        )
+        <EmptyDeckState
+          mode={mode}
+          selectedChapter={selectedChapter}
+          hasAllCards={all.length > 0}
+          onShowAll={() => setMode('all')}
+        />
       ) : (
         <Cards key={`${mode}:${selectedChapter}`} userId={userId} cards={cards} />
       )}

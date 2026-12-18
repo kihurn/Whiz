@@ -9,6 +9,29 @@ import { minutesLeft } from '@/lib/goal';
 import { summarize } from '@/lib/home';
 import { SoundLink } from '@/components/sound-link';
 
+type HubSubjectRow = {
+  id: string;
+  name: string;
+  total: number;
+  mastered: number;
+  testsPassed: number;
+  testTotal: number;
+  refresh: number;
+  steps: number;
+  done: number;
+};
+
+function subjectAriaLabel(r: HubSubjectRow): string {
+  if (!r.total) return `Open ${r.name}. No stages yet`;
+  const refreshNote = r.refresh > 0 ? `, ${r.refresh} ready for a refresh` : '';
+  return `Open ${r.name}. ${r.mastered} of ${r.total} stages mastered, ${r.testsPassed} of ${r.testTotal} tests passed${refreshNote}`;
+}
+
+function subjectValueText(r: HubSubjectRow): string {
+  const refreshNote = r.refresh > 0 ? `, ${r.refresh} faded needing refresh` : '';
+  return `${r.done} of ${r.steps} complete${refreshNote}`;
+}
+
 // One line for the greeting card. A quiet day is never a problem: it only says how today stands.
 function greeting(subjects: number, goal: number, todayMs: number) {
   if (subjects === 0) return { line: 'Hey! Let\u2019s add your first subject.', sub: 'Tap the green + below to start.' };
@@ -21,7 +44,7 @@ function greeting(subjects: number, goal: number, todayMs: number) {
 // The subject hub: always shown after sign-in, even with one subject.
 export default async function Hub() {
   const user = await requireUser();
-  const [subjects, settings] = await Promise.all([listSubjects(user.id), loadSettings(user.id)]);
+  const [subjects, settings] = await Promise.all([listSubjects(), loadSettings(user.id)]);
   const now = new Date();
   const rows = (await Promise.all(subjects.map(async s => {
     const path = await loadPath(user.id, s.id);
@@ -30,6 +53,7 @@ export default async function Hub() {
 
   const { line, sub } = greeting(rows.length, settings.goalMinutes, settings.todayMs);
   const pct = Math.min(100, (settings.todayMs / (settings.goalMinutes * 60_000)) * 100);
+  const todayMinutes = Math.min(Math.floor(settings.todayMs / 60_000), settings.goalMinutes);
 
   return (
     <main className="flex flex-col gap-4 p-4 pt-[calc(12px+env(safe-area-inset-top))] pb-10">
@@ -47,9 +71,13 @@ export default async function Hub() {
           <b className="block font-(family-name:--font-display) text-[1.1rem] leading-tight">{line}</b>
           <span className="sub block text-sm">{sub}</span>
           {rows.length > 0 && settings.todayMs > 0 && (
-            <div className="progress" role="progressbar" aria-label="Today's study" aria-valuemin={0} aria-valuemax={settings.goalMinutes} aria-valuenow={Math.min(Math.floor(settings.todayMs / 60_000), settings.goalMinutes)}>
-              <i style={{ width: `${pct}%` }} />
-            </div>
+            <progress
+              className="progress"
+              aria-label="Today's study"
+              max={Math.max(1, settings.goalMinutes)}
+              value={todayMinutes}
+              style={{ '--done-pct': `${pct}%` } as React.CSSProperties}
+            />
           )}
         </div>
       </section>
@@ -61,51 +89,49 @@ export default async function Hub() {
         </div>
       )}
       <ul className="flex flex-col gap-4">
-        {rows.map((r, i) => (
-          <li key={r.id} className="subject-item" style={{ '--i': Math.min(i, 6) } as React.CSSProperties}>
-            <SoundLink
-              href={`/path/${r.id}`}
-              className="subject"
-              aria-label={r.total
-                ? `Open ${r.name}. ${r.mastered} of ${r.total} stages mastered, ${r.testsPassed} of ${r.testTotal} tests passed${r.refresh > 0 ? `, ${r.refresh} ready for a refresh` : ''}`
-                : `Open ${r.name}. No stages yet`}
-            >
-              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <b className="font-(family-name:--font-display) text-[1.1rem] leading-snug">{r.name}</b>
-                {r.total ? (
-                  <span className="sub flex flex-col gap-0.5 text-sm leading-snug tabular-nums">
-                    <span>{r.mastered} of {r.total} {r.total === 1 ? 'stage' : 'stages'} mastered</span>
-                    <span>{r.testsPassed} of {r.testTotal} {r.testTotal === 1 ? 'test' : 'tests'} passed</span>
-                  </span>
-                ) : (
-                  <span className="sub text-sm">No stages yet</span>
-                )}
-                {r.total > 0 && (
-                  <span
-                    className="progress !mt-0"
-                    role="progressbar"
-                    aria-label="Stages mastered and tests passed"
-                    aria-valuemin={0}
-                    aria-valuemax={r.steps}
-                    aria-valuenow={r.done}
-                    aria-valuetext={`${r.done} of ${r.steps} complete${r.refresh > 0 ? `, ${r.refresh} faded needing refresh` : ''}`}
-                  >
-                    {r.done > 0 && <i style={{ width: `${(r.done / r.steps) * 100}%` }} />}
-                    {r.refresh > 0 && <i className="due" style={{ width: `${(r.refresh / r.steps) * 100}%` }} />}
-                  </span>
-                )}
-                {r.refresh > 0 && (
-                  <span className="text-xs font-bold text-[#7A4E07]">
-                    {r.refresh === 1 ? '1 stage faded — refresh due' : `${r.refresh} stages faded — refresh due`}
-                  </span>
-                )}
-              </span>
-              <span className="play" aria-hidden="true">
-                <svg viewBox="0 0 20 20"><path d="M7 4.5v11l9-5.5z" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
-              </span>
-            </SoundLink>
-          </li>
-        ))}
+        {rows.map((r, i) => {
+          const donePct = r.steps > 0 ? (r.done / r.steps) * 100 : 0;
+          const duePct = r.steps > 0 ? (r.refresh / r.steps) * 100 : 0;
+          return (
+            <li key={r.id} className="subject-item" style={{ '--i': Math.min(i, 6) } as React.CSSProperties}>
+              <SoundLink
+                href={`/path/${r.id}`}
+                className="subject"
+                aria-label={subjectAriaLabel(r)}
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <b className="font-(family-name:--font-display) text-[1.1rem] leading-snug">{r.name}</b>
+                  {r.total ? (
+                    <span className="sub flex flex-col gap-0.5 text-sm leading-snug tabular-nums">
+                      <span>{r.mastered} of {r.total} {r.total === 1 ? 'stage' : 'stages'} mastered</span>
+                      <span>{r.testsPassed} of {r.testTotal} {r.testTotal === 1 ? 'test' : 'tests'} passed</span>
+                    </span>
+                  ) : (
+                    <span className="sub text-sm">No stages yet</span>
+                  )}
+                  {r.total > 0 && (
+                    <progress
+                      className="progress !mt-0"
+                      aria-label="Stages mastered and tests passed"
+                      aria-valuetext={subjectValueText(r)}
+                      max={Math.max(1, r.steps)}
+                      value={r.done}
+                      style={{ '--done-pct': `${donePct}%`, '--due-pct': `${duePct}%` } as React.CSSProperties}
+                    />
+                  )}
+                  {r.refresh > 0 && (
+                    <span className="text-xs font-bold text-[#7A4E07]">
+                      {r.refresh === 1 ? '1 stage faded — refresh due' : `${r.refresh} stages faded — refresh due`}
+                    </span>
+                  )}
+                </span>
+                <span className="play" aria-hidden="true">
+                  <svg viewBox="0 0 20 20"><path d="M7 4.5v11l9-5.5z" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+                </span>
+              </SoundLink>
+            </li>
+          );
+        })}
       </ul>
     </main>
   );

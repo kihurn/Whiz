@@ -1,0 +1,3981 @@
+[
+  {
+    "file": "app/(app)/quiz/quiz.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use `new Array()` instead of `Array()`."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Reliability / Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": 361,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "convention"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 20 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 84,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Remove this use of the \"void\" operator."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": 223,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this code to not nest functions more than 5 levels deep."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 438,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 213,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this code to not use nested template literals."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 213,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 432,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 547,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 549,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 551,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 588,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 590,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 592,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 664,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 668,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 677,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 683,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 685,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 767,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 769,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 84,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 328,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use the \"RegExp.exec()\" method instead."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "regex"
+      },
+      {
+        "line": 663,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  },
+  {
+    "file": "components/figure-zoom.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Non-interactive elements should not be assigned mouse or keyboard event listeners."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Reliability / Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 43,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Visible, non-interactive elements with click handlers must have at least one keyboard listener."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Reliability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 43,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 9,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "components/import-materials.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Ambiguous spacing before next element input"
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Reliability / Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": 230,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 34 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 10,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 42,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 200,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <output> instead of the \"status\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 254,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <output> instead of the \"status\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 265,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 275,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 10,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 35,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 37,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 67,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 186,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 253,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 273,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  },
+  {
+    "file": "components/notes-document.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Non-interactive elements should not be assigned mouse or keyboard event listeners."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Reliability / Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 259,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Visible, non-interactive elements with click handlers must have at least one keyboard listener."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Reliability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 259,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 35,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "app/(app)/path/[subjectId]/page.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 56,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 19 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 80,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 84,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 169,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <progress> instead of the \"progressbar\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 239,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 134,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer `.at(\u2026)` over `[\u2026.length - index]`."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2022"
+      },
+      {
+        "line": 209,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  },
+  {
+    "file": "app/(app)/test/page.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Remove this use of the \"void\" operator."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": 45,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 29,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 29,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  },
+  {
+    "file": "components/use-job-runner.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Remove this use of the \"void\" operator."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": 19,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this code to not nest functions more than 5 levels deep."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 62,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 67,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      }
+    ]
+  },
+  {
+    "file": "components/use-lecture-work.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 74,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      }
+    ]
+  },
+  {
+    "file": "lib/db.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Remove this use of the \"void\" operator."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": 106,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 28 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 123,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Remove this use of the \"void\" operator."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": 315,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  },
+  {
+    "file": "lib/import-materials.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 19 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 251,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 314 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 417,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 26 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 683,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 30 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 758,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 22 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 960,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 241,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 246,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 463,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 483,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 483,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 484,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 484,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 491,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 495,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 519,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 558,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 597,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 663,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 664,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use the \"RegExp.exec()\" method instead."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "regex"
+      },
+      {
+        "line": 288,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 289,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use the \"RegExp.exec()\" method instead."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "regex"
+      },
+      {
+        "line": 350,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use the \"RegExp.exec()\" method instead."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "regex"
+      },
+      {
+        "line": 351,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "The catch parameter `err2` should be named `error_`."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "convention"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": 390,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 612,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  },
+  {
+    "file": "lib/notes-view.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 27 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 56,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      }
+    ]
+  },
+  {
+    "file": "lib/path.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 44,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 134,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 140,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 145,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 147,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 23,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  },
+  {
+    "file": "lib/questions-gen.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 44,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      }
+    ]
+  },
+  {
+    "file": "lib/round.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 71 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 153,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      }
+    ]
+  },
+  {
+    "file": "lib/selection.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 53 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 199,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 119,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 120,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 225,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      }
+    ]
+  },
+  {
+    "file": "lib/study-weeks.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed."
+      },
+      {
+        "line": null,
+        "severity": "High",
+        "category": "Maintainability",
+        "message": "Adaptability"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": 65,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 80,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      }
+    ]
+  },
+  {
+    "file": "app/(app)/(hub)/page.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 70,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this code to not use nested template literals."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 70,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <progress> instead of the \"progressbar\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 84,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this code to not use nested template literals."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 91,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  },
+  {
+    "file": "app/.../notes/[subjectId]/[documentId]/page.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <progress> instead of the \"progressbar\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 58,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      }
+    ]
+  },
+  {
+    "file": "app/(app)/notes/[subjectId]/page.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 69,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 71,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      }
+    ]
+  },
+  {
+    "file": "app/(app)/path/[subjectId]/path-trail.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 150,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 158,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 170,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 294,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 334,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 367,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Refactor this code to not use nested template literals."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "brain-overload"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 367,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 55,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 59,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 148,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 156,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 182,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "app/(app)/practice/[subjectId]/deck-session.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <details>, <fieldset>, <optgroup>, or <address> instead of the \"group\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 40,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 65,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 7,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "components/app-nav.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 85,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Remove this unused import of 'playSound'."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2015"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      },
+      {
+        "line": 11,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  },
+  {
+    "file": "components/rename-subject-card.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <output> instead of the \"status\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 68,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 7,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "components/section-body.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 46,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 51,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 58,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 72,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 83,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use a stable ID as key, because the index changes when the list changes."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "jsx"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "performance"
+      },
+      {
+        "line": 86,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 37,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "components/source-list.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <output> instead of the \"status\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 95,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <progress> instead of the \"progressbar\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 97,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      }
+    ]
+  },
+  {
+    "file": "components/weekly-study.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 72,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 88,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 91,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 6,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "components/welcome-card.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <dialog> instead of the \"dialog\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 79,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      }
+    ]
+  },
+  {
+    "file": "components/whiz-on-path.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "accessibility"
+      },
+      {
+        "line": 148,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      }
+    ]
+  },
+  {
+    "file": "lib/lecture-status.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Extract this nested ternary operation into an independent statement."
+      },
+      {
+        "line": null,
+        "severity": "Medium",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "confusing"
+      },
+      {
+        "line": 45,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      }
+    ]
+  },
+  {
+    "file": "app/.../notes/[subjectId]/chapter/page.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 14,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "app/(app)/notes/[subjectId]/import/page.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 9,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "app/(app)/template.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 4,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "components/whiz-mascot.tsx",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Mark the props of the component as read-only."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Consistency"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "react"
+      },
+      {
+        "line": 39,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "type-dependent"
+      }
+    ]
+  },
+  {
+    "file": "lib/test-block.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2020"
+      },
+      {
+        "line": 12,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  },
+  {
+    "file": "proxy.ts",
+    "issues": [
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "`String.raw` should be used to avoid escaping `\\`."
+      },
+      {
+        "line": null,
+        "severity": "Low",
+        "category": "Maintainability",
+        "message": "Intentionality"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "editable-source"
+      },
+      {
+        "line": null,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "es2015"
+      },
+      {
+        "line": 9,
+        "severity": "Unknown",
+        "category": "Unknown",
+        "message": "..."
+      }
+    ]
+  }
+]

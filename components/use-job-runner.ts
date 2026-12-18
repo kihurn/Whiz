@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { JOBS_EVENT } from '@/lib/notes-events';
-import type { useLectureWork } from './use-lecture-work';
 
 type Waiting = {
   jobs: { id: string; status: string; done: number; retryAfter: string | null }[];
@@ -12,11 +11,32 @@ type Waiting = {
 const FAST_MS = 4000;
 const CHAIN_MS = 350;
 const SLOW_MS = 30_000;
+const REFRESH_STATES = new Set(['saved', 'finished', 'paused', 'failed']);
+
+function nextWaitMs(openCount: number, pausedCount: number): number {
+  if (openCount > 0) return FAST_MS;
+  if (pausedCount > 0) return SLOW_MS;
+  return 0;
+}
+
+async function postRunJob(jobId: string): Promise<string | undefined> {
+  try {
+    const res = await fetch('/api/jobs/run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jobId }),
+    });
+    if (!res.ok) return undefined;
+    const json = (await res.json().catch(() => null)) as { state?: string } | null;
+    return json?.state;
+  } catch {
+    return undefined;
+  }
+}
 
 // Triggers background note/question jobs that are due (one single-batch run request at a time)
 // and refreshes the screen as batches complete. `quiet`: a quiz or test is on.
-export function useJobRunner(path: string, quiet: boolean, work?: ReturnType<typeof useLectureWork>) {
-  void work;
+export function useJobRunner(path: string, quiet: boolean) {
   const router = useRouter();
   const [kick, setKick] = useState(0);
   const running = useRef(false);
@@ -32,6 +52,23 @@ export function useJobRunner(path: string, quiet: boolean, work?: ReturnType<typ
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
     let chainTimer: ReturnType<typeof setTimeout>;
+
+    const triggerDueJob = async (jobId: string) => {
+      running.current = true;
+      const state = await postRunJob(jobId);
+      running.current = false;
+      if (stop) return;
+      if (!quiet && state && REFRESH_STATES.has(state)) {
+        router.refresh();
+      }
+      if (state === 'saved') {
+        clearTimeout(chainTimer);
+        chainTimer = setTimeout(() => {
+          if (!stop) setKick(k => k + 1);
+        }, CHAIN_MS);
+      }
+    };
+
     const tick = async () => {
       const r = await fetch('/api/jobs').catch(() => null);
       const data = r?.ok ? (await r.json().catch(() => null)) as Waiting | null : null;
@@ -46,25 +83,10 @@ export function useJobRunner(path: string, quiet: boolean, work?: ReturnType<typ
       const paused = data.jobs.filter(j => j.status === 'paused');
       const due = open[0] ?? paused.find(j => j.retryAfter && Date.parse(j.retryAfter) <= Date.now());
       if (due && !running.current) {
-        running.current = true;
-        void fetch('/api/jobs/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jobId: due.id }) })
-          .then(res => (res.ok ? res.json().catch(() => null) : null) as Promise<{ state?: string } | null>)
-          .catch(() => null)
-          .then(res => {
-            running.current = false;
-            if (stop) return;
-            const state = res?.state;
-            if (!quiet && (state === 'saved' || state === 'finished' || state === 'paused' || state === 'failed')) {
-              router.refresh();
-            }
-            if (state === 'saved') {
-              clearTimeout(chainTimer);
-              chainTimer = setTimeout(() => { if (!stop) setKick(k => k + 1); }, CHAIN_MS);
-            }
-          });
+        void triggerDueJob(due.id);
       }
       // Nothing open: stop looking until the screen changes or a job wakes this up.
-      const wait = open.length ? FAST_MS : paused.length ? SLOW_MS : 0;
+      const wait = nextWaitMs(open.length, paused.length);
       if (wait) timer = setTimeout(() => void tick(), wait);
     };
     void tick();

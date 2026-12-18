@@ -18,9 +18,16 @@ const WAITING: Record<string, string> = {
 export type LectureState = { read: boolean; ready: boolean; flagged: number; notes?: NotesJob; questions?: NotesJob };
 export type Status = { text: string; busy: boolean; action?: { jobId: string; label: 'Resume' | 'Retry' } };
 
+function activeJob(notes?: NotesJob, questions?: NotesJob): NotesJob | null {
+  if (notes && notes.status !== 'done') return notes;
+  if (questions && questions.status !== 'done') return questions;
+  return null;
+}
+
 export function lectureStatus({ read, ready, flagged, notes, questions }: LectureState): Status {
-  const job = notes && notes.status !== 'done' ? notes : questions && questions.status !== 'done' ? questions : null;
-  const check = flagged ? ` ${flagged} ${flagged === 1 ? 'page' : 'pages'} to check.` : '';
+  const job = activeJob(notes, questions);
+  const pageWord = flagged === 1 ? 'page' : 'pages';
+  const check = flagged ? ` ${flagged} ${pageWord} to check.` : '';
   if (job) {
     const what = job === notes ? 'notes' : 'questions';
     const parts = `${job.done} of ${job.total}`;
@@ -42,7 +49,7 @@ export function lectureStatus({ read, ready, flagged, notes, questions }: Lectur
 export type Progress = { what: 'notes' | 'questions'; done: number; total: number; percent: number; paused: boolean; failed: boolean };
 
 export function lectureProgress({ notes, questions }: { notes?: NotesJob; questions?: NotesJob }): Progress | null {
-  const job = notes && notes.status !== 'done' ? notes : questions && questions.status !== 'done' ? questions : null;
+  const job = activeJob(notes, questions);
   if (!job || job.total <= 0) return null;
   return {
     what: job === notes ? 'notes' : 'questions',

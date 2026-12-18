@@ -17,7 +17,7 @@ import { loadNotes } from '@/lib/notes-sections';
 import { attachDocumentVisuals } from '@/lib/notes-view';
 
 // A lecture's Notes: unified whole-page study guide with inline slide diagrams, videos, tables, and page references.
-export default async function NotesPage({ params }: { params: Promise<{ subjectId: string; documentId: string }> }) {
+export default async function NotesPage({ params }: Readonly<{ params: Promise<{ subjectId: string; documentId: string }> }>) {
   const user = await requireUser();
   const { subjectId, documentId } = await params;
   const doc = isUuid(documentId) ? await documentWithPages(documentId) : null;
@@ -55,9 +55,12 @@ export default async function NotesPage({ params }: { params: Promise<{ subjectI
           <div className="min-w-0 flex-1 flex flex-col items-start gap-2">
             <span role="status">{status.text}</span>
             {progress && (
-              <div className={`pbar w-full${progress.paused || progress.failed ? ' warn' : ''}`} role="progressbar" aria-label={`Generating ${progress.what}`} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
-                <i style={{ width: `${progress.percent}%` }} />
-              </div>
+              <progress
+                className={`pbar w-full${progress.paused || progress.failed ? ' warn' : ''}`}
+                aria-label={`Generating ${progress.what}`}
+                max={Math.max(1, progress.total)}
+                value={progress.done}
+              />
             )}
             {status.action && owner && mayGenerate(user.email) && <JobButton {...status.action} />}
           </div>

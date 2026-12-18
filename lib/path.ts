@@ -20,7 +20,7 @@ export function groupConsecutiveChapters(chapters: ChapterInput[]): ConsecutiveG
     const id = itemId(ch);
     const unit = itemUnit(ch);
     const prev = groups.at(-1);
-    if (unit && prev && prev.title === unit) {
+    if (unit && prev?.title === unit) {
       prev.ids.push(id);
     } else {
       groups.push({ title: unit ?? (typeof ch === 'string' ? ch : (ch.title?.trim() || id)), ids: [id] });
@@ -41,30 +41,27 @@ export function blockSizes(n: number): number[] {
   return Array.from({ length: blocks }, (_, index) => Math.floor(n / blocks) + (index < n % blocks ? 1 : 0));
 }
 
+function buildChapterGroupedPath(groups: ConsecutiveGroup[], totalChapters: number): Node[] {
+  const nodes: Node[] = [];
+  let block = 0;
+  for (const g of groups) {
+    for (const chapterId of g.ids) nodes.push({ kind: 'stage', chapterId });
+    if (g.ids.length >= 2) nodes.push({ kind: 'test', block: block++, chapterIds: g.ids, title: g.title });
+  }
+  const singleChapterCoversAll = groups.length === 1 && groups[0].ids.length >= 2;
+  if (totalChapters >= 2 && !singleChapterCoversAll) {
+    nodes.push({ kind: 'final', chapterIds: groups.flatMap(g => g.ids) });
+  }
+  return nodes;
+}
+
 export function buildPath(chapters: ChapterInput[]): Node[] {
   const chapterIds = chapters.map(itemId);
   if (chapterIds.length === 0) return [];
 
   const groups = groupConsecutiveChapters(chapters);
   const hasChapterGrouping = chapters.some(c => Boolean(itemUnit(c))) && groups.some(g => g.ids.length >= 2);
-
-  if (hasChapterGrouping) {
-    const nodes: Node[] = [];
-    let block = 0;
-    for (const g of groups) {
-      for (const chapterId of g.ids) {
-        nodes.push({ kind: 'stage', chapterId });
-      }
-      if (g.ids.length >= 2) {
-        nodes.push({ kind: 'test', block: block++, chapterIds: g.ids, title: g.title });
-      }
-    }
-    const singleChapterCoversAll = groups.length === 1 && groups[0].ids.length >= 2;
-    if (chapterIds.length >= 2 && !singleChapterCoversAll) {
-      nodes.push({ kind: 'final', chapterIds });
-    }
-    return nodes;
-  }
+  if (hasChapterGrouping) return buildChapterGroupedPath(groups, chapterIds.length);
 
   let start = 0;
   const nodes = blockSizes(chapterIds.length).flatMap((size, block, sizes) => {
@@ -130,23 +127,27 @@ export type ActivitySession = {
   at: Date;
 };
 
+function pathNodeKey(n: Node): string {
+  if (n.kind === 'stage') return n.chapterId;
+  if (n.kind === 'final') return 'final';
+  return `test-${n.block}`;
+}
+
+function activitySessionKey(s: ActivitySession): string | null {
+  if (s.kind === 'stage') return s.chapterId;
+  if (s.kind === 'final') return 'final';
+  return s.block === null ? null : `test-${s.block}`;
+}
+
 // Key of the path node (stage id, `test-<block>`, or `final`) with the most recent activity.
 export function recentActivityKey(
   nodes: Node[],
   progress: { chapterId: string; clears: Date[] }[],
   sessions: ActivitySession[] = [],
 ): string | null {
-  const validKeys = new Set(
-    nodes.map(n => (n.kind === 'stage' ? n.chapterId : n.kind === 'final' ? 'final' : `test-${n.block}`)),
-  );
+  const validKeys = new Set(nodes.map(pathNodeKey));
   for (const s of [...sessions].sort((a, b) => b.at.getTime() - a.at.getTime())) {
-    const key = s.kind === 'stage'
-      ? s.chapterId
-      : s.kind === 'final'
-        ? 'final'
-        : s.block !== null
-          ? `test-${s.block}`
-          : null;
+    const key = activitySessionKey(s);
     if (key && validKeys.has(key)) return key;
   }
   let latest: { key: string; at: number } | null = null;

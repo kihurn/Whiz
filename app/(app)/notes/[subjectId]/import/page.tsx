@@ -6,7 +6,7 @@ import { isUuid } from '@/lib/db';
 import { CLAUDE_IMPORT_PROMPT } from '@/lib/import-materials';
 import { subjectSources } from '@/lib/notes-db';
 
-export default async function ImportPage({ params }: { params: Promise<{ subjectId: string }> }) {
+export default async function ImportPage({ params }: Readonly<{ params: Promise<{ subjectId: string }> }>) {
   await requireUser();
   const { subjectId } = await params;
   const data = isUuid(subjectId) ? await subjectSources(subjectId) : null;

@@ -1,21 +1,28 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { WhizMascot } from '@/components/whiz-mascot';
 import { playSound, preloadSounds, startBgm } from '@/lib/sound';
 
 const LAST_SEEN_KEY = 'whiz:last-seen';
 const AWAY_MS = 4 * 60 * 60 * 1000; // 4 hours
+const SKIP_WELCOME_PREFIXES = ['/quiz', '/test', '/install'];
 
 type Mode = 'first' | 'back' | null;
 
 export function WelcomeCard() {
     const pathname = usePathname();
     const [mode, setMode] = useState<Mode>(null);
+    const modeRef = useRef<Mode>(null);
+    const dialogRef = useRef<HTMLDialogElement>(null);
 
     useEffect(() => {
-        if (pathname.startsWith('/quiz')) return;
+        modeRef.current = mode;
+    }, [mode]);
+
+    useEffect(() => {
+        if (SKIP_WELCOME_PREFIXES.some(prefix => pathname.startsWith(prefix))) return;
 
         const check = () => {
             const raw = localStorage.getItem(LAST_SEEN_KEY);
@@ -31,7 +38,7 @@ export function WelcomeCard() {
 
         const stamp = () => {
             // Only update the timestamp if the user has already dismissed the card
-            if (mode === null && localStorage.getItem(LAST_SEEN_KEY)) {
+            if (modeRef.current === null && localStorage.getItem(LAST_SEEN_KEY)) {
                 localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
             }
         };
@@ -45,7 +52,17 @@ export function WelcomeCard() {
 
         document.addEventListener('visibilitychange', onVisibility);
         return () => document.removeEventListener('visibilitychange', onVisibility);
-    }, [pathname, mode]);
+    }, [pathname]);
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        if (mode) {
+            if (!dialog.open) dialog.showModal();
+        } else if (dialog.open) {
+            dialog.close();
+        }
+    }, [mode]);
 
     useEffect(() => {
         if (mode !== null) return;
@@ -63,50 +80,54 @@ export function WelcomeCard() {
         };
     }, [mode]);
 
-    if (!mode) return null;
-
-    const isFirst = mode === 'first';
-
-    const handleStart = () => {
+    const handleStart = useCallback(() => {
         localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
         playSound('intro-sound');
         preloadSounds();
         void startBgm();
         setMode(null);
-    };
+    }, []);
+
+    const isFirst = mode === 'first';
 
     return (
-        <div
-            className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-5 backdrop-blur-[2px]"
-            role="dialog"
+        <dialog
+            ref={dialogRef}
             aria-modal="true"
             aria-labelledby="welcome-title"
+            onCancel={event => {
+                event.preventDefault();
+                handleStart();
+            }}
+            className="max-w-[320px] px-6 py-7 shadow-[0_2px_0_var(--border-lip),var(--shadow)] backdrop:bg-black/45 backdrop:backdrop-blur-[2px]"
         >
-            <div className="card flex w-full max-w-[320px] flex-col items-center gap-3 px-6 py-7 text-center">
-                <WhizMascot
-                    pose={isFirst ? 'celebrating' : 'encouraging'}
-                    prop={isFirst ? 'star' : undefined}
-                    size={104}
-                />
-                <h2
-                    id="welcome-title"
-                    className="font-[family-name:var(--font-display)] text-[1.4rem] leading-tight"
-                >
-                    {isFirst ? 'Ready to start?' : 'Welcome back!'}
-                </h2>
-                <p className="sub text-sm">
-                    {isFirst
-                        ? 'Your garden is planted. Let\u2019s grow your first stage.'
-                        : 'Whiz saved your spot. Ready to pick up where you left off?'}
-                </p>
-                <button
-                    type="button"
-                    className="btn primary big mt-2 w-full"
-                    onClick={handleStart}
-                >
-                    {isFirst ? 'Start learning' : "Let's go"}
-                </button>
-            </div>
-        </div>
+            {mode && (
+                <div className="flex flex-col items-center gap-3 text-center">
+                    <WhizMascot
+                        pose={isFirst ? 'celebrating' : 'encouraging'}
+                        prop={isFirst ? 'star' : undefined}
+                        size={104}
+                    />
+                    <h2
+                        id="welcome-title"
+                        className="font-[family-name:var(--font-display)] text-[1.4rem] leading-tight"
+                    >
+                        {isFirst ? 'Ready to start?' : 'Welcome back!'}
+                    </h2>
+                    <p className="sub text-sm">
+                        {isFirst
+                            ? 'Your garden is planted. Let\u2019s grow your first stage.'
+                            : 'Whiz saved your spot. Ready to pick up where you left off?'}
+                    </p>
+                    <button
+                        type="button"
+                        className="btn primary big mt-2 w-full"
+                        onClick={handleStart}
+                    >
+                        {isFirst ? 'Start learning' : "Let's go"}
+                    </button>
+                </div>
+            )}
+        </dialog>
     );
 }

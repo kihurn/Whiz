@@ -43,7 +43,7 @@ export function NotesDocument({
   sections,
   subtopics,
   chapterIds,
-}: {
+}: Readonly<{
   documentId: string;
   subjectId: string;
   subjectName: string;
@@ -54,7 +54,7 @@ export function NotesDocument({
   sections: DocumentSection[];
   subtopics?: ChapterSubtopic[];
   chapterIds?: string[];
-}) {
+}>) {
   const hasSubtopics = Boolean(subtopics && subtopics.length > 0);
   const pillItems = hasSubtopics
     ? subtopics!.map((st, idx) => ({ id: st.id, label: st.title, idx, targetDomId: `topic-${st.id}` }))
@@ -63,6 +63,16 @@ export function NotesDocument({
   const [activeId, setActiveId] = useState<string>(pillItems[0]?.id ?? '');
   const outlineDialog = useRef<HTMLDialogElement>(null);
   const pillsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = outlineDialog.current;
+    if (!el) return;
+    const onBackdropClick = (e: MouseEvent) => {
+      if (e.target === el) el.close();
+    };
+    el.addEventListener('click', onBackdropClick);
+    return () => el.removeEventListener('click', onBackdropClick);
+  }, []);
 
   useEffect(() => {
     const ids = hasSubtopics
@@ -260,9 +270,6 @@ export function NotesDocument({
         ref={outlineDialog}
         className="addsheet"
         aria-label="Outline"
-        onClick={e => {
-          if (e.target === e.currentTarget) e.currentTarget.close();
-        }}
       >
         <div className="grab" aria-hidden="true" />
         <div className="sbox">

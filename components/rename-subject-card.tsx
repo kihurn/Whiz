@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { renameSubject } from '@/app/(app)/notes/actions';
 
-export function RenameSubjectCard({ subjectId, initialName }: { subjectId: string; initialName: string }) {
+export function RenameSubjectCard({ subjectId, initialName }: Readonly<{ subjectId: string; initialName: string }>) {
     const router = useRouter();
     const [name, setName] = useState(initialName);
     const [savedName, setSavedName] = useState(initialName);
@@ -65,9 +65,9 @@ export function RenameSubjectCard({ subjectId, initialName }: { subjectId: strin
                 </button>
             </div>
             {status && (
-                <p className={`text-xs font-semibold ${status.kind === 'ok' ? 'text-[var(--green-ink)]' : 'sub'}`} role="status">
+                <output className={`block text-xs font-semibold ${status.kind === 'ok' ? 'text-[var(--green-ink)]' : 'sub'}`}>
                     {status.text}
-                </p>
+                </output>
             )}
         </form>
     );

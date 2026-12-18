@@ -31,6 +31,34 @@ function sendViaRoute(url: string, path: string, file: File, onPercent: (n: numb
   });
 }
 
+async function uploadFileToStorage(
+  info: Info,
+  file: File,
+  path: string,
+  onPercent: (n: number) => void,
+): Promise<string> {
+  if (!info.viaBlob) {
+    return sendViaRoute('/api/notes/upload-dev', path, file, onPercent);
+  }
+  try {
+    const { upload: toBlob } = await import('@vercel/blob/client');
+    const result = await toBlob(path, file, {
+      access: 'private',
+      handleUploadUrl: '/api/notes/upload',
+      contentType: 'application/pdf',
+      clientPayload: JSON.stringify({ bytes: file.size }),
+      multipart: file.size > 8 * 1024 * 1024,
+      onUploadProgress: e => onPercent(e.percentage),
+    });
+    return result.pathname;
+  } catch (blobErr) {
+    const msg = (blobErr as Error).message || '';
+    if (codeForMessage(msg)) throw blobErr;
+    console.warn('Direct Blob upload fell back to proxy route:', msg);
+    return sendViaRoute('/api/notes/upload-proxy', path, file, onPercent);
+  }
+}
+
 export function useLectureWork() {
   const router = useRouter();
   const [upload, dispatch] = useReducer(uploadReducer, { phase: 'idle' });
@@ -87,22 +115,7 @@ export function useLectureWork() {
     try {
       const path = uploadPath(info.prefix, file.name);
       const onPercent = (n: number) => dispatch({ type: 'progress', percent: n });
-      let pathname: string;
-      if (info.viaBlob) {
-        try {
-          const { upload: toBlob } = await import('@vercel/blob/client');
-          pathname = (await toBlob(path, file, {
-            access: 'private', handleUploadUrl: '/api/notes/upload', contentType: 'application/pdf',
-            clientPayload: JSON.stringify({ bytes: file.size }), multipart: file.size > 8 * 1024 * 1024,
-            onUploadProgress: e => onPercent(e.percentage),
-          })).pathname;
-        } catch (blobErr) {
-          const msg = (blobErr as Error).message || '';
-          if (codeForMessage(msg)) throw blobErr;
-          console.warn('Direct Blob upload fell back to proxy route:', msg);
-          pathname = await sendViaRoute('/api/notes/upload-proxy', path, file, onPercent);
-        }
-      } else pathname = await sendViaRoute('/api/notes/upload-dev', path, file, onPercent);
+      const pathname = await uploadFileToStorage(info, file, path, onPercent);
       dispatch({ type: 'saving' });
       const done = await finalizeUpload({ subjectId, blobPath: pathname, fileName: file.name, pages });
       if (!done.ok) {

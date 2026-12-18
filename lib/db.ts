@@ -102,8 +102,7 @@ export async function saveStudyTime(userId: string, id: string, ms: number): Pro
 }
 
 // Flashcards of those chapters. subjectId is null when none exist.
-export async function loadCards(userId: string, chapterIds: string[]) {
-  void userId;
+export async function loadCards(chapterIds: string[]) {
   const rows = await db()`select s.id as subject_id, q.id, q.prompt,
       coalesce(q.correct_answer, q.model_answer) as answer, q.explanation
     from chapters c join subjects s on s.id = c.subject_id
@@ -120,97 +119,84 @@ export async function loadCards(userId: string, chapterIds: string[]) {
   };
 }
 
+type QuestionBase = {
+  id: string;
+  prompt: string;
+  explanation: string | null;
+  difficulty: 1 | 2 | 3;
+  source: QuestionSource | null;
+};
+
+function parseStructuredRubric(mp: unknown, modelAnswer: string): { keyPoints: string[]; marks: number } {
+  const validStrings = (arr: unknown[]) => arr.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
+  let keyPoints: string[] = [];
+  let marks = 1;
+  if (Array.isArray(mp)) {
+    keyPoints = validStrings(mp);
+    marks = Math.max(1, keyPoints.length);
+  } else if (mp && typeof mp === 'object') {
+    const obj = mp as { marks?: unknown; keyPoints?: unknown };
+    if (Array.isArray(obj.keyPoints)) keyPoints = validStrings(obj.keyPoints);
+    marks = typeof obj.marks === 'number' && obj.marks > 0 ? obj.marks : Math.max(1, keyPoints.length);
+  }
+  if (keyPoints.length === 0 && modelAnswer) keyPoints = [modelAnswer];
+  return { keyPoints, marks };
+}
+
+function hydrateStructuredQuestion(base: QuestionBase, row: Record<string, unknown>): QuizQuestion | null {
+  const modelAnswer = (row.model_answer as string | null) ?? '';
+  const { keyPoints, marks } = parseStructuredRubric(row.marking_points, modelAnswer);
+  if (!modelAnswer && keyPoints.length === 0) return null;
+  return { ...base, type: 'structured', options: [], correct: 'rubric', marks, modelAnswer, keyPoints };
+}
+
+function hydrateMatchingQuestion(base: QuestionBase, row: Record<string, unknown>): QuizQuestion | null {
+  const opts = row.options as { left?: { id: string; text: string }[]; right?: { id: string; text: string }[] } | null;
+  const correct = (row.correct_answer as string | null) ?? '';
+  if (!opts || !Array.isArray(opts.left) || !Array.isArray(opts.right) || opts.left.length < 2 || !correct) return null;
+  return { ...base, type: 'matching', options: [], leftItems: opts.left, rightItems: opts.right, correct };
+}
+
+function hydrateClozeQuestion(base: QuestionBase, row: Record<string, unknown>): QuizQuestion | null {
+  const opts = row.options as { template?: string; blanks?: string[]; distractors?: string[] } | null;
+  if (!opts || typeof opts.template !== 'string' || !Array.isArray(opts.blanks) || opts.blanks.length === 0) return null;
+  const distractors = Array.isArray(opts.distractors) ? opts.distractors : [];
+  const bank = [...opts.blanks, ...distractors].map((text, idx) => ({ id: `w${idx}`, text }));
+  return {
+    ...base,
+    type: 'cloze',
+    options: [],
+    template: opts.template,
+    blanks: opts.blanks,
+    distractors,
+    bank,
+    correct: JSON.stringify(opts.blanks),
+  };
+}
+
 function hydrateQuestion(row: Record<string, unknown>): QuizQuestion | null {
   const type = row.type as QuestionKind;
-  const id = row.id as string;
-  const prompt = row.prompt as string;
-  const explanation = (row.explanation as string | null) ?? null;
-  const difficulty = (row.difficulty as 1 | 2 | 3) ?? 2;
-  const source = (row.source as QuestionSource | null) ?? null;
+  const base: QuestionBase = {
+    id: row.id as string,
+    prompt: row.prompt as string,
+    explanation: (row.explanation as string | null) ?? null,
+    difficulty: (row.difficulty as 1 | 2 | 3) ?? 2,
+    source: (row.source as QuestionSource | null) ?? null,
+  };
 
-  if (type === 'structured') {
-    const modelAnswer = (row.model_answer as string | null) ?? '';
-    const mp = row.marking_points as { marks?: unknown; keyPoints?: unknown } | string[] | null;
-    let keyPoints: string[] = [];
-    let marks = 1;
-    if (Array.isArray(mp)) {
-      keyPoints = mp.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
-      marks = Math.max(1, keyPoints.length);
-    } else if (mp && typeof mp === 'object') {
-      if (Array.isArray(mp.keyPoints)) {
-        keyPoints = mp.keyPoints.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
-      }
-      marks = typeof mp.marks === 'number' && mp.marks > 0 ? mp.marks : Math.max(1, keyPoints.length);
-    }
-    if (keyPoints.length === 0 && modelAnswer) keyPoints = [modelAnswer];
-    if (!modelAnswer && keyPoints.length === 0) return null;
-    return {
-      id,
-      type: 'structured',
-      prompt,
-      options: [],
-      correct: 'rubric',
-      explanation,
-      difficulty,
-      source,
-      marks,
-      modelAnswer,
-      keyPoints,
-    };
-  }
-
-  if (type === 'matching') {
-    const opts = row.options as { left?: { id: string; text: string }[]; right?: { id: string; text: string }[] } | null;
-    const correct = (row.correct_answer as string | null) ?? '';
-    if (!opts || !Array.isArray(opts.left) || !Array.isArray(opts.right) || opts.left.length < 2 || !correct) return null;
-    return {
-      id,
-      type: 'matching',
-      prompt,
-      options: [],
-      leftItems: opts.left,
-      rightItems: opts.right,
-      correct,
-      explanation,
-      difficulty,
-      source,
-    };
-  }
-
-  if (type === 'cloze') {
-    const opts = row.options as { template?: string; blanks?: string[]; distractors?: string[] } | null;
-    if (!opts || typeof opts.template !== 'string' || !Array.isArray(opts.blanks) || opts.blanks.length === 0) return null;
-    const distractors = Array.isArray(opts.distractors) ? opts.distractors : [];
-    const bank = [...opts.blanks, ...distractors].map((text, idx) => ({ id: `w${idx}`, text }));
-    return {
-      id,
-      type: 'cloze',
-      prompt,
-      options: [],
-      template: opts.template,
-      blanks: opts.blanks,
-      distractors,
-      bank,
-      correct: JSON.stringify(opts.blanks),
-      explanation,
-      difficulty,
-      source,
-    };
-  }
+  if (type === 'structured') return hydrateStructuredQuestion(base, row);
+  if (type === 'matching') return hydrateMatchingQuestion(base, row);
+  if (type === 'cloze') return hydrateClozeQuestion(base, row);
 
   const options = row.options as { id: string; text: string }[] | null;
   const correct = row.correct_answer as string | null;
   if (!Array.isArray(options) || options.length < 2 || !correct) return null;
   return {
-    id,
+    ...base,
     type: type === 'multi' || type === 'scenario' ? type : 'mcq',
-    prompt,
     options,
     correct,
-    explanation,
-    difficulty,
     multi: type === 'multi',
-    source,
   };
 }
 
@@ -311,8 +297,7 @@ export async function loadTestPool(userId: string, subjectId: string, which: num
   };
 }
 
-export async function listSubjects(userId?: string) {
-  void userId;
+export async function listSubjects() {
   const rows = await db()`select id, name from subjects order by name, id`;
   return rows as { id: string; name: string }[];
 }

@@ -8,7 +8,6 @@ import { ADD_EVENT } from '@/lib/notes-events';
 import { Sheet } from './sheet';
 import { useJobRunner } from './use-job-runner';
 import { useLectureWork } from './use-lecture-work';
-import { playSound } from '@/lib/sound';
 
 // `on` lists the path prefixes that light each tab.
 const TABS = {
@@ -43,7 +42,7 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
   const [problem, setProblem] = useState('');
   const [creating, setCreating] = useState(false);
   const work = useLectureWork();
-  useJobRunner(path, HIDDEN.some(p => path === p || path.startsWith(`${p}/`)), work);
+  useJobRunner(path, HIDDEN.some(p => path === p || path.startsWith(`${p}/`)));
 
   // Other screens can still trigger ADD_EVENT to jump straight to Add study material.
   useEffect(() => {
@@ -82,7 +81,9 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
     router.push(`/notes/${id}/import`);
   };
   if (hidden) return null;
-  const heading = step === 'menu' ? 'Add something' : step === 'new' ? 'New subject' : 'Choose a subject';
+  let heading = 'Choose a subject';
+  if (step === 'menu') heading = 'Add something';
+  else if (step === 'new') heading = 'New subject';
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();

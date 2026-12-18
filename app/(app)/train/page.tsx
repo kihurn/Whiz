@@ -8,7 +8,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const user = await requireUser();
   const { chapters } = await searchParams;
   const ids = typeof chapters === 'string' ? [...new Set(chapters.split(',').filter(isUuid))] : [];
-  const { subjectId, cards } = ids.length ? await loadCards(user.id, ids) : { subjectId: null, cards: [] };
+  const { subjectId, cards } = ids.length ? await loadCards(ids) : { subjectId: null, cards: [] };
 
   return (
     <main className="flex flex-1 flex-col gap-5 px-4 pt-[calc(10px+env(safe-area-inset-top))] pb-6">

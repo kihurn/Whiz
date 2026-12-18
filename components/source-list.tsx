@@ -63,7 +63,12 @@ export function SourceList({ subjectId, subjectName, sources, meter }: { subject
           <h2 className="text-[1.1rem]">Storage</h2>
           <span className="sub text-sm tabular-nums">{Math.round(meter.used / MB)} MB of {Math.round(meter.cap / MB)} MB used</span>
         </div>
-        <div className={`pbar mt-2${meter.state === 'almost' || full ? ' warn' : ''}`} role="progressbar" aria-label="Storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={meter.percent}><i style={{ width: `${meter.percent}%` }} /></div>
+        <progress
+          className={`pbar mt-2${meter.state === 'almost' || full ? ' warn' : ''}`}
+          aria-label="Storage used"
+          max={100}
+          value={meter.percent}
+        />
         <p className={`mt-2 text-sm${meter.state === 'normal' || meter.state === 'empty' ? ' sub' : ''}`}>
           {full ? <><b>Full.</b> {STORAGE_FULL}</> : meter.state === 'almost' ? <><b>Almost full.</b> {left} MB left. {STORAGE_FULL}</> : `${left} MB left`}
         </p>
@@ -92,11 +97,14 @@ export function SourceList({ subjectId, subjectName, sources, meter }: { subject
                     <span className="doc">{ICONS.doc}</span>
                     <span className="body">
                       <b>{s.title}</b>
-                      <span className="file" role="status">{s.status.text}</span>
+                      <output className="file">{s.status.text}</output>
                       {s.progress && (
-                        <span className={`pbar mt-2 block${s.progress.paused || s.progress.failed ? ' warn' : ''}`} role="progressbar" aria-label={`Generating ${s.progress.what}`} aria-valuemin={0} aria-valuemax={s.progress.total} aria-valuenow={s.progress.done}>
-                          <i style={{ width: `${s.progress.percent}%` }} />
-                        </span>
+                        <progress
+                          className={`pbar mt-2 block${s.progress.paused || s.progress.failed ? ' warn' : ''}`}
+                          aria-label={`Generating ${s.progress.what}`}
+                          max={Math.max(1, s.progress.total)}
+                          value={s.progress.done}
+                        />
                       )}
                     </span>
                   </Link>

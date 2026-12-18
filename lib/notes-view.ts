@@ -51,6 +51,34 @@ export function attachFigures<S extends { sourcePages: number[] }, F extends { p
 
 export type DocPageMeta = { pageNo: number; kind: string; links: { url: string; host: string; video: boolean }[] };
 
+function buildOwnerFinder(sections: { sourcePages: number[] }[]): (pageNo: number) => number {
+  const sortedStarts = sections.map(s => (s.sourcePages.length ? Math.min(...s.sourcePages) : Number.MAX_SAFE_INTEGER));
+  return (pageNo: number) => {
+    const direct = sections.findIndex(s => s.sourcePages.includes(pageNo));
+    if (direct !== -1) return direct;
+    if (pageNo <= 1) return -1; // never pull cover slide into body sections unless cited
+    let candidate = -1;
+    for (let i = 0; i < sortedStarts.length; i++) {
+      if (sortedStarts[i] <= pageNo) candidate = i;
+    }
+    return candidate;
+  };
+}
+
+function collectVideosForPages(relatedPages: number[], linkMap: Map<number, DocPageMeta['links']>): DocPageMeta['links'] {
+  const videos: DocPageMeta['links'] = [];
+  const seenUrls = new Set<string>();
+  for (const pageNo of relatedPages) {
+    for (const link of linkMap.get(pageNo) ?? []) {
+      if (link.video && !seenUrls.has(link.url)) {
+        seenUrls.add(link.url);
+        videos.push(link);
+      }
+    }
+  }
+  return videos;
+}
+
 // For the unified document view: attaches kept figures AND bridges diagram/video slides that sit between
 // adjacent sections (like pure-diagram slides skipped by text extraction) so visual context stays intact.
 export function attachDocumentVisuals<
@@ -62,18 +90,7 @@ export function attachDocumentVisuals<
   pages: DocPageMeta[],
 ): (S & { figures: F[]; visualPages: number[]; relatedPages: number[]; videos: DocPageMeta['links'] })[] {
   if (sections.length === 0) return [];
-  const sortedStarts = sections.map(s => (s.sourcePages.length ? Math.min(...s.sourcePages) : Number.MAX_SAFE_INTEGER));
-  const ownerIndex = (pageNo: number): number => {
-    const direct = sections.findIndex(s => s.sourcePages.includes(pageNo));
-    if (direct !== -1) return direct;
-    if (pageNo <= 1) return -1; // never pull cover slide into body sections unless cited
-    let candidate = -1;
-    for (let i = 0; i < sortedStarts.length; i++) {
-      if (sortedStarts[i] <= pageNo) candidate = i;
-    }
-    return candidate;
-  };
-
+  const ownerIndex = buildOwnerFinder(sections);
   const out = sections.map(s => ({
     ...s,
     figures: [] as F[],
@@ -85,11 +102,10 @@ export function attachDocumentVisuals<
   const figPages = new Set<number>();
   for (const f of figures) {
     const idx = ownerIndex(f.pageNo);
-    if (idx !== -1) {
-      out[idx].figures.push(f);
-      figPages.add(f.pageNo);
-      if (!out[idx].relatedPages.includes(f.pageNo)) out[idx].relatedPages.push(f.pageNo);
-    }
+    if (idx === -1) continue;
+    out[idx].figures.push(f);
+    figPages.add(f.pageNo);
+    if (!out[idx].relatedPages.includes(f.pageNo)) out[idx].relatedPages.push(f.pageNo);
   }
 
   for (const p of pages) {
@@ -107,15 +123,7 @@ export function attachDocumentVisuals<
   for (const item of out) {
     item.relatedPages.sort((a, b) => a - b);
     item.visualPages.sort((a, b) => a - b);
-    const seenUrls = new Set<string>();
-    for (const pageNo of item.relatedPages) {
-      for (const link of linkMap.get(pageNo) ?? []) {
-        if (link.video && !seenUrls.has(link.url)) {
-          seenUrls.add(link.url);
-          item.videos.push(link);
-        }
-      }
-    }
+    item.videos = collectVideosForPages(item.relatedPages, linkMap);
   }
   return out;
 }

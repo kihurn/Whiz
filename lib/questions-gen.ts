@@ -40,20 +40,8 @@ const missing = (lines: string[], source: string) => unsupported({
   paragraphs: lines.map(s => (s.split(/\s+/).length <= 3 ? `is ${s}` : s)),
 }, source);
 
-// Every reason a question is not good enough; an empty list passes it.
-export function checkQuestion(q: RawQuestion, source: string): string[] {
+function checkOptionQuality(q: RawQuestion, options: string[], right: number[], source: string): string[] {
   const reasons: string[] = [];
-  const options = q.options.map(o => o.trim());
-  if (!q.stem.trim() || !q.explanation.trim()) reasons.push('The question or its explanation is empty.');
-  if (!(q.difficulty in DIFFICULTY)) reasons.push('No difficulty tag.');
-  if (options.length !== 4 || options.some(o => !o) || new Set(options.map(o => o.toLowerCase())).size !== 4) {
-    return [...reasons, 'Needs 4 different options.'];
-  }
-  const right = q.correct;
-  const wanted = q.type === 'multi' ? right.length >= 2 && right.length <= 3 : right.length === 1;
-  if (!wanted || new Set(right).size !== right.length || !right.every(i => Number.isInteger(i) && i >= 0 && i < 4)) {
-    return [...reasons, q.type === 'multi' ? 'Needs 2 or 3 correct indices from 0 to 3.' : 'Needs exactly one correct index from 0 to 3.'];
-  }
   const mean = options.reduce((n, o) => n + o.length, 0) / 4;
   if (options.some(o => Math.abs(o.length - mean) > mean * 0.15)) reasons.push('Options differ in length by more than 15% of their average.');
   if (new Set(options.map(shape)).size !== 1) reasons.push('Options do not share the same grammatical shape.');
@@ -70,6 +58,23 @@ export function checkQuestion(q: RawQuestion, source: string): string[] {
     reasons.push('Question stem uses ambiguous "the tube" instead of naming the exact structure (e.g., neural tube).');
   }
   return reasons;
+}
+
+// Every reason a question is not good enough; an empty list passes it.
+export function checkQuestion(q: RawQuestion, source: string): string[] {
+  const reasons: string[] = [];
+  const options = q.options.map(o => o.trim());
+  if (!q.stem.trim() || !q.explanation.trim()) reasons.push('The question or its explanation is empty.');
+  if (!(q.difficulty in DIFFICULTY)) reasons.push('No difficulty tag.');
+  if (options.length !== 4 || options.some(o => !o) || new Set(options.map(o => o.toLowerCase())).size !== 4) {
+    return [...reasons, 'Needs 4 different options.'];
+  }
+  const right = q.correct;
+  const wanted = q.type === 'multi' ? right.length >= 2 && right.length <= 3 : right.length === 1;
+  if (!wanted || new Set(right).size !== right.length || !right.every(i => Number.isInteger(i) && i >= 0 && i < 4)) {
+    return [...reasons, q.type === 'multi' ? 'Needs 2 or 3 correct indices from 0 to 3.' : 'Needs exactly one correct index from 0 to 3.'];
+  }
+  return [...reasons, ...checkOptionQuality(q, options, right, source)];
 }
 
 export function checkCard(c: RawCard, source: string): string[] {

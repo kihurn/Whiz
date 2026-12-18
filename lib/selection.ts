@@ -109,6 +109,20 @@ function allocateQuotas(total: number, weights: readonly [number, number, number
   return quotas;
 }
 
+function candidateBucket<T extends Pickable>(
+  q: T,
+  recency: Map<string, number>,
+  missedSet: Set<string> | null,
+): number {
+  if (missedSet?.has(q.id)) return 0;
+  return recency.has(q.id) ? 2 : 1;
+}
+
+function candidatePriority<T extends Pickable>(q: T, prioritySet: Set<string> | null): number {
+  if (!prioritySet) return 0;
+  return prioritySet.has(q.type ?? '') ? 0 : 1;
+}
+
 function sortCandidates<T extends Pickable>(
   items: T[],
   recency: Map<string, number>,
@@ -116,18 +130,16 @@ function sortCandidates<T extends Pickable>(
   missedSet: Set<string> | null,
   random: () => number,
 ): T[] {
-  const bucketOf = (q: T) => (missedSet?.has(q.id) ? 0 : !recency.has(q.id) ? 1 : 2);
-  const priorityOf = (q: T) => (prioritySet ? (prioritySet.has(q.type ?? '') ? 0 : 1) : 0);
   return shuffle(items, random).sort((a, b) => {
-    const ba = bucketOf(a);
-    const bb = bucketOf(b);
+    const ba = candidateBucket(a, recency, missedSet);
+    const bb = candidateBucket(b, recency, missedSet);
     if (ba !== bb) return ba - bb;
     if (ba === 2) {
       const ra = recency.get(a.id) ?? -1;
       const rb = recency.get(b.id) ?? -1;
       if (ra !== rb) return ra - rb;
     }
-    return priorityOf(a) - priorityOf(b);
+    return candidatePriority(a, prioritySet) - candidatePriority(b, prioritySet);
   });
 }
 
@@ -196,19 +208,9 @@ export function selectQuestions<T extends Pickable>(
   return arrange([...selected], random);
 }
 
-export function selectAcross<T extends Pickable>(
-  pools: T[][],
-  total: number,
-  seen: string[] = [],
-  random: () => number = Math.random,
-  mix: Mix = TEST_MIX,
-  options: SelectOptions = {},
-): T[] {
+function allocatePoolShares<T>(pools: T[][], total: number, order: number[]): number[] {
   const shares = pools.map(() => 0);
-  // Shuffled so the same topics do not always get the spare slots.
-  const order = shuffle(pools.map((_, index) => index), random);
   let left = Math.min(total, pools.reduce((sum, pool) => sum + pool.length, 0));
-  if (left === 0) return [];
   while (left > 0) {
     for (const index of order) {
       if (left > 0 && shares[index] < pools[index].length) {
@@ -217,45 +219,79 @@ export function selectAcross<T extends Pickable>(
       }
     }
   }
+  return shares;
+}
 
+type AcrossContext<T extends Pickable> = {
+  candidates: T[][];
+  order: number[];
+  poolLeft: number[];
+  picked: Set<T>;
+  recency: Map<string, number>;
+  missedSet: Set<string> | null;
+  maxBuckets: number[];
+};
+
+function takeMatchingFromPools<T extends Pickable>(
+  ctx: AcrossContext<T>,
+  quota: number,
+  difficulty: Difficulty,
+): number {
+  let remaining = quota;
+  for (const maxBucket of ctx.maxBuckets) {
+    let progress = true;
+    while (remaining > 0 && progress) {
+      progress = false;
+      for (const idx of ctx.order) {
+        if (remaining <= 0 || ctx.poolLeft[idx] <= 0) continue;
+        const found = ctx.candidates[idx].find(
+          q => !ctx.picked.has(q)
+            && (q.difficulty ?? 2) === difficulty
+            && candidateBucket(q, ctx.recency, ctx.missedSet) <= maxBucket,
+        );
+        if (!found) continue;
+        ctx.picked.add(found);
+        ctx.poolLeft[idx]--;
+        remaining--;
+        progress = true;
+      }
+    }
+  }
+  return remaining;
+}
+
+export function selectAcross<T extends Pickable>(
+  pools: T[][],
+  total: number,
+  seen: string[] = [],
+  random: () => number = Math.random,
+  mix: Mix = TEST_MIX,
+  options: SelectOptions = {},
+): T[] {
+  // Shuffled so the same topics do not always get the spare slots.
+  const order = shuffle(pools.map((_, index) => index), random);
+  const shares = allocatePoolShares(pools, total, order);
   const count = shares.reduce((sum, n) => sum + n, 0);
+  if (count === 0) return [];
+
   const recency = new Map(seen.map((id, index) => [id, index]));
   const prioritySet = options.priorityTypes?.length ? new Set(options.priorityTypes) : null;
   const missedSet = options.missedIds?.length ? new Set(options.missedIds) : null;
-  const bucketOf = (q: T) => (missedSet?.has(q.id) ? 0 : !recency.has(q.id) ? 1 : 2);
-  const candidates = pools.map(pool => sortCandidates(pool, recency, prioritySet, missedSet, random));
-
   const quotas = allocateQuotas(count, mix);
-  const poolLeft = [...shares];
-  const picked = new Set<T>();
-
-  const takeOne = (poolIdx: number, difficulty: Difficulty, maxBucket: number): boolean => {
-    const found = candidates[poolIdx].find(
-      q => !picked.has(q) && (q.difficulty ?? 2) === difficulty && bucketOf(q) <= maxBucket,
-    );
-    if (!found) return false;
-    picked.add(found);
-    poolLeft[poolIdx]--;
-    return true;
+  const ctx: AcrossContext<T> = {
+    candidates: pools.map(pool => sortCandidates(pool, recency, prioritySet, missedSet, random)),
+    order,
+    poolLeft: [...shares],
+    picked: new Set<T>(),
+    recency,
+    missedSet,
+    maxBuckets: missedSet ? [0, 1, 2] : [1, 2],
   };
 
   // Fill global difficulty quotas across pools in descending mix order, preferring missed/unseen first.
   const diffOrder = [...difficulties].sort((a, b) => mix[b - 1] - mix[a - 1] || b - a);
-  const maxBuckets = missedSet ? [0, 1, 2] : [1, 2];
-
   for (const d of diffOrder) {
-    for (const maxBucket of maxBuckets) {
-      let progress = true;
-      while (quotas[d - 1] > 0 && progress) {
-        progress = false;
-        for (const idx of order) {
-          if (quotas[d - 1] > 0 && poolLeft[idx] > 0 && takeOne(idx, d, maxBucket)) {
-            quotas[d - 1]--;
-            progress = true;
-          }
-        }
-      }
-    }
+    quotas[d - 1] = takeMatchingFromPools(ctx, quotas[d - 1], d);
   }
 
   // Fallback: if any pool still owes slots for an unmet difficulty quota, draw from nearest difficulty.
@@ -265,20 +301,9 @@ export function selectAcross<T extends Pickable>(
       .filter(other => other !== d)
       .sort((a, b) => Math.abs(a - d) - Math.abs(b - d) || mix[b - 1] - mix[a - 1]);
     for (const other of nearest) {
-      for (const maxBucket of maxBuckets) {
-        let progress = true;
-        while (quotas[d - 1] > 0 && progress) {
-          progress = false;
-          for (const idx of order) {
-            if (quotas[d - 1] > 0 && poolLeft[idx] > 0 && takeOne(idx, other, maxBucket)) {
-              quotas[d - 1]--;
-              progress = true;
-            }
-          }
-        }
-      }
+      quotas[d - 1] = takeMatchingFromPools(ctx, quotas[d - 1], other);
     }
   }
 
-  return arrange([...picked], random);
+  return arrange([...ctx.picked], random);
 }

@@ -18,7 +18,7 @@ export default async function Settings() {
     loadReminderSlot(user.id),
     loadStudyDays(user.id),
     loadDailyStudy(user.id, 12),
-    listSubjects(user.id),
+    listSubjects(),
   ]);
   const now = new Date();
   const today = localDay(now, s.timeZone);

@@ -36,7 +36,7 @@ type Props = {
   className?: string;
 };
 
-export function WhizMascot({ pose, size, prop: asked = 'wand', plantSide = 'right', crop, waveOnly = false, interactive = true, greetTick = 0, className = '' }: Props) {
+export function WhizMascot({ pose, size, prop: asked = 'wand', plantSide = 'right', crop, waveOnly = false, interactive = true, greetTick = 0, className = '' }: Readonly<Props>) {
   // Thinking needs a free paw, which the book does not leave.
   const prop = pose === 'thinking' && asked === 'book' ? 'wand' : asked;
   const still = useReducedMotion() ?? false;

@@ -9,7 +9,7 @@ export const FINAL_SIZE = 30;
 export function isMilestoneTest(chapters: ChapterInput[], which: number | 'final'): boolean {
   if (which === 'final') return false;
   const node = buildPath(chapters).find(n => n.kind === 'test' && n.block === which);
-  return Boolean(node && node.kind === 'test' && node.title);
+  return Boolean(node?.kind === 'test' && node.title);
 }
 
 export function testMaxSize(chapters: ChapterInput[], which: number | 'final'): number {

@@ -9,8 +9,20 @@ import { lectureStatus } from '@/lib/lecture-status';
 import { subjectStages, type StageNotes } from '@/lib/notes-db';
 import { latestJobs } from '@/lib/notes-gen';
 
+function formatChapterStatusSummary(
+  topicLabel: string,
+  stageCount: number,
+  readyCount: number,
+  singleStatus: string | null,
+): string {
+  if (singleStatus) return `${topicLabel} · ${singleStatus}`;
+  if (readyCount === stageCount) return `${topicLabel} · Ready`;
+  if (readyCount > 0) return `${topicLabel} · ${readyCount} of ${stageCount} ready`;
+  return `${topicLabel} · No notes yet`;
+}
+
 // Lecture notes grouped into Chapter Note Cards (Subject -> Chapter -> Topics/Stages).
-export default async function LectureNotes({ params }: { params: Promise<{ subjectId: string }> }) {
+export default async function LectureNotes({ params }: Readonly<{ params: Promise<{ subjectId: string }> }>) {
   await requireUser();
   const { subjectId } = await params;
   const data = isUuid(subjectId) ? await subjectStages(subjectId) : null;
@@ -64,13 +76,7 @@ export default async function LectureNotes({ params }: { params: Promise<{ subje
               : null;
 
             const topicLabel = group.stages.length === 1 ? '1 topic' : `${group.stages.length} topics`;
-            const statusSummary = singleStatus
-              ? `${topicLabel} · ${singleStatus}`
-              : readyCount === group.stages.length
-                ? `${topicLabel} · Ready`
-                : readyCount > 0
-                  ? `${topicLabel} · ${readyCount} of ${group.stages.length} ready`
-                  : `${topicLabel} · No notes yet`;
+            const statusSummary = formatChapterStatusSummary(topicLabel, group.stages.length, readyCount, singleStatus);
 
             if (withDoc.length === 0) {
               return (
