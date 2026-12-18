@@ -31,8 +31,15 @@ function realLooking(word: string): boolean {
 // A running header or footer differs only by a page number, so compare lines without one.
 // Only long lines: a short "Topic 3" must not look like "Topic 4".
 const lineKey = (line: string) => {
-  const l = squash(line);
-  return (l.length >= 40 ? l.replace(/^\d{1,3}\s+|\s+\d{1,3}$/g, '') : l).toLowerCase();
+  let l = squash(line);
+  if (l.length >= 40) {
+    l = l.replace(/^\d{1,3}\s+/, '');
+    const lastSpace = l.lastIndexOf(' ');
+    if (lastSpace > 0 && /^\d{1,3}$/.test(l.slice(lastSpace + 1))) {
+      l = l.slice(0, lastSpace);
+    }
+  }
+  return l.toLowerCase();
 };
 
 // Lines that repeat on most pages (a running header or footer). Pass them to checkPage so a
@@ -75,13 +82,24 @@ export function stripRepeated(text: string, boilerplate: string[]): string {
   return out.join('\n');
 }
 
+const IS_WORD_CHAR = /[\p{L}\p{N}]/u;
+
+function trimEdgePunct(token: string): string {
+  const chars = [...token];
+  let start = 0;
+  let end = chars.length;
+  while (start < end && !IS_WORD_CHAR.test(chars[start])) start++;
+  while (end > start && !IS_WORD_CHAR.test(chars[end - 1])) end--;
+  return chars.slice(start, end).join('');
+}
+
 export function checkPage(text: string, opts: { boilerplate?: string[] } = {}): PageCheck {
   const lines = stripRepeated(text, opts.boilerplate ?? []).split('\n').filter(Boolean);
   const words: string[] = [];
   for (const line of lines) {
     for (const token of line.split(/[\s/|]+/)) {
       // Edge punctuation and bullets do not count; the inside of a word stays.
-      const word = token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+      const word = trimEdgePunct(token);
       if (/\p{L}/u.test(word)) words.push(word);
     }
   }

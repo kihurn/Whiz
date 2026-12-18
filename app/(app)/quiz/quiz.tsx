@@ -323,7 +323,7 @@ const tick = (
   </svg>
 );
 
-const canonicalMatching = (value: string) => value.split(',').map(s => s.trim()).filter(Boolean).sort().join(',');
+const canonicalMatching = (value: string) => value.split(',').map(s => s.trim()).filter(Boolean).sort((a, b) => a.localeCompare(b)).join(',');
 
 export function Question({ question, chapterId, round, index, backHref, onChoose, onNext, onExit, onDiscard }: {
   question: Question;

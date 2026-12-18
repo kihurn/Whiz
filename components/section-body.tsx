@@ -5,7 +5,7 @@ const normTerm = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 // Renders inline `->` / `→` sequences nicely and highlights short `Lead-in: rest` labels safely without HTML injection.
 function formatInline(line: string): ReactNode {
-  const arrowParts = line.split(/\s*(?:->|→)\s*/).filter(Boolean);
+  const arrowParts = line.split(/->|→/).map(part => part.trim()).filter(Boolean);
   if (arrowParts.length >= 3) {
     return (
       <span className="notes-flow">

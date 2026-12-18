@@ -328,7 +328,7 @@ export default async function PathPage({ params }: { params: Promise<{ subjectId
         {ids.length >= 1 && ids.length <= 3 && <AddLectureCard subjectId={subjectId} />}
         {ahead > 0 && (
           <>
-            <ol className="trail canopy">{rows.slice(0, ahead).map(row)}</ol>
+            <ol className="trail canopy">{rows.slice(0, ahead).map((item, index) => row(item, index))}</ol>
             <svg className="wave" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true">
               <path d="M0 0H390V10C325 30 260 2 195 14S65 28 0 12z" />
             </svg>

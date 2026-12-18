@@ -44,6 +44,7 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
   // Plants whose change has played here, so a note that arrives after it does not play it twice.
   const played = useRef(new Set<string>());
   const [late, setLate] = useState(0);
+  const [greetTick, setGreetTick] = useState(0);
 
   // The save can land after this path rendered (Done tapped early, or saved offline and synced later).
   useEffect(() => { latest.current = snapshot; }, [snapshot]);
@@ -124,7 +125,7 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
         ], { duration: HOP_MS }));
       }
     }
-    play();
+    void play();
 
     const stop = () => {
       live = false;
@@ -135,11 +136,29 @@ export function WhizOnPath({ pathId, flip, prop = 'wand', at, plants }: PathSnap
     return stop;
   }, [pathId, snapshot, still, late]);
 
+  const handleActivate = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    event.preventDefault();
+    event.stopPropagation();
+    skip.current?.();
+    setGreetTick(n => n + 1);
+  };
+
   return (
     // The card is a link. Tapping Whiz greets him, and ends whatever is playing, instead of opening the stage.
-    <div ref={perch} className={styles.perch} data-flip={flip ? '' : undefined} onClick={event => { event.preventDefault(); event.stopPropagation(); skip.current?.(); }}>
+    <div
+      ref={perch}
+      role="button"
+      tabIndex={0}
+      aria-label="Greet Whiz"
+      className={styles.perch}
+      data-flip={flip ? '' : undefined}
+      onClick={handleActivate}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') handleActivate(event);
+      }}
+    >
       <div ref={hopper} className={styles.hopper}>
-        <WhizMascot size={SIZE} {...(act ?? { pose: 'cheerful', prop })} />
+        <WhizMascot size={SIZE} interactive={false} greetTick={greetTick} {...(act ?? { pose: 'cheerful', prop })} />
       </div>
     </div>
   );

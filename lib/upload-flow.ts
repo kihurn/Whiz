@@ -16,10 +16,18 @@ export function checkFile(file: { name: string; type: string; size: number }, us
   return checkUpload({ bytes: file.size, type, used });
 }
 
+export function cleanPdfBaseName(fileName: string): string {
+  let s = fileName.trimEnd();
+  if (s.toLowerCase().endsWith('.pdf')) s = s.slice(0, -4);
+  s = s.replace(/[^\p{L}\p{N}._ -]/gu, '_').replace(/\.+/g, '.').replace(/\s+/g, ' ');
+  while (s.startsWith('.')) s = s.slice(1);
+  while (s.endsWith('.')) s = s.slice(0, -1);
+  return s.trim().slice(0, 80) || 'lecture';
+}
+
 // notes/<user id>/<name>.pdf with a name the server's path rule accepts.
 export function uploadPath(prefix: string, fileName: string): string {
-  const base = fileName.replace(/\.pdf\s*$/i, '').replace(/[^\p{L}\p{N}._ -]/gu, '_').replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'lecture';
-  return `${prefix}${base}.pdf`;
+  return `${prefix}${cleanPdfBaseName(fileName)}.pdf`;
 }
 
 export type UploadState =

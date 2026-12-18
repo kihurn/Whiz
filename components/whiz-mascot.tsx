@@ -29,10 +29,14 @@ type Props = {
   crop?: number;
   /** Only wave: once after loading, then at random every 4 to 9 s. */
   waveOnly?: boolean;
+  /** Render a native button (default) or a passive container when wrapped in a parent interactive control. */
+  interactive?: boolean;
+  /** Incrementing this triggers the greet squash-and-wave animation externally. */
+  greetTick?: number;
   className?: string;
 };
 
-export function WhizMascot({ pose, size, prop: asked = 'wand', plantSide = 'right', crop, waveOnly = false, className = '' }: Props) {
+export function WhizMascot({ pose, size, prop: asked = 'wand', plantSide = 'right', crop, waveOnly = false, interactive = true, greetTick = 0, className = '' }: Props) {
   // Thinking needs a free paw, which the book does not leave.
   const prop = pose === 'thinking' && asked === 'book' ? 'wand' : asked;
   const still = useReducedMotion() ?? false;
@@ -66,22 +70,49 @@ export function WhizMascot({ pose, size, prop: asked = 'wand', plantSide = 'righ
     if (FIDGETS[pose]) setEmote(HEAD_ONLY.includes(prop) ? 'nod' : 'greet');
   }
 
-  return (
-    <div className={`select-none ${className}`} style={{ width: size, ...(crop ? { height: size * (1770 / 1450) * crop, clipPath: 'inset(-80px -80px 0 -80px)' } : {}) }} onClick={greet}>
-      <div ref={scope} style={{ transformOrigin: 'bottom center' }}>
-        <svg
-          className={styles.rig}
-          data-pose={pose}
-          data-prop={prop}
-          data-emote={emote}
-          data-flip={pose === 'reviving' && plantSide === 'left' ? '' : undefined}
-          viewBox="370 150 1450 1770"
-          width={size}
-          fill="none"
-          aria-hidden="true"
-          dangerouslySetInnerHTML={{ __html: WHIZ_RIG }}
-        />
-      </div>
+  useEffect(() => {
+    if (greetTick <= 0 || still) return;
+    animate(scope.current, { scaleX: [1, 1.08, 0.94, 1], scaleY: [1, 0.92, 1.06, 1] }, { duration: 0.34, ease: [0.2, 0.8, 0.3, 1] });
+    if (!FIDGETS[pose]) return;
+    const timer = setTimeout(() => setEmote(HEAD_ONLY.includes(prop) ? 'nod' : 'greet'), 0);
+    return () => clearTimeout(timer);
+  }, [greetTick, still, pose, prop, animate, scope]);
+
+  const boxStyle = { width: size, ...(crop ? { height: size * (1770 / 1450) * crop, clipPath: 'inset(-80px -80px 0 -80px)' } : {}) };
+  const rig = (
+    <div ref={scope} style={{ transformOrigin: 'bottom center' }}>
+      <svg
+        className={styles.rig}
+        data-pose={pose}
+        data-prop={prop}
+        data-emote={emote}
+        data-flip={pose === 'reviving' && plantSide === 'left' ? '' : undefined}
+        viewBox="370 150 1450 1770"
+        width={size}
+        fill="none"
+        aria-hidden="true"
+        dangerouslySetInnerHTML={{ __html: WHIZ_RIG }}
+      />
     </div>
+  );
+
+  if (!interactive) {
+    return (
+      <div className={`select-none ${className}`} style={boxStyle}>
+        {rig}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label="Greet Whiz"
+      className={`block appearance-none border-0 bg-transparent p-0 text-left select-none ${className}`}
+      style={boxStyle}
+      onClick={greet}
+    >
+      {rig}
+    </button>
   );
 }

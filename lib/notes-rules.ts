@@ -41,12 +41,32 @@ export function cleanSubjectName(raw: unknown): string | null {
   return name.length >= 1 && name.length <= 60 ? name : null;
 }
 
+function stripCopySuffixes(input: string): string {
+  let out = input.trimEnd();
+  while (out.length > 0) {
+    if (/\(\d{1,2}\)$/.test(out)) {
+      out = out.slice(0, out.lastIndexOf('(')).trimEnd();
+      continue;
+    }
+    const copyMatch = /(?:^|[\s\-–])\(?copy\)?$/i.exec(out);
+    if (copyMatch) {
+      let end = copyMatch.index;
+      while (end > 0 && (out[end - 1] === ' ' || out[end - 1] === '-' || out[end - 1] === '–')) {
+        end--;
+      }
+      out = out.slice(0, end).trimEnd();
+      continue;
+    }
+    break;
+  }
+  return out;
+}
+
 // A default stage title from the file name: no extension, no copy suffix, underscores as spaces.
 export function stageTitle(fileName: string): string {
-  const base = fileName
-    .replace(/\.pdf\s*$/i, '')
-    .replace(/_/g, ' ')
-    .replace(/(\s*[-–]?\s*\(?\bcopy\b\)?(\s*\(?\d{1,2}\)?)?|\s*\(\d{1,2}\))+\s*$/i, '')
+  let base = fileName.trimEnd();
+  if (base.toLowerCase().endsWith('.pdf')) base = base.slice(0, -4);
+  base = stripCopySuffixes(base.replace(/_/g, ' '))
     .replace(/\s+/g, ' ').trim().slice(0, 80).trim();
   return base || 'Lecture';
 }

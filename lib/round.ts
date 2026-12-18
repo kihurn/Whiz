@@ -81,7 +81,7 @@ export function streak(round: Round): number {
 }
 
 // How a pick of several options is stored and compared: the ids in order, joined by commas.
-export const pickId = (ids: string[]) => [...ids].sort().join(',');
+export const pickId = (ids: string[]) => [...ids].sort((a, b) => a.localeCompare(b)).join(',');
 
 // The text of the right answer, or of each right answer of a select-all question.
 export function answerText(options: { id: string; text: string }[], correct: string, multi = false): string {
@@ -142,9 +142,11 @@ function canonicalMatchingPairs(value: string): string {
     .split(',')
     .map(p => p.trim())
     .filter(Boolean)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join(',');
 }
+
+const DEFAULT_REGRADE_RULES: { max: number; hearts: number | null } = { max: STAGE_SIZE, hearts: STAGE_HEARTS };
 
 // The server's own reading of a finished stage round. `pool` is the chapter's questions as the
 // database has them now. Null when the client's claim does not add up, so it must not be saved.
@@ -154,7 +156,7 @@ export function regrade(
   picks: unknown,
   pool: Map<string, RegradeQuestion>,
   // A test has no hearts and draws up to its own size.
-  rules: { max: number; hearts: number | null } = { max: STAGE_SIZE, hearts: STAGE_HEARTS },
+  rules: { max: number; hearts: number | null } = DEFAULT_REGRADE_RULES,
 ): { attempts: Round['answers']; cleared: boolean; score: number } | null {
   const size = Math.min(rules.max, pool.size);
   // shortcut: a round dealt before a re-seed changed the size of a topic under 10 questions is dropped.

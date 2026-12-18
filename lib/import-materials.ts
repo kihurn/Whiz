@@ -238,12 +238,12 @@ function parseDifficulty(raw: unknown): 1 | 2 | 3 {
 }
 
 function parsePage(raw: unknown): number | null {
-  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN;
   return Number.isInteger(n) && n >= 1 && n <= 2000 ? n : null;
 }
 
 function parseSectionIdx(raw: unknown): number | null {
-  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN;
   return Number.isInteger(n) && n >= 0 && n < 200 ? n : null;
 }
 
@@ -293,7 +293,16 @@ export function extractJsonBlock(raw: string): string {
       text = text.slice(0, closeFence);
     }
   } else {
-    text = text.replace(/^```(?:jsonc?)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    let trimmed = text.trim();
+    if (trimmed.startsWith('```')) {
+      trimmed = trimmed.slice(3);
+      if (trimmed.toLowerCase().startsWith('jsonc')) trimmed = trimmed.slice(5);
+      else if (trimmed.toLowerCase().startsWith('json')) trimmed = trimmed.slice(4);
+    }
+    if (trimmed.endsWith('```')) {
+      trimmed = trimmed.slice(0, -3);
+    }
+    text = trimmed.trim();
   }
   const firstBrace = text.indexOf('{');
   const lastBrace = text.lastIndexOf('}');
@@ -401,7 +410,7 @@ export function shuffleOptionOrder(
   }));
   return {
     options: remapped.map(({ id, text }) => ({ id, text })),
-    correctIds: remapped.filter(o => o.isCorrect).map(o => o.id).sort(),
+    correctIds: remapped.filter(o => o.isCorrect).map(o => o.id).sort((a, b) => a.localeCompare(b)),
   };
 }
 
@@ -619,7 +628,7 @@ function parseStageObject(
           .map(s => s.trim().toLowerCase())
           .filter(id => options.some(o => o.id === id));
       }
-      correctIds = [...new Set(correctIds)].sort();
+      correctIds = [...new Set(correctIds)].sort((a, b) => a.localeCompare(b));
       if (correctIds.length === 0) return { ok: false, message: `${stageLabel}Question ${i + 1} has no valid "correct" option index or id.` };
       if (type !== 'multi' && correctIds.length !== 1) {
         return { ok: false, message: `${stageLabel}Question ${i + 1} (${type}) must have exactly 1 correct answer.` };

@@ -26,9 +26,17 @@ export function cleanLink(raw: unknown): PageLink | null {
   return { url: u.href, host, video: isVideoHost(host) };
 }
 
+const TRAILING_PUNCT = new Set(['.', ',', ';', ':', '!', '?']);
+
+function trimTrailingPunct(url: string): string {
+  let end = url.length;
+  while (end > 0 && TRAILING_PUNCT.has(url[end - 1])) end--;
+  return url.slice(0, end);
+}
+
 // shortcut: a URL that pdf.js split over two lines is cut at the break; upgrade if real decks do this.
 export function extractUrls(text: string): string[] {
-  return (text.match(/https?:\/\/[^\s<>"'\])]+/gi) ?? []).map(u => u.replace(/[.,;:!?]+$/, ''));
+  return (text.match(/https?:\/\/[^\s<>"'\])]+/gi) ?? []).map(trimTrailingPunct);
 }
 
 // Annotation urls first, then urls in the text; duplicates dropped, at most 20.

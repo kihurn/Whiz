@@ -4,7 +4,7 @@ import { startTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
 // Any screen that fails to load: calm words, nothing lost, one way to retry.
-export default function Error({ reset }: { error: Error; reset: () => void }) {
+export default function AppError({ reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
   return (
     <main className="flex flex-1 flex-col gap-4 p-4 pt-[calc(16px+env(safe-area-inset-top))] pb-6">

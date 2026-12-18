@@ -4,6 +4,7 @@ import { usedBytes } from '@/lib/notes-db';
 import { MAX_FILE, NOT_PDF, checkUpload, ownsPath, pathPrefix } from '@/lib/notes-rules';
 import { storage } from '@/lib/storage';
 import { sameHost } from '@/lib/study';
+import { cleanPdfBaseName } from '@/lib/upload-flow';
 
 // Server-side fallback PDF upload route when direct browser-to-Blob PUT fails inside preview sandboxes.
 export async function POST(request: Request) {
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
   if (!body.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
     return Response.json({ error: NOT_PDF }, { status: 400 });
   }
-  const base = name.replace(/\.pdf\s*$/i, '').replace(/[^\p{L}\p{N}._ -]/gu, '_').replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'lecture';
+  const base = cleanPdfBaseName(name);
   const pathname = `${pathPrefix(user.id)}${base}-${randomBytes(4).toString('hex')}.pdf`;
   if (!ownsPath(pathname, user.id)) return new Response(null, { status: 400 });
   await storage().put(pathname, body);

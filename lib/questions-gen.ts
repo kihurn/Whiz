@@ -149,7 +149,7 @@ export function toRow(item: RawQuestion | RawCard, section: Pick<Section, 'id' |
   const options = item.options.map((text, i) => ({ id: 'abcd'[i], text: text.trim() }));
   return {
     type: item.type, prompt: item.stem.trim(), options,
-    correctAnswer: item.correct.map(i => options[i].id).sort().join(','),
+    correctAnswer: item.correct.map(i => options[i].id).sort((a, b) => a.localeCompare(b)).join(','),
     explanation: item.explanation.trim(), difficulty: DIFFICULTY[item.difficulty], sourceRef,
   };
 }

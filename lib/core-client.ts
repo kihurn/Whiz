@@ -108,8 +108,10 @@ export function validate(value: unknown, schema: Schema): boolean {
 export type CoreConfig = { url: string; key: string; timeoutMs: number; enabled: boolean };
 
 function envConfig(): CoreConfig {
+  let url = process.env.C0RE_URL ?? '';
+  while (url.endsWith('/')) url = url.slice(0, -1);
   return {
-    url: (process.env.C0RE_URL ?? '').replace(/\/+$/, ''),
+    url,
     key: process.env.C0RE_API_KEY ?? '',
     timeoutMs: TIMEOUT_MS,
     enabled: generatorEnabled(),

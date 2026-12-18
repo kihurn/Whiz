@@ -62,7 +62,7 @@ export function plantChange(plant: HTMLElement, from: PlantLook, to: PlantLook):
     enter(all(svg, ':scope > .sway .leaf'), { scale: 0.2 }, at, 380, 80);
     all(svg, '.bud').forEach(bud => add(bud, [{ scale: 0.45, transformOrigin: '60px 48px' }, { scale: 1, transformOrigin: '60px 48px' }], { delay: at + 60, duration: 420 }));
     all(svg, ':scope > .sway .petal').forEach(petal => {
-      const order = parseFloat(petal.style.animationDelay) || 0; // the art already says who opens first
+      const order = Number.parseFloat(petal.style.animationDelay) || 0; // the art already says who opens first
       add(petal, [{ scale: 0.3, rotate: '-28deg', opacity: 0, offset: 0 }], { delay: at + order * 0.5, duration: 420 });
     });
     enter(all(svg, ':scope > .sway .heart-of'), { scale: 0.4, opacity: 0 }, at, 320);

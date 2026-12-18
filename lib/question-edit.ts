@@ -44,7 +44,7 @@ export function cleanQuestionEdit(stored: { type: string; options: { id: string 
   if (!stored.options) return { ...base, options: null, answer: tidy(answer) };
   if (!Array.isArray(options) || options.length !== stored.options.length
     || !options.every((o, i) => o && o.id === stored.options![i].id && text(o.text) && tidy(o.text))) return null;
-  const ids = [...new Set(answer.split(','))].sort();
+  const ids = [...new Set(answer.split(','))].sort((a, b) => a.localeCompare(b));
   if (!ids.every(id => stored.options!.some(o => o.id === id)) || (stored.type !== 'multi' && ids.length !== 1)) return null;
   return { ...base, options: (options as { id: string; text: string }[]).map(o => ({ id: o.id, text: tidy(o.text) })), answer: ids.join(',') };
 }

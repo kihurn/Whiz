@@ -49,7 +49,7 @@ export function PageImage({ documentId, pageNo, label, maxPx = 900, eager = fals
     let live = true;
     let task: { cancel: () => void } | undefined;
     const width = box.current.clientWidth || 300;
-    inLine(async () => {
+    void inLine(async () => {
       if (!live) return;
       try {
         const page = await (await openPdf(documentId)).getPage(pageNo);
@@ -80,7 +80,7 @@ export function PageImage({ documentId, pageNo, label, maxPx = 900, eager = fals
 
   return (
     <span ref={box} className="pgimg" style={{ aspectRatio: String(ratio) }} role="img" aria-label={label}>
-      <canvas ref={canvas} aria-hidden="true" />
+      <canvas ref={canvas} />
       {failed && <span className="none">The page picture did not load. The text is fine.</span>}
     </span>
   );
