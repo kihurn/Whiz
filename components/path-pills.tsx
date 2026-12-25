@@ -5,7 +5,7 @@ const ICON = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLin
 // Compact header pills for Notes and Sources on the subject path bar.
 export function PathPills({ subjectId }: { subjectId: string }) {
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       <Link href={`/notes/${subjectId}`} className="tpill">
         <svg viewBox="0 0 20 20" aria-hidden="true" {...ICON}><path d="M5 2.5h6.5L15.5 6.5V17.5H5zM7.5 10h5M7.5 13h5" /></svg>
         <span>Notes</span>

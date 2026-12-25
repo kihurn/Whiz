@@ -21,7 +21,7 @@ export function PageZoom({ documentId, pageNo, hint = 'Tap to zoom', tag = false
       <dialog ref={dialog} className="zoom" aria-label={`Page ${pageNo}, enlarged`} onClose={() => setOpen(false)}
         onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         {open && <PageImage documentId={documentId} pageNo={pageNo} label={`Page ${pageNo}, enlarged`} maxPx={1800} eager />}
-        <p className="sub text-sm mt-2">Slide {pageNo} · Pinch to zoom in more</p>
+        <p className="sub text-sm mt-2">Slide {pageNo}</p>
         <button type="button" className="btn small primary mx-auto mt-3" onClick={() => dialog.current?.close()}>Close</button>
       </dialog>
     </>

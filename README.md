@@ -18,15 +18,13 @@ A configurable daily study goal in minutes and optional Web Push reminders keep 
 - **Offline-First PWA:** Installable progressive web app with offline fallback and automatic background outbox sync for in-progress rounds.
 - **Gentle Habit Tracking:** Daily minute goals, optional hide-scores mode, and scheduled Web Push reminders.
 
-The architectural design lives in `docs/design.md`.
-
 ---
 
 ## Local Development
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24 (the scripts and tests are TypeScript files that Node runs directly)
 - A Neon Postgres database with Neon Auth configured
 
 ### Run
@@ -57,8 +55,7 @@ Configure these in `.env.local` for local development and in Vercel Project Sett
 
 | Variable | Description |
 | --- | --- |
-| `DATABASE_URL` | Pooled Neon Postgres connection string used by the application. |
-| `DATABASE_URL_UNPOOLED` | Direct Neon Postgres connection string used by migration and seed scripts. |
+| `DATABASE_URL` | Neon Postgres connection string used by the application and the scripts. |
 | `NEON_AUTH_BASE_URL` | Base URL of the Neon Auth instance. |
 | `NEON_AUTH_COOKIE_SECRET` | Secret key used to sign session cookies. |
 | `ALLOWED_EMAILS` | Comma-separated allowlist of email addresses permitted to sign in. |
@@ -77,7 +74,7 @@ Configure these in `.env.local` for local development and in Vercel Project Sett
 
 ## Database Setup
 
-Migrations live in `db/migrations/`. Both commands are idempotent and safe to re-run:
+Migrations live in `db/migrations/`. Both commands are idempotent and safe to re-run. Seeding needs the `legacy/` folder, which is not in the repository:
 
 ```bash
 node --env-file=.env.local scripts/migrate.ts
@@ -99,8 +96,3 @@ Authentication is gated by `ALLOWED_EMAILS`. Every listed email must have a corr
 * **Scheduled Reminders:** `vercel.json` defines three daily cron triggers for `/api/cron/remind` (`morning`, `afternoon`, and `evening`), aligned in UTC to `Asia/Kuala_Lumpur` (8:00 AM, 1:00 PM, and 7:00 PM MYT).
 * **Service Worker Cache:** Bump `CACHE` in `public/sw.js` whenever assets under `public/mascot/` are updated.
 
-```
-
-Update `src="public/mascot/whiz.svg"` and `src="public/logo.svg"` at the top to match the exact filenames in your `public/` folder (for example `public/icon.svg` or `public/mascot/cat.svg`). If you only have a single combined logo/mascot file, remove one of the `<img>` lines and use `# Whiz` right below it.
-
-```

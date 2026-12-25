@@ -1,24 +1,38 @@
-// The owner's small fixes to live generated questions across the shared library.
+// The owner's small fixes to live generated and imported questions across the shared library.
 // Removing one sets it to 'draft', which no learner query reads, so answer history stays. Pure: runs under node --test.
 import type { Exec } from './jobs.ts';
 
 export type OwnerQuestion = {
   id: string; type: string; prompt: string; options: { id: string; text: string }[] | null; answer: string;
   explanation: string; difficulty: 1 | 2 | 3;
+  editable: boolean; // false: this kind can only be deleted
   sourceRef: { sectionId?: string; pageNumber?: number } | null;
 };
 
+// Kinds this editor has no fields for.
+const FIXED = new Set(['structured', 'matching', 'cloze']);
+
+function fixedAnswer(type: string, options: unknown, answer: string | null): string {
+  const o = (options ?? {}) as { left?: { id: string; text: string }[]; right?: { id: string; text: string }[]; template?: string; blanks?: string[] };
+  if (type === 'cloze') return (o.template ?? '').replace(/\{\{(\d+)\}\}/g, (_, i) => `[${o.blanks?.[Number(i)] ?? ''}]`);
+  if (type !== 'matching') return answer ?? '';
+  const text = (items: { id: string; text: string }[] | undefined, id: string) => items?.find(i => i.id === id)?.text ?? '';
+  return (answer ?? '').split(',').map(pair => pair.split(':')).map(([l, r]) => `${text(o.left, l)}: ${text(o.right, r)}`).join('; ');
+}
+
 export async function listQuestions(sql: Exec, documentId: string): Promise<OwnerQuestion[]> {
   const rows = await sql(
-    `select q.id, q.type, q.prompt, q.options, q.correct_answer, q.explanation, q.difficulty, q.source_ref
+    `select q.id, q.type, q.prompt, q.options, coalesce(q.model_answer, q.correct_answer) as answer, q.explanation, q.difficulty, q.source_ref
      from questions q join documents d on d.chapter_id = q.chapter_id
-     where d.id = $1 and q.source = 'generated' and q.status = 'approved'
+     where d.id = $1 and q.source in ('generated', 'imported') and q.status = 'approved'
      order by q.legacy_id`,
     [documentId],
   );
   return rows.map(r => ({
     id: r.id as string, type: r.type as string, prompt: r.prompt as string,
-    options: r.options as OwnerQuestion['options'], answer: (r.correct_answer as string | null) ?? '',
+    options: Array.isArray(r.options) ? r.options as OwnerQuestion['options'] : null,
+    answer: FIXED.has(r.type as string) ? fixedAnswer(r.type as string, r.options, r.answer as string | null) : (r.answer as string | null) ?? '',
+    editable: !FIXED.has(r.type as string),
     explanation: (r.explanation as string | null) ?? '', difficulty: r.difficulty as 1 | 2 | 3,
     sourceRef: r.source_ref as OwnerQuestion['sourceRef'],
   }));
@@ -49,23 +63,23 @@ export function cleanQuestionEdit(stored: { type: string; options: { id: string 
   return { ...base, options: (options as { id: string; text: string }[]).map(o => ({ id: o.id, text: tidy(o.text) })), answer: ids.join(',') };
 }
 
-// Only the generator's own rows of a lecture stage.
-const GENERATED = `from documents d where d.chapter_id = q.chapter_id and q.id = $1 and q.source = 'generated'`;
+// Only generated or imported rows of a lecture stage.
+const LECTURE_ROWS = `from documents d where d.chapter_id = q.chapter_id and q.id = $1 and q.source in ('generated', 'imported')`;
 
 export async function hideQuestion(sql: Exec, id: string): Promise<boolean> {
-  return (await sql(`update questions q set status = 'draft' ${GENERATED} returning q.id`, [id])).length > 0;
+  return (await sql(`update questions q set status = 'draft' ${LECTURE_ROWS} returning q.id`, [id])).length > 0;
 }
 
 export async function saveQuestion(sql: Exec, id: string, input: unknown): Promise<boolean> {
   const [stored] = await sql(
     `select q.type, q.options from questions q join documents d on d.chapter_id = q.chapter_id
-     where q.id = $1 and q.source = 'generated' and q.status = 'approved'`,
+     where q.id = $1 and q.source in ('generated', 'imported') and q.status = 'approved'`,
     [id],
   );
-  const edit = stored ? cleanQuestionEdit({ type: stored.type as string, options: stored.options as { id: string }[] | null }, input) : null;
+  const edit = stored && !FIXED.has(stored.type as string) ? cleanQuestionEdit({ type: stored.type as string, options: stored.options as { id: string }[] | null }, input) : null;
   if (!edit) return false;
   const rows = await sql(
-    `update questions q set prompt = $2, explanation = $3, difficulty = $4, options = $5::jsonb, correct_answer = $6 ${GENERATED} returning q.id`,
+    `update questions q set prompt = $2, explanation = $3, difficulty = $4, options = $5::jsonb, correct_answer = $6 ${LECTURE_ROWS} returning q.id`,
     [id, edit.prompt, edit.explanation || null, edit.difficulty, edit.options && JSON.stringify(edit.options), edit.answer],
   );
   return rows.length > 0;

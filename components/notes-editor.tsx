@@ -14,7 +14,7 @@ import { QuestionItem } from './question-item';
 import { SectionBody } from './section-body';
 
 type Section = NoteSection & { figures: Figure[]; questions: OwnerQuestion[] };
-type Doc = { id: string; title: string; subjectId: string };
+type Doc = { id: string; title: string; subjectId: string; hasPdf: boolean };
 
 const toTerms = (text: string) => text.split('\n').map(line => {
   const at = line.indexOf(':');
@@ -69,7 +69,7 @@ function SectionEditor({ doc, section: s }: { doc: Doc; section: Section }) {
   return (
     <section className="nsec flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center">
-        {s.sourcePages.map(n => <PageZoom key={n} documentId={doc.id} pageNo={n} tag />)}
+        {doc.hasPdf && s.sourcePages.map(n => <PageZoom key={n} documentId={doc.id} pageNo={n} tag />)}
         <button type="button" className="iconbtn ml-auto" aria-label={`Delete section ${s.heading}`} onClick={() => void remove()}>{ICONS.trash}</button>
       </div>
       {s.checkReason && <p className="frow soft text-sm"><b>Check this against the slide:</b> {s.checkReason}</p>}
@@ -97,7 +97,7 @@ export function NotesEditor({ doc, sections, others }: { doc: Doc; sections: Sec
       </div>
       <h1 className="mt-3">{doc.title}</h1>
       <p className="sub mt-1 mb-2 text-sm">Changes show straight away.</p>
-      {sections.length === 0 ? <p className="card sub p-6 text-center">No notes yet</p> : <FindFigures documentId={doc.id} />}
+      {sections.length === 0 ? <p className="card sub p-6 text-center">No notes yet</p> : doc.hasPdf && <FindFigures documentId={doc.id} />}
       {sections.map(s => <SectionEditor key={s.id} doc={doc} section={s} />)}
       <div className="mt-6"><Questions label="Other questions" questions={others} /></div>
     </main>

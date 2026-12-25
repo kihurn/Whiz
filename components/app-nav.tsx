@@ -8,11 +8,13 @@ import { ADD_EVENT } from '@/lib/notes-events';
 import { Sheet } from './sheet';
 import { useJobRunner } from './use-job-runner';
 import { useLectureWork } from './use-lecture-work';
+import { WhizWordmark } from './whiz-wordmark';
 
 // `on` lists the path prefixes that light each tab.
 const TABS = {
   subjects: { href: '/', label: 'Subjects', on: ['/', '/path', '/notes'] },
   practice: { href: '/practice', label: 'Practice', on: ['/practice', '/train'] },
+  settings: { href: '/settings', label: 'Settings', on: ['/settings'] }, // desktop only: phones reach it from the hub
 };
 
 const DONE_NOTICE_MS = 6000;
@@ -24,11 +26,12 @@ const ICON = { viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strok
 const ICONS = {
   subjects: <svg {...ICON} strokeWidth={1.7}><path d="M3 4.5c2.5-1 5-1 7 .8 2-1.8 4.5-1.8 7-.8v11c-2.5-1-5-1-7 .8-2-1.8-4.5-1.8-7-.8zM10 5.3v11" /></svg>,
   practice: <svg {...ICON} strokeWidth={1.7}><rect x="2.5" y="6.5" width="10.5" height="11" rx="2.2" /><path d="M6 4.2h8a2.2 2.2 0 012.2 2.2v8.1M5.5 12l1.9 1.9 3.1-3.6" /></svg>,
+  settings: <svg {...ICON} strokeWidth={1.7}><circle cx="10" cy="6.5" r="3.5" /><path d="M3.5 17c.6-3.4 3.2-5 6.5-5s5.9 1.6 6.5 5" /></svg>,
   plus: <svg {...ICON} strokeWidth={2.6}><path d="M10 4v12M4 10h12" /></svg>,
 };
 
 function TabLink({ tab, on }: { tab: keyof typeof TABS; on: boolean }) {
-  return <Link href={TABS[tab].href} aria-label={TABS[tab].label} aria-current={on ? 'page' : undefined} className="nb">{ICONS[tab]}</Link>;
+  return <Link href={TABS[tab].href} aria-label={TABS[tab].label} aria-current={on ? 'page' : undefined} className={`nb nb-${tab}`}>{ICONS[tab]}<span className="navtext" aria-hidden="true">{TABS[tab].label}</span></Link>;
 }
 
 type Step = 'menu' | 'pick' | 'new';
@@ -107,9 +110,11 @@ export function AppNav({ subjects }: { subjects: { id: string; name: string }[] 
   return (
     <>
       <nav aria-label="Main" className="bnav">
+        <Link href="/" className="navlogo" aria-label="Whiz home"><WhizWordmark width={160} /></Link>
         <TabLink tab="subjects" on={here('subjects')} />
-        <button type="button" className="plus" aria-label="Add a subject or study material" aria-haspopup="dialog" onClick={open}>{ICONS.plus}</button>
         <TabLink tab="practice" on={here('practice')} />
+        <TabLink tab="settings" on={here('settings')} />
+        <button type="button" className="plus" aria-label="Add a subject or study material" aria-haspopup="dialog" onClick={open}>{ICONS.plus}<span className="navtext" aria-hidden="true">Add</span></button>
       </nav>
       {(work.reading.phase === 'reading' || work.reading.phase === 'done') && (
         <div className="rstatus" role="status">

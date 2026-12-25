@@ -58,7 +58,8 @@ export function heartsLeft(round: Round): number | null {
 export function outcome(round: Round): 'playing' | 'cleared' | 'ended' | 'done' {
   if (heartsLeft(round) === 0) return 'ended';
   if (round.answers.length < round.questionIds.length) return 'playing';
-  return round.hearts === null ? 'done' : 'cleared';
+  if (round.hearts === null) return 'done';
+  return count(round, true) > 0 ? 'cleared' : 'ended'; // a stage with fewer questions than hearts must not clear on wrong answers alone
 }
 
 export function answer(round: Round, a: Round['answers'][number]): Round {
@@ -295,6 +296,14 @@ export function regrade(
   }
   const end = outcome(round);
   return end === 'playing' ? null : { attempts: round.answers, cleared: end === 'cleared', score: testScore(round) };
+}
+
+// When a round was finished, from the player's clock: never before it started or in the future.
+// Rounds queued before this was sent have none and count as finished now.
+export function playedAt(startedAt: number, finishedAt: unknown, now = Date.now()): { startedAt: Date; finishedAt: Date } {
+  const start = Math.min(Math.max(0, startedAt), now);
+  const end = typeof finishedAt === 'number' && Number.isFinite(finishedAt) ? Math.min(Math.max(start, finishedAt), now) : now;
+  return { startedAt: new Date(start), finishedAt: new Date(end) };
 }
 
 // The label of a finished stage round. `before` and `after` are the stage status around the save.

@@ -19,7 +19,7 @@ export default async function EditPage({ params }: { params: Promise<{ subjectId
   const questions = await listQuestions(exec, doc.id);
   const under = new Map(questions.map(q => [q.id, findSection(sections, q.sourceRef)?.id]));
   return (
-    <NotesEditor doc={{ id: doc.id, title: doc.title, subjectId }}
+    <NotesEditor doc={{ id: doc.id, title: doc.title, subjectId, hasPdf: doc.hasPdf }}
       sections={sections.map(s => ({ ...s, questions: questions.filter(q => under.get(q.id) === s.id) }))}
       others={questions.filter(q => !under.get(q.id))} />
   );

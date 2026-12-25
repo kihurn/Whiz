@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PASS, answer, answerText, heartsLeft, isPerfect, newRound, outcome, regrade, resultCue, streak, testScore } from '../lib/round.ts';
+import { playedAt, PASS, answer, answerText, heartsLeft, isPerfect, newRound, outcome, regrade, resultCue, streak, testScore } from '../lib/round.ts';
 import type { Round } from '../lib/round.ts';
 
 const ids = ['q1', 'q2', 'q3', 'q4', 'q5'];
@@ -227,4 +227,18 @@ test('regrade validates cloze word-bank fills and rejects non-bank words', () =>
   assert.equal(regrade('s', ['c1'], [{ questionId: 'c1', optionId: JSON.stringify(['axon', 'brain']), ms: 100 }], mp, rules)?.attempts[0].correct, false);
   assert.equal(regrade('s', ['c1'], [{ questionId: 'c1', optionId: JSON.stringify(['hacked', 'brain']), ms: 100 }], mp, rules), null);
   assert.equal(formatQuestionAnswer(full), 'The dura mater encloses the brain.');
+});
+
+test('a short stage is not cleared by wrong answers alone', () => {
+  assert.equal(outcome(play(newRound('s', ['a', 'b'], 3), 'xx')), 'ended');
+  assert.equal(outcome(play(newRound('s', ['a', 'b'], 3), 'x.')), 'cleared');
+});
+
+test('playedAt keeps the real finish time inside the round and never in the future', () => {
+  const ms = (finished: unknown) => playedAt(1000, finished, 5000).finishedAt.getTime();
+  assert.equal(ms(3000), 3000);
+  assert.equal(ms(9000), 5000);
+  assert.equal(ms(10), 1000);
+  assert.equal(ms(undefined), 5000);
+  assert.equal(ms('3000'), 5000);
 });

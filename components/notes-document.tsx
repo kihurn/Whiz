@@ -32,6 +32,8 @@ export type ChapterSubtopic = {
   documentId: string | null;
 };
 
+const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+
 export function NotesDocument({
   documentId,
   subjectId,
@@ -60,7 +62,15 @@ export function NotesDocument({
     ? subtopics!.map((st, idx) => ({ id: st.id, label: st.title, idx, targetDomId: `topic-${st.id}` }))
     : sections.map((s, idx) => ({ id: s.id, label: s.heading, idx, targetDomId: `s-${s.id}` }));
 
-  const [activeId, setActiveId] = useState<string>(pillItems[0]?.id ?? '');
+  // The side outline lists every section, grouped by subtopic where there are any.
+  const groups = hasSubtopics
+    ? subtopics!.map(st => ({ id: st.id, title: st.title, items: sections.filter(s => s.subtopicId === st.id) })).filter(g => g.items.length > 0)
+    : [{ id: 'all', title: '', items: sections }];
+
+  const [activeSection, setActiveSection] = useState<string>(sections[0]?.id ?? '');
+  const activeId = hasSubtopics ? sections.find(s => s.id === activeSection)?.subtopicId ?? '' : activeSection;
+  const held = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const sideRef = useRef<HTMLElement>(null);
   const outlineDialog = useRef<HTMLDialogElement>(null);
   const pillsRef = useRef<HTMLDivElement>(null);
 
@@ -75,41 +85,45 @@ export function NotesDocument({
   }, []);
 
   useEffect(() => {
-    const ids = hasSubtopics
-      ? (subtopics ?? []).map(st => ({ trackId: st.id, el: document.getElementById(`topic-${st.id}`) }))
-      : sections.map(s => ({ trackId: s.id, el: document.getElementById(`s-${s.id}`) }));
-    const observed = ids.filter((x): x is { trackId: string; el: HTMLElement } => x.el !== null);
-    if (observed.length === 0) return;
-
-    const mapElToTrack = new Map(observed.map(x => [x.el.id, x.trackId]));
     const observer = new IntersectionObserver(
       entries => {
+        if (held.current) return;
         const visible = entries
           .filter(e => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) {
-          const track = mapElToTrack.get(visible[0].target.id);
-          if (track) setActiveId(track);
-        }
+        if (visible[0]) setActiveSection(visible[0].target.id.slice('s-'.length));
       },
       { rootMargin: '-22% 0px -65% 0px', threshold: 0 },
     );
-    for (const item of observed) observer.observe(item.el);
+    for (const s of sections) {
+      const el = document.getElementById(`s-${s.id}`);
+      if (el) observer.observe(el);
+    }
     return () => observer.disconnect();
-  }, [hasSubtopics, sections, subtopics]);
+  }, [sections]);
+
+  useEffect(() => {
+    const side = sideRef.current;
+    const item = side?.querySelector<HTMLElement>('[aria-current]');
+    if (side && item) side.scrollTo({ top: item.offsetTop - side.clientHeight / 2, behavior: glide() });
+  }, [activeSection]);
 
   useEffect(() => {
     if (!activeId || !pillsRef.current) return;
     const btn = pillsRef.current.querySelector<HTMLElement>(`[data-pill="${activeId}"]`);
-    btn?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    btn?.scrollIntoView({ behavior: glide(), block: 'nearest', inline: 'center' });
   }, [activeId]);
 
-  const jumpTo = (trackId: string, domId: string) => {
-    setActiveId(trackId);
+  const jumpTo = (sectionId: string | undefined, domId: string) => {
+    if (sectionId) setActiveSection(sectionId);
+    // The chosen one stays marked: sections passed on the way, or a last one too short to reach the top, would unmark it.
+    clearTimeout(held.current);
+    held.current = setTimeout(() => { held.current = undefined; }, 1000);
     outlineDialog.current?.close();
     const el = document.getElementById(domId);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el?.scrollIntoView({ behavior: glide(), block: 'start' });
   };
+  const firstSection = (id: string) => (hasSubtopics ? sections.find(s => s.subtopicId === id)?.id : id);
 
   if (sections.length === 0) return null;
 
@@ -127,7 +141,7 @@ export function NotesDocument({
                 data-pill={p.id}
                 className="notes-pill"
                 aria-current={activeId === p.id ? 'true' : undefined}
-                onClick={() => jumpTo(p.id, p.targetDomId)}
+                onClick={() => jumpTo(firstSection(p.id), p.targetDomId)}
               >
                 <span className="tabular-nums opacity-75">{p.idx + 1}.</span> {p.label}
               </button>
@@ -144,6 +158,29 @@ export function NotesDocument({
         </div>
       )}
 
+      <div className={sections.length > 1 ? 'notes-layout' : undefined}>
+      {sections.length > 1 && (
+        <nav ref={sideRef} className="notes-side" aria-label="On this page">
+          {groups.map(g => (
+            <div key={g.id} className="notes-side-group">
+              {g.title && (
+                <button type="button" className="notes-side-topic" data-on={activeId === g.id || undefined} onClick={() => jumpTo(g.items[0].id, `topic-${g.id}`)}>
+                  {g.title}
+                </button>
+              )}
+              <ol>
+                {g.items.map(s => (
+                  <li key={s.id}>
+                    <button type="button" className="notes-side-item" aria-current={activeSection === s.id ? 'true' : undefined} onClick={() => jumpTo(s.id, `s-${s.id}`)}>
+                      {s.heading}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </nav>
+      )}
       <article className="notes-doc" aria-label={`${title} study guide`}>
         <header className="notes-doc-head">
           <p className="sub text-xs font-semibold">
@@ -179,9 +216,9 @@ export function NotesDocument({
                 {isFirstOfSubtopic && (
                   <div
                     id={`topic-${s.subtopicId}`}
-                    className="mb-4 scroll-mt-20 rounded-xl border border-[var(--green-border)] bg-[var(--green-tint)]/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+                    className="notes-topic mb-4 scroll-mt-20 rounded-xl border border-[var(--green-border)] bg-[var(--green-tint)]/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
                   >
-                    <span className="font-[family-name:var(--font-display)] text-sm font-extrabold text-[var(--green-ink)]">
+                    <span className="notes-topic-name font-[family-name:var(--font-display)] text-sm font-extrabold text-[var(--green-ink)]">
                       {s.subtopicTitle}
                     </span>
                     <Link className="link !min-h-8 text-xs" href={`/quiz?chapter=${s.subtopicId}`}>
@@ -192,7 +229,7 @@ export function NotesDocument({
 
                 <div className="notes-sec-head">
                   <span className="num tabular-nums" aria-hidden="true">{idx + 1}</span>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-[1_1_14rem]">
                     <h2>{s.heading}</h2>
                   </div>
                   <span className="notes-pages">
@@ -265,6 +302,7 @@ export function NotesDocument({
           </footer>
         )}
       </article>
+      </div>
 
       <dialog
         ref={outlineDialog}
@@ -286,7 +324,7 @@ export function NotesDocument({
                   type="button"
                   className="notes-outline-item"
                   aria-current={activeId === p.id ? 'true' : undefined}
-                  onClick={() => jumpTo(p.id, p.targetDomId)}
+                  onClick={() => jumpTo(firstSection(p.id), p.targetDomId)}
                 >
                   <span className="num tabular-nums">{p.idx + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-left font-semibold">{p.label}</span>

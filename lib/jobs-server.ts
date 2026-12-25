@@ -1,11 +1,33 @@
 import 'server-only';
-import { db } from './db';
+import { Pool } from '@neondatabase/serverless';
+import { databaseUrl, db } from './db';
 import { getJob, openJobIds, resumeJob, runNextBatch, type Exec, type Handler } from './jobs';
 import { startNotesJobs, startQuestionJobs } from './jobs-chain';
 import { notesHandler } from './notes-gen';
 import { questionsHandler } from './questions-gen';
 
 export const exec: Exec = async (text, values = []) => (await db().query(text, values)) as Record<string, unknown>[];
+
+// All of the statements or none. The HTTP driver cannot hold a transaction open, so this uses one connection.
+export async function inTransaction<T extends object>(work: (sql: Exec) => Promise<T>): Promise<T> {
+  const pool = new Pool({ connectionString: databaseUrl(), max: 1 });
+  try {
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      const result = await work(async (text, values = []) => (await client.query(text, values)).rows);
+      await client.query('ok' in result && result.ok === false ? 'rollback' : 'commit');
+      return result;
+    } catch (error) {
+      await client.query('rollback').catch(() => {}); // the first error is the one to report
+      throw error;
+    } finally {
+      client.release();
+    }
+  } finally {
+    await pool.end();
+  }
+}
 
 // Per job kind.
 const handlers: Record<string, Handler> = { notes: notesHandler(exec), questions: questionsHandler(exec) };

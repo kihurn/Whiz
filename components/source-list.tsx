@@ -85,7 +85,7 @@ export function SourceList({ subjectId, subjectName, sources, meter }: { subject
       </div>
 
       {sources.length === 0 ? (
-        <p className="sub text-center text-sm">No study material yet. Tap Add study material above or the green + below.</p>
+        <p className="sub text-center text-sm">No study material yet. Tap Add study material above or the green +.</p>
       ) : (
         <section aria-labelledby="lectures-h">
           <h2 id="lectures-h" className="mt-1.5 mb-3">Lectures</h2>
@@ -131,7 +131,7 @@ export function SourceList({ subjectId, subjectName, sources, meter }: { subject
 
       <dialog ref={dialog} aria-labelledby="del-t" onClose={() => setTarget(null)}>
         <h2 id="del-t">Delete this lecture?</h2>
-        <p className="sub mt-1.5">{target ? `“${target.title}”: ` : ''}the lecture, its notes, its stage, and its questions are removed, and the study plan updates automatically.</p>
+        <p className="sub mt-1.5">{target ? `“${target.title}”: ` : ''}the lecture, its notes, its stage, and its questions are removed. Everyone’s progress and answers on that stage are erased too. This cannot be undone.</p>
         {problem && <p className="frow soft text-sm" role="alert">{problem}</p>}
         <div className="mt-4 flex flex-col gap-4">
           <button type="button" className="btn primary" onClick={() => dialog.current?.close()}>Keep it</button>

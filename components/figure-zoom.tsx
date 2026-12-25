@@ -67,7 +67,7 @@ export function FigureZoom({
           />
         )}
         {caption && <p className="mt-2 text-sm font-semibold text-(--ink-primary)">{caption}</p>}
-        <p className="sub mt-1 text-xs">Slide {pageNo} · Pinch to zoom in more</p>
+        <p className="sub mt-1 text-xs">Slide {pageNo}</p>
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           {crop && (
             <button

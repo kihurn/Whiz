@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useKeys } from '@/components/use-keys';
 import { playSound } from '@/lib/sound';
 import { nextQueue } from '@/lib/train';
 import { useStudyTime } from '../use-study-time';
@@ -23,10 +24,6 @@ export function Cards({ userId, cards }: { userId: string; cards: Card[] }) {
     if (step > 0) face.current?.focus();
   }, [step]);
 
-  if (!card) {
-    return <p className="card p-6 text-center" tabIndex={-1} ref={focusOnMount}>{cards.length === 1 ? '1 card done.' : `All ${cards.length} cards done.`}</p>;
-  }
-
   const handleFlip = () => {
     const next = !flipped;
     playSound(next ? 'flip-back' : 'flip-front');
@@ -38,6 +35,17 @@ export function Cards({ userId, cards }: { userId: string; cards: Card[] }) {
     setRound({ queue: nextQueue(queue, gotIt), step: step + 1 });
     setFlipped(false);
   };
+
+  useKeys(e => {
+    if (!card) return;
+    if (e.key === ' ') { e.preventDefault(); handleFlip(); }
+    else if (flipped && e.key === 'ArrowLeft') move(false);
+    else if (flipped && e.key === 'ArrowRight') move(true);
+  });
+
+  if (!card) {
+    return <p className="card p-6 text-center" tabIndex={-1} ref={focusOnMount}>{cards.length === 1 ? '1 card done.' : `All ${cards.length} cards done.`}</p>;
+  }
 
   return (
     <>
@@ -57,7 +65,7 @@ export function Cards({ userId, cards }: { userId: string; cards: Card[] }) {
             <span className="face side-q" aria-hidden="true">
               <span className="tag question">Question</span>
               <span className="my-auto block py-5 font-[family-name:var(--font-display)] text-xl font-extrabold whitespace-pre-line">{card.prompt}</span>
-              <span className="sub text-sm">Tap to flip</span>
+              <span className="sub text-sm">Flip to see the answer</span>
             </span>
             <span className="face side-a" aria-hidden="true">
               <span className="tag answer">Answer</span>
@@ -65,7 +73,7 @@ export function Cards({ userId, cards }: { userId: string; cards: Card[] }) {
                 <span className="block font-[family-name:var(--font-display)] text-xl font-extrabold whitespace-pre-line">{card.answer}</span>
                 {card.explanation && <span className="sub mt-3 block text-sm">{card.explanation}</span>}
               </span>
-              <span className="sub text-sm">Tap to see the question</span>
+              <span className="sub text-sm">Flip to see the question</span>
             </span>
           </span>
         </button>
@@ -74,6 +82,7 @@ export function Cards({ userId, cards }: { userId: string; cards: Card[] }) {
         <button type="button" className="btn big" onClick={() => move(false)}>Missed it</button>
         <button type="button" className="btn primary big" onClick={() => move(true)}>Got it</button>
       </div>
+      <p className="keyhint sub text-center text-sm"><kbd className="keycap">Space</kbd> flip <kbd className="keycap">←</kbd> missed it <kbd className="keycap">→</kbd> got it</p>
     </>
   );
 }

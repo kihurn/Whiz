@@ -6,6 +6,7 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSPr
 import { QuizProgress } from '@/components/quiz-progress';
 import { Sheet } from '@/components/sheet';
 import { SourceLink } from '@/components/source-sheet';
+import { useKeys } from '@/components/use-keys';
 import { WhizMascot } from '@/components/whiz-mascot';
 import { WhizStreak } from '@/components/whiz-streak';
 import { ART } from '@/lib/art';
@@ -55,11 +56,14 @@ function deal(questions: Question[], title: string): Game {
   return { round: newRound(sessionId, questions.map(q => q.id), STAGE_HEARTS), questions: shuffleOptions(questions, sessionId), startedAt: Date.now(), title };
 }
 
-export function stored(key: string): Game | null {
+// `live`: whether a question can still be asked. An import may have replaced some since this round was dealt,
+// and the server would refuse it at the end, so it is dropped now. A finished round is left to its save.
+export function stored(key: string, live: (id: string) => boolean): Game | null {
   const game = outbox.read<Game>(key);
   if (!Array.isArray(game?.round?.questionIds) || !Array.isArray(game.questions)
     || !game.round.questionIds.every((id, i) => game.questions[i]?.id === id)) return null;
-  if (!staleGame(game, Date.now())) return game;
+  const outdated = outcome(game.round) === 'playing' && !game.round.questionIds.every(live);
+  if (!outdated && !staleGame(game, Date.now())) return game;
   outbox.keep(key, null);
   return null;
 }
@@ -172,6 +176,7 @@ export function Quiz(props: Readonly<Props>) {
 
 function Player({ userId, chapterId, title, backHref, questions: bank, seen, stageIndex, status, clears, hideScores }: Readonly<Props>) {
   const key = activeKey(userId, chapterId);
+  const live = (id: string) => bank.some(q => q.id === id);
   const dealFresh = () => {
     const localAnswered = typeof localStorage === 'undefined' ? [] : readAnsweredIds(localStorage, userId, chapterId);
     const combinedSeen = mergeSeenIds(seen, localAnswered);
@@ -185,10 +190,10 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
     );
     return deal(picked, title);
   };
-  const [game, setGame] = useState<Game>(() => stored(key) ?? dealFresh());
+  const [game, setGame] = useState<Game>(() => stored(key, live) ?? dealFresh());
   const { round } = game;
   const [gate, setGate] = useState<GateEntry | null>(() => {
-    const own = stored(key);
+    const own = stored(key, live);
     if (own && outcome(own.round) !== 'playing') return null;
     const validSlots = savedSlots(localStorage, userId).filter(s => s.answered > 0);
     const found = entry(validSlots, chapterId);
@@ -214,7 +219,7 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
   const [review, setReview] = useState(false);
   const done = outcome(round) !== 'playing';
   const over = done && index >= round.answers.length;
-  useStudyTime(userId, round.sessionId, over || gate ? null : index);
+  useStudyTime(userId, round.sessionId, gate ? 'paused' : over ? null : index);
 
   const heard = useSyncExternalStore(outbox.subscribe, () => outbox.result(round.sessionId) as { saved?: Saved } | undefined, () => undefined);
   const result = heard?.saved !== undefined || game.saved === undefined ? heard : { saved: game.saved };
@@ -248,6 +253,7 @@ function Player({ userId, chapterId, title, backHref, questions: bank, seen, sta
       sessionId: round.sessionId,
       chapterId,
       startedAt: game.startedAt,
+      finishedAt: game.finishedAt,
       questionIds: round.questionIds,
       picks: round.answers.map(a => ({ questionId: a.questionId, optionId: a.optionId, ms: a.ms })),
     } satisfies Finished);
@@ -417,6 +423,7 @@ function StructuredQuestionBody({
           <textarea
             aria-label="Your written answer"
             rows={4}
+            maxLength={2000}
             placeholder="Write your answer here before checking the model solution..."
             className="ta !min-h-[120px] rounded-2xl border-2 border-[var(--border-default)] bg-white p-3.5 text-[15px]"
             value={typedAnswer}
@@ -597,6 +604,7 @@ function MatchingQuestionBody({
                 key={l.id}
                 type="button"
                 disabled={picked !== undefined}
+                aria-pressed={picked ? undefined : activeLeft === l.id}
                 onClick={() => tapLeft(l.id)}
                 className={`flex min-h-14 flex-col justify-center gap-1 rounded-2xl border-2 border-b-4 px-3 py-2.5 text-left text-xs font-semibold transition-colors ${styleClass}`}
               >
@@ -825,11 +833,24 @@ function ChoiceQuestionBody({
   const ids = (value: string) => (question.multi ? value.split(',') : [value]);
   const mine = picked ? ids(picked.optionId) : chosen;
   const choose = (optionId: string, at: number) => onChoose(question.id, optionId, optionId === question.correct, at - shownAt);
+  const pick = (optionId: string, at: number) => (question.multi
+    ? setChosen(c => (c.includes(optionId) ? c.filter(id => id !== optionId) : [...c, optionId]))
+    : choose(optionId, at));
+  // Number keys pick an option; Enter checks a select-all.
+  useKeys(e => {
+    if (picked) return;
+    const option = question.options[Number(e.key) - 1];
+    if (option) pick(option.id, e.timeStamp);
+    else if (e.key === 'Enter' && question.multi && chosen.length > 0) {
+      e.preventDefault(); // or the same press also taps Continue, which takes the focus next
+      choose(pickId(chosen), e.timeStamp);
+    }
+  });
 
   return (
     <>
       {question.multi && <p className="sub mt-1.5 text-sm">Select all that apply</p>}
-      {question.options.map(option => {
+      {question.options.map((option, i) => {
         const right = Boolean(picked && ids(question.correct).includes(option.id));
         const wrong = Boolean(picked && !right && mine.includes(option.id));
         return (
@@ -839,10 +860,10 @@ function ChoiceQuestionBody({
             className={choiceOptionClass(right, wrong, Boolean(picked))}
             disabled={picked !== undefined}
             aria-pressed={question.multi && !picked ? chosen.includes(option.id) : undefined}
-            onClick={e => (question.multi
-              ? setChosen(c => (c.includes(option.id) ? c.filter(id => id !== option.id) : [...c, option.id]))
-              : choose(option.id, e.timeStamp))}
+            onMouseDown={question.multi ? e => e.preventDefault() : undefined} // no focus, so Enter still checks
+            onClick={e => pick(option.id, e.timeStamp)}
           >
+            <kbd className="keycap" aria-hidden="true">{i + 1}</kbd>
             <span className="min-w-0 wrap-anywhere">{option.text}</span>
             {right && <span className="mark">{mine.includes(option.id) ? 'Right' : 'Answer'} {tick}</span>}
             {wrong && <span className="mark">Your pick</span>}

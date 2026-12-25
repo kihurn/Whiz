@@ -88,7 +88,7 @@ export function QuestionItem({ question: q }: { question: OwnerQuestion }) {
           ) : <p className="wrap-anywhere">{q.answer}</p>}
           {q.explanation && <p className="sub text-sm wrap-anywhere">{q.explanation}</p>}
           <div className="flex justify-end">
-            <button type="button" className="iconbtn" aria-label={`Edit question: ${q.prompt}`} onClick={() => setForm(q)}>{ICONS.edit}</button>
+            {q.editable && <button type="button" className="iconbtn" aria-label={`Edit question: ${q.prompt}`} onClick={() => setForm(q)}>{ICONS.edit}</button>}
             <button type="button" className="iconbtn" aria-label={`Delete question: ${q.prompt}`} disabled={busy} onClick={() => void act('delete')}>{ICONS.trash}</button>
           </div>
         </>

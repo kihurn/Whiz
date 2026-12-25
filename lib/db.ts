@@ -5,10 +5,8 @@ import type { QuestionSource } from './notes-view.ts';
 import { formatQuestionAnswer, PASS, type QuestionKind, type QuizQuestion, type Round } from './round.ts';
 
 // Created per call so that a build without DATABASE_URL can still load this module.
-export function db() {
-  const url = (process.env.DATABASE_URL ?? '').trim().replace(/^["']|["']$/g, '');
-  return neon(url);
-}
+export const databaseUrl = () => (process.env.DATABASE_URL ?? '').trim().replace(/^["']|["']$/g, '');
+export const db = () => neon(databaseUrl());
 
 export async function finishSession(session: {
   userId: string; // from the signed-in session, never from the client
@@ -22,12 +20,22 @@ export async function finishSession(session: {
   cleared: boolean;
   attempts: Round['answers'];
   covered?: string[]; // the stages a test or final covers, for passes
+  finishedAt: Date; // when it was played, which may be long before it could be sent
 }): Promise<void> {
   const s = session;
-  await db()`select finish_session(
+  const sql = db();
+  const at = s.finishedAt.toISOString();
+  // finish_session stamps now(), which stays the same through a transaction, so those stamps are the ones to
+  // move. A repeated save writes no stamps, so it moves nothing.
+  await sql.transaction([sql`select finish_session(
     ${s.userId}, ${s.sessionId}, ${s.subjectId}, ${s.kind}, ${s.chapterId}, ${s.block},
     ${s.startedAt}, ${s.score}, ${s.cleared}, ${JSON.stringify(s.attempts)}::jsonb, ${s.covered ?? null}::uuid[]
-  )`;
+  )`,
+  sql`update attempts set answered_at = ${at}::timestamptz where session_id = ${s.sessionId} and answered_at = now()`,
+  sql`update chapter_progress set clear_times = array_replace(clear_times, now(), ${at}::timestamptz)
+    where user_id = ${s.userId} and chapter_id = ${s.chapterId}`,
+  sql`update quiz_sessions set finished_at = ${at}::timestamptz where id = ${s.sessionId} and user_id = ${s.userId} and finished_at = now()`,
+  ]);
 }
 
 // A null time zone keeps the stored one, or the default for a new row.
@@ -386,10 +394,15 @@ export async function claimReminderDay(userId: string, day: string): Promise<boo
   return rows.length > 0;
 }
 
+export async function releaseReminderDay(userId: string, day: string): Promise<void> {
+  await db()`update users set last_reminded_on = null where id = ${userId} and last_reminded_on = ${day}::date`;
+}
+
 // Attempts of one learner, newest rule in lib/missed.ts. subjectId null: every subject.
 async function loadMissed(userId: string, subjectId: string | null) {
   const rows = await db()`select a.question_id, a.is_correct, a.answered_at, s.subject_id
     from attempts a join quiz_sessions s on s.id = a.session_id
+      join questions q on q.id = a.question_id and q.status = 'approved'
     where s.user_id = ${userId} and (${subjectId}::uuid is null or s.subject_id = ${subjectId})`;
   return rows.map(r => ({ subject: r.subject_id as string, questionId: r.question_id as string, correct: r.is_correct as boolean, at: new Date(r.answered_at as string) }));
 }

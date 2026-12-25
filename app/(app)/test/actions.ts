@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth/server';
 import { finishSession, isUuid, loadTestPool, sessionFinishedAt } from '@/lib/db';
-import { regrade, toRegradeEntry } from '@/lib/round';
+import { playedAt, regrade, toRegradeEntry } from '@/lib/round';
 import { coveredChapters, testMaxSize } from '@/lib/test-block';
 
 // What a finished test sends: ids, chosen options and times. `block` is null for the final.
@@ -12,6 +12,7 @@ export type FinishedTest = {
   subjectId: string;
   block: number | null;
   startedAt: number;
+  finishedAt?: number;
   questionIds: string[];
   picks: { questionId: string; optionId: string; ms: number }[];
 };
@@ -19,7 +20,7 @@ export type FinishedTest = {
 // Null means this test can never be saved, so the sender settles it. A throw means try again later.
 export async function saveTest(finished: FinishedTest) {
   const user = await requireUser();
-  const { sessionId, subjectId, block, startedAt, questionIds, picks } = finished ?? {};
+  const { sessionId, subjectId, block, startedAt, finishedAt, questionIds, picks } = finished ?? {};
   if (!isUuid(sessionId) || !isUuid(subjectId) || !Number.isFinite(startedAt)) return null;
   if (block !== null && !Number.isInteger(block)) return null;
   const which = block === null ? 'final' : block;
@@ -38,7 +39,7 @@ export async function saveTest(finished: FinishedTest) {
     if (!graded) return null;
     await finishSession({
       userId: user.id, sessionId, subjectId, kind: block === null ? 'final' : 'test', chapterId: null, block,
-      startedAt: new Date(Math.min(Math.max(0, startedAt), Date.now())),
+      ...playedAt(startedAt, finishedAt),
       covered,
       ...graded,
     });

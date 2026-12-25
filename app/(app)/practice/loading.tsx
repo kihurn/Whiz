@@ -1,7 +1,7 @@
 // The decks while they load: same shape, calm pulse, one line for screen readers.
 export default function Loading() {
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-6" aria-busy="true">
+    <main className="desk-wide flex flex-1 flex-col gap-4 px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-6" aria-busy="true">
       <div aria-hidden="true"><span className="sk h-7 w-48" /><span className="sk mt-2 h-4 w-full" /></div>
       {[0, 1, 2].map(i => (
         <div key={i} className="deck-row pointer-events-none" aria-hidden="true">

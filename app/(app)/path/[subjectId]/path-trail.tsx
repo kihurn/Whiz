@@ -71,6 +71,12 @@ function unitTrailTopClass(firstRow: TrailRow | undefined): string {
   return 'pt-2';
 }
 
+// She chose to go on here, so the quiz page must not ask again.
+function unpark(key: string) {
+  const game = outbox.read<{ parked?: boolean }>(key);
+  if (game) outbox.keep(key, { ...game, parked: undefined });
+}
+
 function gateDialogTitle(resuming: boolean): string {
   return resuming ? 'Pick up where you left off?' : 'Replace your unfinished quiz?';
 }
@@ -234,13 +240,8 @@ export function PathTrail({
   const router = useRouter();
   const gateDialog = useRef<HTMLDialogElement>(null);
   const [pending, setPending] = useState<{ gate: Entry; targetHref: string; targetKey: string } | null>(null);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(units.map(u => [u.key, u.state === 'active' || u.rows.some(r => r.hasWhiz)])),
-  );
-
-  const toggle = (key: string) => {
-    setExpanded(prev => ({ ...prev, [key]: !prev[key] }));
-  };
+  // Only what was tapped. The rest follows the path, so a result saved after this page rendered still opens its chapter.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
 
   const handleOpenNode = (item: TrailRow) => {
     if (item.kind !== 'stage') {
@@ -366,7 +367,7 @@ export function PathTrail({
 
           <div className="flex flex-col gap-3 px-3 pt-2">
             {units.map(unit => {
-              const isOpen = Boolean(expanded[unit.key]);
+              const isOpen = toggled[unit.key] ?? (unit.state === 'active' || unit.rows.some(r => r.hasWhiz));
               const isCompleted = unit.state === 'completed';
               const isUpcoming = unit.state === 'upcoming';
               return (
@@ -374,7 +375,7 @@ export function PathTrail({
                   <button
                     type="button"
                     aria-expanded={isOpen}
-                    onClick={() => toggle(unit.key)}
+                    onClick={() => setToggled(prev => ({ ...prev, [unit.key]: !isOpen }))}
                     className={`flex w-full items-center gap-3 border-2 border-b-4 rounded-2xl px-4 py-3 text-left transition-colors ${unitButtonClass(isCompleted, isUpcoming)}`}
                   >
                     <div className="min-w-0 flex-1">
@@ -382,7 +383,7 @@ export function PathTrail({
                         {unit.title}
                       </b>
                       <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold tabular-nums opacity-85">
+                        <span className="text-xs font-semibold tabular-nums">
                           {unit.masteredCount} of {unit.stageCount} {unit.stageCount === 1 ? 'stage' : 'stages'}
                         </span>
                         {isCompleted && (
@@ -446,6 +447,7 @@ export function PathTrail({
                     className="btn primary"
                     onClick={() => {
                       const href = pending.targetHref;
+                      unpark(activeSlot.key);
                       closeSheet();
                       router.push(href);
                     }}
@@ -475,6 +477,7 @@ export function PathTrail({
                     className="btn primary"
                     onClick={() => {
                       const chapter = activeSlot.chapterId;
+                      unpark(activeSlot.key);
                       closeSheet();
                       router.push(`/quiz?chapter=${chapter}`);
                     }}

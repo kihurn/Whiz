@@ -14,7 +14,7 @@ async function saveStage(finished: Finished) {
   const saved = await saveQuiz(finished);
   try {
     const key = clearNoteKey(finished.chapterId);
-    if (saved && !localStorage.getItem(key)) {
+    if (saved?.cleared && !localStorage.getItem(key)) {
       localStorage.setItem(key, JSON.stringify({ before: saved.before, clears: saved.clears, at: Date.now() }));
       window.dispatchEvent(new Event(CLEAR_EVENT)); // a path that is already on screen plays it now
     }

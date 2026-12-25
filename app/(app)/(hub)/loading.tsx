@@ -1,7 +1,7 @@
 // The hub while its subjects load: same shape, calm pulse, one text line for screen readers.
 export default function Loading() {
   return (
-    <main className="flex flex-col gap-4 p-4 pt-[calc(12px+env(safe-area-inset-top))] pb-10" aria-busy="true">
+    <main className="desk-wide flex flex-col gap-4 p-4 pt-[calc(12px+env(safe-area-inset-top))] pb-10" aria-busy="true">
       <div className="flex h-12 items-center justify-between" aria-hidden="true">
         <span className="sk h-9 w-26" />
         <span className="sk size-12 !rounded-full" />

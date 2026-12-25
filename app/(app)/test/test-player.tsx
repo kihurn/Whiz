@@ -12,7 +12,7 @@ import { outbox, testSlot } from '../quiz-sync';
 import { useStudyTime } from '../use-study-time';
 import type { FinishedTest } from './actions';
 
-type Game = { round: Round; questions: Q[]; startedAt: number; finishedAt?: number; saved?: { saved: true } | null };
+type Game = { round: Round; questions: Q[]; startedAt: number; finishedAt?: number; left?: boolean; saved?: { saved: true } | null };
 type Props = {
   userId: string;
   subjectId: string;
@@ -48,7 +48,7 @@ export function TestPlayer(props: Props) {
 
 function Player({ userId, subjectId, block, title, backHref, questions, topics, chapterOf, history, hideScores }: Props) {
   const key = activeKey(userId, testSlot(subjectId, block));
-  const [game, setGame] = useState<Game>(() => (stored(key) as Game | null) ?? deal(questions));
+  const [game, setGame] = useState<Game>(() => (stored(key, id => id in chapterOf) as Game | null) ?? deal(questions));
   const { round } = game;
   const [index, setIndex] = useState(round.answers.length);
   const done = outcome(round) === 'done';
@@ -85,6 +85,7 @@ function Player({ userId, subjectId, block, title, backHref, questions, topics, 
       subjectId,
       block,
       startedAt: game.startedAt,
+      finishedAt: game.finishedAt,
       questionIds: round.questionIds,
       picks: round.answers.map(a => ({ questionId: a.questionId, optionId: a.optionId, ms: a.ms })),
     } satisfies FinishedTest);
@@ -97,9 +98,10 @@ function Player({ userId, subjectId, block, title, backHref, questions, topics, 
   };
   const leave = () => {
     if (result?.saved !== undefined) outbox.keep(key, null);
+    else outbox.keep(key, { ...game, left: true });
   };
   const again = () => {
-    if (navigator.onLine && result?.saved) {
+    if (navigator.onLine && result?.saved !== undefined) { // refused too: its questions are out of date
       leave();
       return location.reload();
     }

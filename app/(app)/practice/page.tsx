@@ -8,7 +8,7 @@ export default async function Practice() {
   const decks = await loadDecks(user.id);
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-6">
+    <main className="desk-wide flex flex-1 flex-col gap-4 px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-6">
       <div>
         <h1 className="text-[1.3rem]">Practice decks</h1>
         <p className="sub text-sm">One deck for each subject. Cards are never mixed between subjects.</p>
@@ -19,7 +19,7 @@ export default async function Practice() {
           <p className="sub text-sm">Add a subject and its cards will show up in its deck.</p>
         </div>
       )}
-      <ul className="flex flex-col gap-4">
+      <ul className="desk-grid flex flex-col gap-4">
         {decks.map(d => (
           <li key={d.id} className="deck-row">
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1">

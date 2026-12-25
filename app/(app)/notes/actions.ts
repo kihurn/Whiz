@@ -6,7 +6,7 @@ import { isUuid } from '@/lib/db';
 import { cleanBox } from '@/lib/figures';
 import { addFigures, cleanFound, updateFigure } from '@/lib/figures-db';
 import { sha256 } from '@/lib/hash';
-import { exec } from '@/lib/jobs-server';
+import { exec, inTransaction } from '@/lib/jobs-server';
 import { hideQuestion, saveQuestion } from '@/lib/question-edit';
 import { parseImportedPack, saveImportedPack } from '@/lib/import-materials';
 import { addDocument, createSubjectRow, documentPages, finishReading, loadDocument, savePages, saveEditedText, unreadDocuments, usedBytes } from '@/lib/notes-db';
@@ -101,7 +101,7 @@ export async function deleteLecture(documentId: unknown): Promise<Result<{ chapt
     const doc = await loadDocument(documentId);
     if (!doc) return { ok: false, message: 'That lecture is already gone.' };
     if (doc.hasPdf) await storage().delete(doc.blobPath); // file first: a retry after a failure still finds the row
-    await removeLectureAndStage(exec, documentId);
+    await inTransaction(sql => removeLectureAndStage(sql, documentId));
     revalidatePath('/', 'layout');
     return { ok: true, chapterKept: false };
   } catch (error) {
@@ -119,7 +119,7 @@ export async function deleteSubject(subjectId: unknown): Promise<Result> {
     const { exists, blobPaths } = await subjectBlobPaths(exec, subjectId);
     if (!exists) return { ok: false, message: 'That subject is already gone.' };
     const realBlobs = blobPaths.filter(p => !p.startsWith('imported:'));
-    await Promise.allSettled(realBlobs.map(p => storage().delete(p)));
+    await Promise.all(realBlobs.map(p => storage().delete(p)));
     await removeSubjectRow(exec, subjectId);
     revalidatePath('/', 'layout');
     return { ok: true };
@@ -314,14 +314,14 @@ export async function importStudyMaterials(input: {
   const parsed = parseImportedPack(typeof rawJson === 'string' ? rawJson : '');
   if (!parsed.ok) return { ok: false, message: parsed.message };
   try {
-    const saved = await saveImportedPack(exec, {
+    const saved = await inTransaction(sql => saveImportedPack(sql, {
       userId: user.id,
       subjectId,
       targetDocumentId: docId,
       fileName: cleanFileName,
       mode: cleanMode,
       pack: parsed.pack,
-    });
+    }));
     if (!saved.ok) return { ok: false, message: saved.message };
     revalidatePath('/', 'layout');
     return { ok: true, documentId: saved.documentId, stageCount: saved.stageCount, stats: parsed.stats };

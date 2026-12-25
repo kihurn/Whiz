@@ -65,11 +65,13 @@ function finish(userId: string, roundId: string) {
  * means finished. `roundId` is a client-made uuid, one per round, kept with the round.
  * `step` is the number of the item on screen (0, 1, 2...). Change it only when the learner moves on,
  * give a card that comes back a new number, and pass null once the round is over.
+ * 'paused' runs no clock and keeps the times: the round goes on later.
  * The clock stops while the page is hidden. The total is sent on each move, on leaving and on hiding.
  * Time on an item counts for the device's local day on which it was (re)shown.
  */
-export function useStudyTime(userId: string, roundId: string, step: number | null): void {
+export function useStudyTime(userId: string, roundId: string, step: number | null | 'paused'): void {
   useEffect(() => {
+    if (step === 'paused') return;
     if (step === null) return finish(userId, roundId);
     let key = '';
     let since: number | null = null;

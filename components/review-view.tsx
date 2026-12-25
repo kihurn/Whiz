@@ -105,7 +105,7 @@ export function ReviewView({ doc, rows, figures, start }: { doc: Doc; rows: Row[
     all[all.indexOf(document.activeElement as HTMLElement) + to]?.focus();
     e.preventDefault();
   };
-  const go = async (i: number) => { await flush(); setAt(i); };
+  const go = async (i: number) => { if (await flush()) setAt(i); }; // a failed save keeps its page, or the next typing would replace it
 
   return (
     <div className="wide">

@@ -41,7 +41,7 @@ function getContext(): AudioContext | null {
         if (!AudioCtx) return null;
         ctx = new AudioCtx();
     }
-    if (ctx.state === 'suspended') {
+    if (ctx.state !== 'running' && ctx.state !== 'closed') { // suspended, or interrupted by a call on iOS
         void ctx.resume().catch(() => { });
     }
     return ctx;
@@ -141,7 +141,7 @@ function handleVisibilityChange() {
         return;
     }
     if (document.visibilityState === 'visible' && !isBgmMuted()) {
-        if (ctx.state === 'suspended') {
+        if (ctx.state !== 'running' && ctx.state !== 'closed') {
             void ctx.resume().catch(() => { });
         }
         if (bgmGain) {
@@ -168,6 +168,9 @@ export function setBgmMuted(muted: boolean) {
     }
     const audioCtx = getContext();
     if (bgmGain && audioCtx) {
+        const level = bgmGain.gain.value;
+        bgmGain.gain.cancelScheduledValues(audioCtx.currentTime); // a fade still running would win
+        bgmGain.gain.setValueAtTime(level, audioCtx.currentTime);
         bgmGain.gain.setTargetAtTime(muted ? 0 : BGM_VOLUME, audioCtx.currentTime, 0.2);
     }
 }
@@ -184,7 +187,7 @@ async function loadBgmBuffer(period: BgmPeriod, audioCtx: AudioContext): Promise
 }
 
 async function transitionToPeriod(target: BgmPeriod) {
-    if (bgmSwitching || currentPeriod === target) return;
+    if (bgmSwitching || currentPeriod === target || isBgmMuted()) return; // muted: over 1 MB nobody would hear
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const audioCtx = getContext();
     if (!audioCtx) return;
@@ -193,6 +196,8 @@ async function transitionToPeriod(target: BgmPeriod) {
     try {
         const buffer = await loadBgmBuffer(target, audioCtx);
         if (!buffer) return;
+
+        if (!bgmTimer) return; // stopped while loading
 
         const now = audioCtx.currentTime;
         const oldSource = bgmSource;
@@ -226,6 +231,8 @@ async function transitionToPeriod(target: BgmPeriod) {
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && audioCtx.state === 'running') {
             void audioCtx.suspend().catch(() => { });
         }
+    } catch {
+        // offline or undecodable: the timer tries again
     } finally {
         bgmSwitching = false;
     }
@@ -237,13 +244,12 @@ export async function startBgm() {
         document.addEventListener('visibilitychange', handleVisibilityChange);
         visibilityBound = true;
     }
-    await transitionToPeriod(getBgmPeriod());
-
     if (!bgmTimer) {
         bgmTimer = setInterval(() => {
             void transitionToPeriod(getBgmPeriod());
         }, 60_000);
     }
+    await transitionToPeriod(getBgmPeriod());
 }
 
 export function stopBgm() {

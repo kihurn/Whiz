@@ -7,15 +7,11 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
     serverActions: {
-      allowedOrigins: [
-        'ais-dev-u5vzbawye3bgqylc5anzzx-451578130850.asia-east1.run.app',
-        'ais-pre-u5vzbawye3bgqylc5anzzx-451578130850.asia-east1.run.app',
-        '*.asia-east1.run.app',
-        'localhost:3000',
-        '127.0.0.1:3000',
-      ],
+      bodySizeLimit: '4mb', // a pasted study pack; Vercel takes 4.5 MB at most
     },
   },
+  // No other site may show Whiz in a frame and lead taps to its buttons.
+  headers: async () => [{ source: '/:path*', headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }] }],
   turbopack: {
     rules: {
       "*.css": {

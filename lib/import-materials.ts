@@ -561,6 +561,9 @@ function parseMatchingQuestion(
   if (rawPairs.length < 2) {
     return { ok: false, message: `${qLabel} (matching) needs at least 2 valid left/right pairs.` };
   }
+  if (new Set(rawPairs.map(p => p.right.toLowerCase())).size < rawPairs.length) {
+    return { ok: false, message: `${qLabel} (matching) has the same right-hand text twice, so its answer is ambiguous.` };
+  }
   const leftItems = rawPairs.map((p, idx) => ({ id: `l${idx}`, text: p.left }));
   const rightUnshuffled = rawPairs.map((p, idx) => ({ id: `r${idx}`, text: p.right }));
   return {
@@ -596,7 +599,7 @@ function parseClozeQuestion(
     template = template.replace(/_{3,}/g, () => (bIdx < blanks.length ? `{{${bIdx++}}}` : '___'));
   }
   const markers = [...template.matchAll(/\{\{(\d+)\}\}/g)].map(m => Number(m[1]));
-  if (markers.length === 0 || markers.some(idx => !Number.isInteger(idx) || idx < 0 || idx >= blanks.length)) {
+  if (blanks.some((_, idx) => !markers.includes(idx)) || markers.some(idx => !Number.isInteger(idx) || idx < 0 || idx >= blanks.length)) {
     return { ok: false, message: `${qLabel} (cloze) template placeholders {{0}}..{{${blanks.length - 1}}} must match "blanks".` };
   }
   return {
@@ -613,38 +616,30 @@ function parseClozeQuestion(
   };
 }
 
-function normalizeChoiceOptions(rawOptions: unknown): { id: string; text: string }[] {
+// `at` is the place in the pasted list: a numeric `correct` counts there, dropped options included.
+type PlacedOption = { id: string; text: string; at: number };
+
+function normalizeChoiceOptions(rawOptions: unknown): PlacedOption[] {
   if (!Array.isArray(rawOptions)) return [];
   return rawOptions
     .slice(0, 6)
     .map((o, idx) => {
-      if (typeof o === 'string') return { id: LETTERS[idx], text: tidy(o).slice(0, 600) };
+      if (typeof o === 'string' || typeof o === 'number') return { id: LETTERS[idx], text: tidy(String(o)).slice(0, 600), at: idx };
       if (o && typeof o === 'object' && typeof (o as { text?: unknown }).text === 'string') {
         const rawId = (o as { id?: unknown }).id;
         const id = typeof rawId === 'string' && rawId.trim() ? rawId.trim().toLowerCase() : LETTERS[idx];
-        return { id, text: tidy((o as { text: string }).text).slice(0, 600) };
+        return { id, text: tidy((o as { text: string }).text).slice(0, 600), at: idx };
       }
       return null;
     })
-    .filter((o): o is { id: string; text: string } => Boolean(o?.text));
+    .filter((o): o is PlacedOption => Boolean(o?.text));
 }
 
-function extractCorrectIds(rawCorrect: unknown, options: { id: string; text: string }[]): string[] {
-  let correctIds: string[] = [];
-  if (Array.isArray(rawCorrect)) {
-    correctIds = rawCorrect.flatMap(v => {
-      if (typeof v === 'number' && Number.isInteger(v) && options[v]) return [options[v].id];
-      if (typeof v === 'string' && options.some(o => o.id === v.trim().toLowerCase())) return [v.trim().toLowerCase()];
-      return [];
-    });
-  } else if (typeof rawCorrect === 'number' && Number.isInteger(rawCorrect) && options[rawCorrect]) {
-    correctIds = [options[rawCorrect].id];
-  } else if (typeof rawCorrect === 'string') {
-    correctIds = rawCorrect
-      .split(',')
-      .map(s => s.trim().toLowerCase())
-      .filter(id => options.some(o => o.id === id));
-  }
+// None when any entry points at no option: storing the rest would store a wrong answer.
+function extractCorrectIds(rawCorrect: unknown, options: PlacedOption[]): string[] {
+  const entries: unknown[] = typeof rawCorrect === 'string' ? rawCorrect.split(',').filter(s => s.trim()) : [rawCorrect].flat();
+  const correctIds = entries.map(v => options.find(o => (typeof v === 'string' ? o.id === v.trim().toLowerCase() : o.at === v))?.id);
+  if (!correctIds.every(id => id !== undefined)) return [];
   return [...new Set(correctIds)].sort((a, b) => a.localeCompare(b));
 }
 
@@ -658,11 +653,12 @@ function parseChoiceQuestion(
   const prompt = firstText(item, ['stem', 'prompt']);
   if (!prompt) return { ok: false, message: `${qLabel} is missing "stem" (or "prompt").` };
 
-  const options = normalizeChoiceOptions(item.options);
+  const placed = normalizeChoiceOptions(item.options);
+  const options = placed.map(({ id, text }) => ({ id, text }));
   if (options.length < 2) return { ok: false, message: `${qLabel} needs at least 2 valid options.` };
 
-  const correctIds = extractCorrectIds(item.correct ?? item.correctAnswer, options);
-  if (correctIds.length === 0) return { ok: false, message: `${qLabel} has no valid "correct" option index or id.` };
+  const correctIds = extractCorrectIds(item.correct ?? item.correctAnswer, placed);
+  if (correctIds.length === 0) return { ok: false, message: `${qLabel} has a missing or invalid "correct" option index or id.` };
   if (type !== 'multi' && correctIds.length !== 1) {
     return { ok: false, message: `${qLabel} (${type}) must have exactly 1 correct answer.` };
   }
@@ -907,11 +903,18 @@ async function resolveStageTargets(
     ...stage.flashcards.map(c => c.pageNumber ?? 1),
   );
   const virtualTag = `imported:${crypto.randomUUID()}`;
+  // Straight after the chapter's last stage: apart from it, the path would show the chapter twice.
+  const [end] = await sql(
+    `select max(order_index) as at from chapters where subject_id = $1 and lower(trim(unit_title)) = lower($2)`,
+    [subjectId, resolvedUnit],
+  );
+  const after = (end?.at as number | null) ?? null;
+  if (after !== null) await sql(`update chapters set order_index = order_index + 1 where subject_id = $1 and order_index > $2`, [subjectId, after]);
   const [ch] = await sql(
     `insert into chapters (subject_id, title, unit_title, order_index)
-     values ($1, $2, $3, coalesce((select max(order_index) + 1 from chapters where subject_id = $1), 0))
+     values ($1, $2, $3, coalesce($4::int + 1, (select max(order_index) + 1 from chapters where subject_id = $1), 0))
      returning id`,
-    [subjectId, resolvedTitle, resolvedUnit],
+    [subjectId, resolvedTitle, resolvedUnit, after],
   );
   const chapterId = ch.id as string;
   const [doc] = await sql(
@@ -1009,6 +1012,17 @@ function serializeQuestionFields(q: ImportedQuestion) {
   };
 }
 
+type ImportedSectionBody = Pick<ImportedStage['sections'][number], 'paragraphs' | 'bullets' | 'keyTerms' | 'tables'>;
+
+// Stored JSON comes back with its keys in another order, so the text is compared field by field.
+function sectionKey(heading: string, body: Partial<ImportedSectionBody>): string {
+  return JSON.stringify([
+    heading, body.paragraphs ?? [], body.bullets ?? [],
+    (body.keyTerms ?? []).map(k => [k.term, k.definition]),
+    (body.tables ?? []).map(t => Object.entries(t).sort(([a], [b]) => a.localeCompare(b))),
+  ]);
+}
+
 async function writeStage(
   sql: Exec,
   input: StageInput,
@@ -1036,9 +1050,16 @@ async function writeStage(
       [documentId],
     );
     const batchNumber = batchRow.next_batch as number;
+    const have = await sql(`select id, heading, body, source_pages from note_sections where document_id = $1 and status = 'approved'`, [documentId]);
+    const known = new Map(have.map(r => [sectionKey(r.heading as string, r.body as Partial<ImportedSectionBody>), r]));
     for (let i = 0; i < stage.sections.length; i++) {
       const s = stage.sections[i];
       const body = { paragraphs: s.paragraphs, bullets: s.bullets, keyTerms: s.keyTerms, tables: s.tables };
+      const same = known.get(sectionKey(s.heading, body));
+      if (same) { // the same pack added again: keep the one there, and its place for sectionIndex
+        insertedSectionIds.push({ id: same.id as string, sourcePages: same.source_pages as number[] });
+        continue;
+      }
       const [row] = await sql(
         `insert into note_sections (document_id, job_id, batch_number, position, heading, body, source_pages, check_flag, status)
          values ($1, $2, $3, $4, $5, $6::jsonb, $7::int[], false, 'approved')
@@ -1090,16 +1111,27 @@ async function writeStage(
   return { ok: true, documentId, chapterId, createdStage };
 }
 
+// What makes a question the same one. Matching and cloze often share a stock prompt, so their content counts too.
+export function questionKey(type: string, prompt: string, options: unknown): string {
+  const text = (v: unknown) => tidy(String(v ?? '')).toLowerCase();
+  const texts = (v: unknown) => (Array.isArray(v) ? v.map(i => text((i as { text?: unknown }).text)).sort() : []);
+  const o = (options ?? {}) as { left?: unknown; right?: unknown; template?: unknown; blanks?: unknown[] };
+  const own = type === 'matching' ? [texts(o.left), texts(o.right)]
+    : type === 'cloze' ? [text(o.template), (o.blanks ?? []).map(text)]
+      : [];
+  return JSON.stringify([type === 'flashcard', text(prompt), ...own]);
+}
+
 async function filterNewStageItems(sql: Exec, chapterId: string, rawStage: ImportedStage): Promise<ImportedStage> {
-  const existingPrompts = await sql(
-    `select lower(trim(q.prompt)) as p from questions q where q.chapter_id = $1 and q.status = 'approved'`,
+  const existing = await sql(
+    `select q.type, q.prompt, q.options from questions q where q.chapter_id = $1 and q.status = 'approved'`,
     [chapterId],
   );
-  const seen = new Set(existingPrompts.map(r => r.p as string));
+  const seen = new Set(existing.map(r => questionKey(r.type as string, r.prompt as string, r.options)));
   return {
     ...rawStage,
-    questions: rawStage.questions.filter(q => !seen.has(tidy(q.prompt).toLowerCase())),
-    flashcards: rawStage.flashcards.filter(c => !seen.has(tidy(c.prompt).toLowerCase())),
+    questions: rawStage.questions.filter(q => !seen.has(questionKey(q.type, q.prompt, JSON.parse(serializeQuestionFields(q).optionsJson ?? 'null')))),
+    flashcards: rawStage.flashcards.filter(c => !seen.has(questionKey('flashcard', c.prompt, null))),
   };
 }
 
@@ -1132,9 +1164,11 @@ export async function saveImportedPack(sql: Exec, input: {
     `select d.id as document_id, d.chapter_id, lower(trim(c.unit_title)) as unit_key, lower(trim(c.title)) as title_key
      from documents d
      join chapters c on c.id = d.chapter_id
-     where d.subject_id = $1`,
+     where d.subject_id = $1
+     order by c.order_index, c.id`,
     [subjectId],
   );
+  const taken = new Set<unknown>(); // two stages of one pack may share a name: each takes its own lecture
 
   for (let i = 0; i < pack.stages.length; i++) {
     const rawStage = pack.stages[i];
@@ -1144,7 +1178,9 @@ export async function saveImportedPack(sql: Exec, input: {
 
     const matched = targetDocumentId
       ? existingDocs.find(r => r.document_id === targetDocumentId) ?? { document_id: targetDocumentId, chapter_id: null }
-      : existingDocs.find(r => r.unit_key === resolvedUnit.toLowerCase() && r.title_key === resolvedTitle.toLowerCase());
+      : existingDocs.find(r => !taken.has(r.document_id) && r.unit_key === resolvedUnit.toLowerCase() && r.title_key === resolvedTitle.toLowerCase());
+
+    if (matched) taken.add(matched.document_id);
 
     const stageToWrite = matched && mode === 'append' && matched.chapter_id
       ? await filterNewStageItems(sql, matched.chapter_id as string, rawStage)

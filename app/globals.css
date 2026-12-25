@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* A computer, told by its mouse and not by its width: zooming in must not bring the phone layout. */
+@custom-variant desk (@media (hover: hover) and (pointer: fine));
 @source not "../legacy";
 @source not "../docs";
 
@@ -25,7 +27,7 @@
 
 @layer base {
   * { -webkit-tap-highlight-color: transparent; }
-  html { background: var(--bg-canvas); overscroll-behavior-y: none; overflow-x: clip; }
+  html { touch-action: pan-x pan-y; /* no pinch zoom: iPhones ignore the viewport setting */ background: var(--bg-canvas); overscroll-behavior-y: none; overflow-x: clip; }
   body { min-height: 100%; min-height: 100dvh; font: 16px/1.45 var(--font-body); color: var(--ink-primary); overscroll-behavior-y: none; }
   ::selection { background: var(--green-tint); }
   h1, h2 { font-family: var(--font-display); font-weight: 800; line-height: 1.25; letter-spacing: -.015em; text-wrap: balance; }
@@ -85,8 +87,9 @@
   /* Bottom nav: two icon tabs and a raised green + between them. */
   .bnav { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 88px 1fr; column-gap: 0; align-items: center; margin-top: auto; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 2px solid var(--border-default); background: var(--bg-surface); }
   .nb { display: grid; place-items: center; width: 72px; min-height: 56px; border-radius: 16px; color: var(--ink-secondary); transition: transform var(--tap) var(--ease-out), background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
-  .nb:first-child { justify-self: end; margin-right: 4px; }
-  .nb:last-child { justify-self: start; margin-left: 4px; }
+  .navlogo, .navtext, .nb-settings, .keycap, .keyhint { display: none; } /* desktop only, below */
+  .nb-subjects { justify-self: end; margin-right: 4px; }
+  .nb-practice { order: 1; justify-self: start; margin-left: 4px; } /* right of +, which comes last for the side bar */
   .nb svg { width: 32px; height: 32px; }
   .nb:active { transform: scale(.94); }
   .nb[aria-current='page'] { background: var(--green-tint); color: var(--green-ink); box-shadow: inset 0 0 0 2px var(--green-border); }
@@ -383,6 +386,7 @@
   .notes-pill:active { transform: scale(.97); }
   .notes-outline-btn { flex: none; min-height: 40px; padding: 0 12px; border: 2px solid var(--border-default); border-radius: 12px; background: var(--bg-surface); font: 800 .84rem var(--font-display); color: var(--ink-primary); box-shadow: 0 2px 0 var(--border-lip); transition: transform var(--tap) var(--ease-out), box-shadow var(--tap) var(--ease-out); }
   .notes-outline-btn:active { transform: translateY(2px); box-shadow: none; }
+  .notes-side { display: none; } /* desktop only, below */
   .notes-doc { margin-top: 12px; border: 2px solid var(--border-default); border-radius: var(--radius); background: var(--bg-surface); box-shadow: 0 3px 0 var(--border-lip), var(--shadow); overflow: hidden; }
   .notes-doc-head { padding: 22px 20px 18px; border-bottom: 1px solid var(--border-default); background: linear-gradient(180deg, rgba(234, 248, 235, .45) 0%, var(--bg-surface) 100%); }
   .notes-sections { padding: 4px 20px 12px; }
@@ -443,7 +447,7 @@
   .vrow a { min-height: 28px; display: flex; align-items: center; gap: 6px; }
   .pair { display: grid; gap: 14px; }
   @media (min-width: 720px) {
-    .wide { width: 880px; max-width: 100vw; margin-left: calc(50% - 440px); }
+    .wide { width: 880px; max-width: 100vw; margin-left: calc(50% - min(440px, 50vw)); }
     .wide .pair { grid-template-columns: 1fr 1fr; align-items: start; }
   }
   dialog.zoom { width: min(560px, calc(100% - 12px)); max-height: calc(100dvh - 24px); padding: 10px; overflow: auto; }
@@ -518,6 +522,98 @@
 @keyframes stagger-enter { from { opacity: 0; transform: translateY(10px) scale(.99); } }
 @keyframes fly { 0% { opacity: 0; transform: rotate(var(--a)) translateY(-30px) scale(.6); } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(1); } }
 
+/* Desktop: a side bar instead of the bottom bar, wider screens, centred dialogs. Unlayered, so it beats the utilities. */
+@media (hover: hover) and (pointer: fine) {
+  body:has(.bnav) { padding-left: 232px; }
+  .bnav { position: fixed; inset: 0 auto 0 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 232px; margin: 0; padding: 28px 16px; overflow-y: auto; border-top: 0; border-right: 2px solid var(--border-default); }
+  .navlogo { display: block; margin: 0 auto 20px; transform: translateX(-3px); } /* the letters weigh 3px to the right of their outline's middle */
+  .nb, .nb-settings { order: 0; display: flex; justify-self: auto; align-items: center; gap: 14px; width: 100%; min-height: 52px; margin: 0; padding: 0 14px; }
+  .nb svg { width: 26px; height: 26px; }
+  .navtext { display: inline; font: 800 1rem/1 var(--font-display); }
+  .plus { order: 0; display: flex; justify-content: center; gap: 10px; width: 100%; height: 52px; margin: 12px 0 0; border-radius: var(--radius); }
+  .plus svg { width: 22px; height: 22px; }
+
+  .page-enter > main { width: 100%; max-width: 720px; margin-inline: auto; }
+  .page-enter > main:not(.quiz, :has(.pathbody)) { padding: 32px 24px 48px; }
+  .page-enter > main.desk-wide { max-width: 1040px; }
+  .page-enter > main.notes-main { max-width: 880px; }
+  .page-enter > .wide { width: 100%; max-width: 1080px; margin-inline: auto; }
+  .hubhead { position: absolute; clip-path: inset(50%); } /* the side bar shows the logo and Settings; the heading stays for screen readers */
+  .hubhead a { display: none; }
+  .desk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 20px; }
+  .desk-cols { display: block; columns: 2; column-gap: 24px; }
+  .desk-cols > * { break-inside: avoid; margin-bottom: 20px; }
+
+  /* Path: one centred column, with the subject card staying on top of the trail. */
+  .page-enter > main:has(.pathbody) { max-width: 600px; padding: 0 16px; }
+  .head { padding: 16px 0 8px; }
+  .pathbody { padding-top: 16px; justify-content: flex-start; }
+  .canopy { border-radius: 28px 28px 0 0; }
+
+  /* Quiz: full width, so the wheel works anywhere, with the content in a centred column. */
+  .page-enter > main.quiz { max-width: none; }
+  .qtop, .drawer { padding-inline: max(24px, calc(50% - 340px)); }
+  .qbody { padding-inline: 0; scrollbar-gutter: stable both-edges; } /* a scrollbar must not push the options off centre */
+  .qbody > * { max-width: 680px; margin-inline: auto; }
+  .qtop { padding-top: 28px; }
+  .qbody h2 { min-height: 2.5em; }
+  .page-enter > main.screen { max-width: 560px; }
+
+  dialog.addsheet, dialog.source { inset: 0; margin: auto; height: fit-content; border-bottom: 2px solid var(--border-default); border-radius: 24px; }
+  dialog.addsheet[open], dialog.source[open] { animation-name: settle; }
+  .addsheet .grab, dialog.source .grab { visibility: hidden; }
+  dialog.zoom { width: min(960px, calc(100% - 48px)); }
+  .rstatus { left: auto; right: 24px; bottom: 24px; width: min(340px, calc(100vw - 48px)); }
+  .toast { bottom: 32px; }
+}
+/* Notes on a computer: the outline stays beside the text, which is larger and in shorter lines. */
+@media (hover: hover) and (pointer: fine) {
+  .notes-doc-head { padding: 32px 36px 24px; }
+  .notes-doc-head h1 { font-size: 1.9rem; }
+  .notes-sections { padding: 8px 36px 20px; }
+  .notes-doc-foot { padding: 22px 36px; }
+  .notes-sec { padding: 32px 0; }
+  .notes-sec-head { margin-bottom: 16px; }
+  .notes-sec-head h2 { font-size: 1.4rem; }
+  .notes-topic { margin-bottom: 24px; padding: 14px 18px; }
+  .notes-topic-name { font-size: 1.15rem; }
+  .notes-flowbody { font-size: 1.0625rem; line-height: 1.75; }
+  .notes-flowbody > :is(p, ul) { max-width: 68ch; }
+  .notes-flowbody > * + * { margin-top: 16px; }
+  .notes-terms { gap: 14px; padding: 18px 20px; }
+  .notes-term dt, .notes-term dd { font-size: 1rem; }
+  .notes-flowbody .notes-table { font-size: 1rem; }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 960px) {
+  .page-enter > main.notes-main { max-width: 1140px; }
+  .notes-main:has(.notes-layout) .notes-bar { display: none; }
+  .notes-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 21vw, 280px); gap: 28px; align-items: start; }
+  .notes-doc { grid-area: 1 / 1; }
+  .notes-side { grid-area: 1 / 2; position: sticky; top: 24px; display: block; max-height: calc(100dvh - 48px); margin-top: 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .notes-side-group + .notes-side-group { margin-top: 18px; }
+  .notes-side button { display: block; width: 100%; border: 0; background: none; text-align: left; overflow-wrap: anywhere; }
+  .notes-side .notes-side-topic { padding: 4px 12px; font: 800 .95rem/1.3 var(--font-display); color: var(--ink-primary); }
+  .notes-side-topic[data-on] { color: var(--green-ink); }
+  .notes-side ol { margin-top: 4px; border-left: 2px solid var(--border-default); }
+  .notes-side .notes-side-item { min-height: 36px; margin-left: -2px; padding: 7px 12px; border-left: 3px solid transparent; border-radius: 0 10px 10px 0; font: 600 .9rem/1.35 var(--font-body); color: var(--ink-secondary); }
+  .notes-side button:hover { color: var(--ink-primary); }
+  .notes-side .notes-side-item[aria-current] { border-left-color: var(--green-primary); background: var(--green-tint); color: var(--green-ink); }
+  .notes-sec, .notes-topic { scroll-margin-top: 24px; }
+}
+/* Keyboard hints. */
+@media (hover: hover) and (pointer: fine) {
+  .keycap { display: inline-grid; place-items: center; flex: none; min-width: 26px; height: 26px; padding: 0 6px; border: 2px solid var(--border-default); border-radius: 8px; color: var(--ink-secondary); font: 800 .8rem/1 var(--font-display); }
+  .keyhint { display: block; }
+}
+/* A computer zoomed in, or with a small window: still the desktop layout, with icons only in the side bar and one column. */
+@media (hover: hover) and (pointer: fine) and (max-width: 959.98px) {
+  body:has(.bnav) { padding-left: 76px; }
+  .bnav { width: 76px; padding: 16px 10px; }
+  .navlogo, .navtext { display: none; }
+  .nb, .nb-settings { justify-content: center; padding: 0; }
+  .plus { flex: none; margin-top: 4px; }
+  .desk-cols { columns: 1; }
+}
 /* Unlayered and last, so it wins: loops stop and movement becomes fades. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-property: opacity, background-color, border-color, color !important; }

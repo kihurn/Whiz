@@ -34,7 +34,7 @@ self.addEventListener('fetch', e => {
       const cache = await caches.open(CACHE);
       try {
         const res = await fetch(req);
-        if (res.ok) void cache.put(req, res.clone());
+        if (res.ok && !res.redirected) void cache.put(req, res.clone());
         return res;
       } catch {
         return (await cache.match(req)) || new Response(null, { status: 504 });
@@ -62,6 +62,7 @@ self.addEventListener('push', e => {
     body: str(d.body, 'Your garden is here when you are.'),
     icon: '/mascot/icon-192.png',
     tag: 'whiz-daily',
+    renotify: true, // a new one replaces an unread one, but still alerts
     data: { url: str(d.url, '/') },
   }));
 });
@@ -75,11 +76,7 @@ self.addEventListener('notificationclick', e => {
   } catch { }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async list => {
     const open = list.find(c => new URL(c.url).origin === self.location.origin);
-    if (open) {
-      await open.focus();
-      if (open.navigate && new URL(open.url).href !== url.href) return open.navigate(url.href).catch(() => { });
-      return;
-    }
+    if (open) return void await open.focus(); // where she left off, which may be a quiz
     return self.clients.openWindow(url.href);
   }));
 });

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Pool } from '@neondatabase/serverless';
 import type { Exec } from '../lib/jobs.ts';
-import { CLAUDE_IMPORT_PROMPT, parseImportedPack, saveImportedPack, shuffleOptionOrder } from '../lib/import-materials.ts';
+import { CLAUDE_IMPORT_PROMPT, parseImportedPack, questionKey, saveImportedPack, shuffleOptionOrder } from '../lib/import-materials.ts';
 import { answerText } from '../lib/round.ts';
 
 test('parseImportedPack handles legacy single-stage fenced JSON, shuffles options while preserving correctness', () => {
@@ -301,4 +301,36 @@ test('saveImportedPack creates chapters, stages, and all 6 question types cleanl
     client.release();
     await pool.end();
   }
+});
+
+const parseOne = (question: object) => parseImportedPack(JSON.stringify({ title: 'T', questions: [question] }), { shuffleOptions: false });
+
+test('a numeric answer counts in the pasted option list, and a bad one is refused', () => {
+  const mcq = (options: unknown[], correct: unknown, type = 'mcq') => {
+    const r = parseOne({ type, stem: 'Q?', options, correct });
+    if (!r.ok) return null;
+    const q = r.pack.questions[0];
+    return q.type === 'mcq' || q.type === 'multi' ? q.options.filter(o => q.correctAnswer.split(',').includes(o.id)).map(o => o.text) : null;
+  };
+  assert.deepEqual(mcq(['A', '', 'C', 'D'], [2]), ['C']);
+  assert.deepEqual(mcq(['A', 2, 'C', 'D'], 1), ['2']);
+  assert.deepEqual(mcq(['A', 'B', 'C'], 'b'), ['B']);
+  assert.equal(mcq(['A', '', 'C', 'D'], [1]), null);
+  assert.equal(mcq(['A', 'B', 'C'], [0, 1, 9], 'multi'), null);
+});
+
+test('matching and cloze questions without one clear answer are refused', () => {
+  assert.equal(parseOne({ type: 'matching', stem: 'M', pairs: [{ left: 'a', right: 'Same' }, { left: 'b', right: 'same' }] }).ok, false);
+  assert.equal(parseOne({ type: 'cloze', stem: 'C', template: '{{1}} only', blanks: ['x', 'y'] }).ok, false);
+  assert.equal(parseOne({ type: 'cloze', stem: 'C', template: '{{1}} and {{0}}', blanks: ['x', 'y'] }).ok, true);
+});
+
+test('questionKey tells questions with a stock prompt apart by their content', () => {
+  const cloze = (template: string) => questionKey('cloze', 'Fill in the blanks.', { template, blanks: ['x'] });
+  assert.notEqual(cloze('{{0}} one'), cloze('{{0}} two'));
+  assert.equal(cloze('{{0}} one'), cloze('{{0}} One '));
+  const pairs = (...ids: string[]) => ({ left: ids.map(id => ({ id, text: `l${id}` })), right: ids.map(id => ({ id, text: `r${id}` })) });
+  assert.equal(questionKey('matching', 'M', pairs('1', '2')), questionKey('matching', 'M', pairs('2', '1')));
+  assert.equal(questionKey('mcq', 'Same?', [{ id: 'a', text: '1' }]), questionKey('scenario', ' same? ', null));
+  assert.notEqual(questionKey('flashcard', 'Same?', null), questionKey('mcq', 'Same?', null));
 });

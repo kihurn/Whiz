@@ -14,11 +14,19 @@ const files = (await readdir(folder)).filter(name => name.endsWith('.sql')).sort
 // Every file runs every time, so each one must be safe to repeat.
 // Pool, not neon(): the HTTP driver takes one statement per query.
 const pool = new Pool({ connectionString });
+const client = await pool.connect();
 try {
+  // All or none: earlier files put back older versions of functions that later files replace.
+  await client.query('begin');
   for (const file of files) {
-    await pool.query(await readFile(new URL(file, folder), 'utf8'));
+    await client.query(await readFile(new URL(file, folder), 'utf8'));
     console.log(`ran ${file}`);
   }
+  await client.query('commit');
+} catch (error) {
+  await client.query('rollback').catch(() => {});
+  throw error;
 } finally {
+  client.release();
   await pool.end();
 }

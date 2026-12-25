@@ -58,7 +58,7 @@ export default async function LectureNotes({ params }: Readonly<{ params: Promis
         <div className="lec empty">
           <Seed />
           <b className="font-[family-name:var(--font-display)] text-[1.05rem] font-extrabold">No study material yet</b>
-          <p className="sub mt-1 text-sm">Tap Add study material above or the green + below to add notes and questions.</p>
+          <p className="sub mt-1 text-sm">Tap Add study material above or the green + to add notes and questions.</p>
         </div>
       ) : (
         <ul className="flex flex-col gap-4">

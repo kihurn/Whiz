@@ -299,7 +299,7 @@ export default async function PathPage({ params }: Readonly<{ params: Promise<{ 
           />
         </div>
         <RememberSubject id={subjectId} />
-        <PathEffects />
+        <PathEffects at={whizKey} />
       </main>
     );
   }
@@ -342,12 +342,12 @@ export default async function PathPage({ params }: Readonly<{ params: Promise<{ 
           <div className="lec empty mx-4 mt-4 !w-auto">
             <Seed />
             <b className="font-[family-name:var(--font-display)] text-[1.05rem] font-extrabold">Your path is empty</b>
-            <p className="sub mt-1 text-sm">Tap the green + below and choose Add study material to add notes and questions for your stages.</p>
+            <p className="sub mt-1 text-sm">Tap the green + and choose Add study material to add notes and questions for your stages.</p>
           </div>
         )}
       </div>
       <RememberSubject id={subjectId} />
-      <PathEffects />
+      <PathEffects at={whizKey} />
     </main>
   );
 }

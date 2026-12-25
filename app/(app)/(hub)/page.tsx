@@ -35,7 +35,7 @@ function subjectValueText(r: HubSubjectRow): string {
 
 // One line for the greeting card. A quiet day is never a problem: it only says how today stands.
 function greeting(subjects: number, goal: number, todayMs: number) {
-  if (subjects === 0) return { line: 'Hey! Let\u2019s add your first subject.', sub: 'Tap the green + below to start.' };
+  if (subjects === 0) return { line: 'Hey! Let\u2019s add your first subject.', sub: 'Tap the green + to start.' };
   const done = Math.floor(todayMs / 60_000);
   if (minutesLeft(goal, todayMs) === 0) return { line: 'Daily goal done. Nice work!', sub: `${done} min today. Any more is a bonus.` };
   if (todayMs > 0) return { line: 'Nice, you have started!', sub: `${done} of ${goal} min today.` };
@@ -57,14 +57,14 @@ export default async function Hub() {
   const todayMinutes = Math.min(Math.floor(settings.todayMs / 60_000), settings.goalMinutes);
 
   return (
-    <main className="flex flex-col gap-4 p-4 pt-[calc(12px+env(safe-area-inset-top))] pb-10">
-      <header className="flex items-center justify-between">
+    <main className="desk-wide flex flex-col gap-4 p-4 pt-[calc(12px+env(safe-area-inset-top))] pb-10">
+      <header className="hubhead flex items-center justify-between">
         <h1 className="m-0 leading-none"><WhizWordmark width={104} /></h1>
         <Link href="/settings" aria-label="Profile and settings" className="grid size-12 place-items-center overflow-hidden rounded-full border-2 border-(--border-default) bg-white shadow-[0_4px_0_var(--border-lip)] active:translate-y-1 active:shadow-none">
           <Image src="/mascot/head.png" alt="" width={48} height={48} className="size-full scale-[1.18] rounded-full object-cover object-[50%_38%]" />
         </Link>
       </header>
-      <InstallNudge />
+      <div className="empty:hidden desk:hidden"><InstallNudge /></div>
 
       <section className="greet" aria-label="Today">
         <WhizMascot pose="cheerful" size={160} crop={0.7} waveOnly className="hello pointer-events-none" />
@@ -89,7 +89,7 @@ export default async function Hub() {
           <p className="sub text-sm">Add a subject, then your lecture PDFs.</p>
         </div>
       )}
-      <ul className="flex flex-col gap-4">
+      <ul className="desk-grid flex flex-col gap-4">
         {rows.map((r, i) => {
           const donePct = r.steps > 0 ? (r.done / r.steps) * 100 : 0;
           const duePct = r.steps > 0 ? (r.refresh / r.steps) * 100 : 0;

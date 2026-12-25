@@ -5,6 +5,7 @@ import { ReminderCard } from '@/components/reminder-card';
 import { WeeklyStudy } from '@/components/weekly-study';
 import { listSubjects, loadDailyStudy, loadPath, loadReminderSlot, loadSettings, loadStudyDays } from '@/lib/db';
 import { localDay } from '@/lib/goal';
+import { vapidDetails } from '@/lib/push';
 import { summarize } from '@/lib/home';
 import { studyDays } from '@/lib/study-days';
 import { buildStudyWeeks } from '@/lib/study-weeks';
@@ -28,11 +29,11 @@ export default async function Settings() {
   const studyWeeks = buildStudyWeeks(dailyStudy, today, 12);
   const doneMin = Math.floor(s.todayMs / 60_000);
   // Server-only env: the public key reaches the browser as a prop, and only when push can really be sent.
-  const vapidKey = process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT ? process.env.VAPID_PUBLIC_KEY : null;
+  const vapidKey = vapidDetails()?.publicKey ?? null;
   const zones = Intl.supportedValuesOf('timeZone');
   if (!zones.includes(s.timeZone)) zones.unshift(s.timeZone);
   return (
-    <main className="flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-6">
+    <main className="desk-wide flex flex-col gap-4 p-4 pt-[calc(10px+env(safe-area-inset-top))] pb-6">
       <div className="flex items-center gap-3">
         <BackLink href="/" label="Back to subjects" />
         <Image src="/mascot/head.png" alt="" width={56} height={56} className="size-14 flex-none rounded-full border-2 border-(--border-default) bg-white object-contain" />
@@ -42,6 +43,7 @@ export default async function Settings() {
         </div>
       </div>
 
+      <div className="desk-cols flex flex-col gap-4">
       <section className="card px-4 py-3" aria-labelledby="stat-today">
         <div className="flex items-baseline justify-between gap-2"><h2 id="stat-today" className="text-base">Today</h2><span className="sub text-sm tabular-nums">{doneMin} of {s.goalMinutes} min</span></div>
         <div className="progress" role="progressbar" aria-labelledby="stat-today" aria-valuemin={0} aria-valuemax={s.goalMinutes} aria-valuenow={Math.min(doneMin, s.goalMinutes)}>
@@ -68,8 +70,9 @@ export default async function Settings() {
       )}
 
       <SettingsForm initial={{ goal: s.goalMinutes, hideScores: s.hideScores, timeZone: s.timeZone }} zones={zones} />
-      <ReminderCard vapidKey={vapidKey} slot={slot} />
+      <ReminderCard userId={user.id} vapidKey={vapidKey} slot={slot} />
       <SignOutForm className="btn" />
+      </div>
     </main>
   );
 }
